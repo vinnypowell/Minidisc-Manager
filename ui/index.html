@@ -7943,7 +7943,7 @@ async function openPrints() {
       el('button', { textContent: 'Save the 3MF…', title: p.file + ' (' + p.kb + ' KB)', onclick: async () => { const s = await api().save_print(p.id); if (s && s.error) toast(s.error, true, 6000); else if (s && s.ok) toast('Saved: ' + s.path, false, 6000); } })));
   }
   openSheet(el('h2', { textContent: '3D Prints' }),
-    el('p', { textContent: 'Print-ready 3MF files for a 20-disc MiniDisc rack. Open one in your slicer; the lettering is a separate part so it can print in a second colour.' }),
+    el('p', { textContent: 'Print-ready 3MF files for a 20-disc or 10-disc MiniDisc rack. Open one in your slicer; the lettering is a separate part so it can print in a second colour.' }),
     grid, el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
   floatSheet(true);
 }

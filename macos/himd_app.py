@@ -689,9 +689,12 @@ class Api(presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixi
         return {'ok': True}
 
     PRINTS = (
-        ('20_Disc_MD_Rack_No_Branding', '3D print: No branding', 'Plain 20-disc rack with no lettering. Prints in one colour.'),
-        ('20_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
-        ('20_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering', 'MiniDisc logo and the words MiniDisc Manager on the low front wall, as a second-colour part.'),
+        ('20_Disc_MD_Rack_No_Branding', '3D print: No branding (20 discs)', 'Plain 20-disc rack with no lettering. Prints in one colour.'),
+        ('20_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering (20 discs)', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
+        ('20_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering (20 discs)', 'MiniDisc logo and the words MiniDisc Manager on the low front wall, as a second-colour part.'),
+        ('10_Disc_MD_Rack_No_Branding', '3D print: No branding (10 discs)', 'Plain 10-disc rack with no lettering. Prints in one colour.'),
+        ('10_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering (10 discs)', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
+        ('10_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering (10 discs)', 'MiniDisc logo and the words MiniDisc Manager, scaled to fit the shorter wall, on the low front wall as a second-colour part.'),
     )
 
     def list_prints(self):

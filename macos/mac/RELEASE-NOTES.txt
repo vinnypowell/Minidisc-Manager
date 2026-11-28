@@ -1,7 +1,7 @@
 MiniDisc Manager for Mac - version 0.44.0 (BETA)
 ====================================================================
 
-New: a 3D Prints button in the top bar, between Help and Cards. It offers three ready-to-print 3MF files for a 20-disc MiniDisc rack (no lettering, HMSA Opus 5.1 lettering, or the MiniDisc logo and the words MiniDisc Manager), each with a preview picture and a Save button.
+New: a 3D Prints button in the top bar, between Help and Cards. It offers six ready-to-print 3MF files, for a 20-disc or a 10-disc MiniDisc rack (no lettering, HMSA Opus 5.1 lettering, or the MiniDisc logo and the words MiniDisc Manager), each with a preview picture and a Save button.
 
 Since 0.43.1 - Fix: the lyrics column of the Pop Out window no longer shows a scroll bar.
 

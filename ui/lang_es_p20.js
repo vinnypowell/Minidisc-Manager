@@ -11,4 +11,13 @@ I18N.add([
   ["MiniDisc Manager lettering", "Rotulado MiniDisc Manager"],
   ["MiniDisc logo and the words MiniDisc Manager on the low front wall, as a second-colour part.", "Logo MiniDisc y las palabras MiniDisc Manager en la pared baja frontal, como pieza de segundo color."],
   ["Save the 3MF…", "Guardar el 3MF…"],
+  ["No branding (20 discs)", "Sin marca (20 discos)"],
+  ["HMSA Opus 5.1 lettering (20 discs)", "Rotulado HMSA Opus 5.1 (20 discos)"],
+  ["MiniDisc Manager lettering (20 discs)", "Rotulado MiniDisc Manager (20 discos)"],
+  ["No branding (10 discs)", "Sin marca (10 discos)"],
+  ["HMSA Opus 5.1 lettering (10 discs)", "Rotulado HMSA Opus 5.1 (10 discos)"],
+  ["MiniDisc Manager lettering (10 discs)", "Rotulado MiniDisc Manager (10 discos)"],
+  ["Plain 10-disc rack with no lettering. Prints in one colour.", "Soporte liso para 10 discos, sin rotulado. Se imprime en un solo color."],
+  ["MiniDisc logo and the words MiniDisc Manager, scaled to fit the shorter wall, on the low front wall as a second-colour part.", "Logo MiniDisc y las palabras MiniDisc Manager, reducidas para caber en la pared más corta, en la pared baja frontal, como pieza de segundo color."],
+  ["Print-ready 3MF files for a 20-disc or 10-disc MiniDisc rack. Open one in your slicer; the lettering is a separate part so it can print in a second colour.", "Archivos 3MF listos para imprimir para un soporte de 20 o 10 MiniDisc. Ábrelos en tu slicer; el rotulado es una pieza aparte para imprimirlo en un segundo color."],
 ]);
