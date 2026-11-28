@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.45.0 (BETA)
+MiniDisc Manager for Mac - version 0.46.0 (BETA)
 ====================================================================
 
-New: the Pop Out Lyrics timing is remembered for each disc, quietly in the background, and it also reaches the lyric screens on a Google TV (used when a track or album starts on the TV). On gapless playback a timing change does not alter the track that is playing or the rest of the album already on its way to the TV: it takes effect from the next track or album you start.
+New: a Settings choice, "Delay for the lyrics on a Google TV" (0 to 5 seconds). Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early; set it once for your TV and it applies to every lyric screen on the TV. It applies from the next track or album you start.
+
+Since 0.45.0 - New: the Pop Out Lyrics timing is remembered for each disc, quietly in the background, and it also reaches the lyric screens on a Google TV (used when a track or album starts on the TV). On gapless playback a timing change does not alter the track that is playing or the rest of the album already on its way to the TV: it takes effect from the next track or album you start.
 
 Since 0.44.0 - New: a 3D Prints button in the top bar, between Help and Cards. It offers six ready-to-print 3MF files, for a 20-disc or a 10-disc MiniDisc rack (no lettering, HMSA Opus 5.1 lettering, or the MiniDisc logo and the words MiniDisc Manager), each with a preview picture and a Save button.
 

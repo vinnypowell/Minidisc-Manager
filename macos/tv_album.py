@@ -321,7 +321,6 @@ class AlbumMixin:
         alb = {'cfg': None, 'numbers': list(numbers), 'offs': {}, 'durs': {}, 'name': 'lv/%s/index.m3u8' % vid, 'viz_url': None, 'viz': {}, 'total': 0.0, 'hls': True, 'id': vid, 'job': job}
         self._lv = {'id': vid, 'job': job, 'start': 0.0, 'ctx': None}
         screens = queue.Queue()
-        shift0 = self._tv_shift()                                 # the pop-out's Lyrics timing as the album starts: every track's screen is made later, as it is read
 
         def dead():
             return job.stopped or mine != self._cast_seq or job.proc.poll() is not None
@@ -376,22 +375,28 @@ class AlbumMixin:
                     if n < 48000:
                         raise RuntimeError('Track %d has no audio.' % t['number'])
                     end_frames = int(round((cum_samples + n) / 48000.0 * FPS))
-                    screens.put((self._album_screen(t, lyrics_on, shift0), end_frames - cum_frames, n / 48000.0))
+                    shift0 = self._tv_shift()                                 # the pop-out's Lyrics timing as this track is read: tracks read after a change use the new value
+                    scr = self._album_screen(t, lyrics_on, shift0)
+                    self.log('album stream: track %s screen: timing offset %.2f s (pop-out shift %.2f s), %d lyric lines, expected %d samples (%.2f s), starts at %.2f s' % (t['number'], scr['offset'], shift0, len(scr['lines']), n, n / 48000.0, cum_samples / 48000.0))
+                    screens.put((scr, end_frames - cum_frames, n / 48000.0))
                     self._album_viz_copy(alb, t['number'], src, flt, vid)
                     alb['offs'][t['number']], alb['durs'][t['number']] = cum_samples / 48000.0, n / 48000.0
                     alb['total'] = (cum_samples + n) / 48000.0
                     cum_samples, cum_frames = cum_samples + n, end_frames
                     p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-i', src['path'], '-af', flt + ',aresample=48000', '-f', 'f32le', '-ac', '6', 'pipe:1'],
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_nowin())
+                    got = 0
                     try:
                         while True:
                             chunk = p.stdout.read(1 << 20)
                             if not chunk or dead():
                                 break
+                            got += len(chunk)
                             job.proc.stdin.write(chunk)
                     finally:
                         p.stdout.close()
                         p.kill()
+                    self.log('album stream: track %s audio sent %d samples (expected %d, difference %+d = %+.3f s)' % (t['number'], got // 24, n, got // 24 - n, (got // 24 - n) / 48000.0))
                     job.proc.stdin.flush()
                 self._sp_say(phase='album', i=len(tracks), n=len(tracks), name='', stage='done')
             except Exception as exc:

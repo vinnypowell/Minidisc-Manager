@@ -20,7 +20,8 @@ DEFAULTS = {
     'spatialTvGapless': True,            # with 5.1 on a Google TV, the tracks that follow in the album are joined into one video so there is no pause between tracks (the first start waits while the whole album is read from the disc); off: each track is sent on its own
     'sonosQueue': True,                  # a Sonos room is told which track comes next, so it carries on by itself with no pause between tracks; off: each track is started when the last one ends
     'spatialTvHls': True,                # EXPERIMENT: the album goes to a Google TV as a growing HLS stream, so it starts after the first track while the rest is read and added; if the TV refuses it the finished-file album is used
-    'tvFont':'Arial',             # the typeface of the lyric screens on a Google TV (one of lyricvideo.TV_FONTS); the only setting that is a name, not on / off
+    'tvLyricDelay': '0.00',              # seconds the lyric screens on a Google TV come LATER than the track's own timing (the TV may play the sound a moment after the picture); a name list, see _choices
+    'tvFont':'Segoe UI',             # the typeface of the lyric screens on a Google TV (one of lyricvideo.TV_FONTS); the only setting that is a name, not on / off
     'allowPatch': True,                # a Hi-MD recorder in standard-disc mode (MZ-NH700...) may be given the temporary firmware patch that lets it send a track back (playback, save, identify, clone...); off: never, it is played by remote control
     'rememberLayout': True,              # the card places, sizes and hidden cards are kept between runs; off: the app always opens in the stock layout
     'checkUpdates': True,                # once a day (and on Help > Check for updates) the program asks the project's GitHub page whether a newer version exists and shows a notice
@@ -34,6 +35,8 @@ def _choices(key):
     if key == 'tvFont':
         import lyricvideo
         return lyricvideo.TV_FONTS
+    if key == 'tvLyricDelay':
+        return ['%.2f' % (i * 0.25) for i in range(21)]      # 0.00 .. 5.00 s in 0.25 s steps
     return ()
 
 

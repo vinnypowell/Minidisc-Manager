@@ -552,9 +552,11 @@
 <script src="lang_p18.js"></script>
 <script src="lang_p19.js"></script>
 <script src="lang_p20.js"></script>
+<script src="lang_p21.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
+<script src="lang_es_p21.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1266,7 +1268,7 @@ async function load(noSync) {
 const ASK_OFF_KEY = 'mdm.askMissingOff', ASK_DISCS_KEY = 'mdm.askMissingDiscs';
 const askedThisRun = new Set();
 // App settings (the Settings button): kept by the program in app-settings.json. appSettings is the page's copy; both are on until switched off.
-let appSettings = { allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
+let appSettings = { allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
 async function appSettingsLoad() {
   try {
     let s = await api().get_app_settings();
@@ -1321,9 +1323,14 @@ function openSettings() {
   fontSel.style.fontFamily = '"' + (appSettings.tvFont || fonts[0]) + '"';
   const fontRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, fontSel,
     el('span', {}, el('b', { textContent: 'Font on the TV lyric screens' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The typeface of the title, artist and lyrics on a Google TV, for the stereo lyric video and for the 5.1 surround screen. It applies from the next track you start; the TV font list in the pop-out window applies it at once to a 5.1 track that is playing. (Fonts that are not on this computer are replaced by a similar one.)' })));
+  const delays = Array.from({ length: 21 }, (_, i) => (i * 0.25).toFixed(2));
+  const delaySel = el('select', { onchange: async () => { if (!(await appSettingSet('tvLyricDelay', delaySel.value))) delaySel.value = appSettings.tvLyricDelay || '0.00'; } },
+    ...delays.map(v => el('option', { value: v, textContent: v === '0.00' ? 'None' : v + ' s later', selected: v === (appSettings.tvLyricDelay || '0.00') })));
+  const delayRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, delaySel,
+    el('span', {}, el('b', { textContent: 'Delay for the lyrics on a Google TV' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early. Set how much later the lyrics should come, once, for all discs; the Lyrics timing in the Pop Out window then only has to cover the small differences between discs. It applies from the next track or album you start on the TV.' })));
   openFloat(el('h2', { textContent: 'Settings' }),
     el('div', { className: 'sub', textContent: 'Changes apply straight away and are kept on this PC (and in a backup).' }),
-    el('div', { className: 'filelist' }, ...rows, fontRow),
+    el('div', { className: 'filelist' }, ...rows, fontRow, delayRow),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
 }
 $('settingsBtn').addEventListener('click', openSettings);
