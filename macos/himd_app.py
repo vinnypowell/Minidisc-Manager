@@ -68,7 +68,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.43.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.44.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -687,6 +687,49 @@ class Api(presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixi
         except OSError as exc:
             return {'error': 'Could not open the guide: %s' % exc}
         return {'ok': True}
+
+    PRINTS = (
+        ('20_Disc_MD_Rack_No_Branding', '3D print: No branding', 'Plain 20-disc rack with no lettering. Prints in one colour.'),
+        ('20_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
+        ('20_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering', 'MiniDisc logo and the words MiniDisc Manager on the low front wall, as a second-colour part.'),
+    )
+
+    def list_prints(self):
+        """The 3D-print files (3MF) that come with the program, each with a preview picture, for the 3D Prints window."""
+        out = []
+        for base, name, desc in self.PRINTS:
+            f3 = os.path.join(HERE, 'ui', 'prints', base + '.3mf')
+            if not os.path.isfile(f3):
+                continue
+            img = ''
+            try:
+                with open(os.path.join(HERE, 'ui', 'prints', base + '.png'), 'rb') as fh:
+                    img = 'data:image/png;base64,' + base64.b64encode(fh.read()).decode()
+            except OSError:
+                pass
+            out.append({'id': base, 'name': name[len('3D print: '):], 'desc': desc, 'image': img, 'file': base + '.3mf', 'kb': round(os.path.getsize(f3) / 1024)})
+        return {'prints': out}
+
+    def save_print(self, pid):
+        """Copies one of the bundled 3MF print files to a place the user picks."""
+        if pid not in [p[0] for p in self.PRINTS]:
+            return {'error': 'Unknown print file.'}
+        src = os.path.join(HERE, 'ui', 'prints', pid + '.3mf')
+        if not os.path.isfile(src):
+            return {'error': 'The print file is missing from the program folder.'}
+        try:
+            kind = getattr(getattr(webview, 'FileDialog', None), 'SAVE', None) or webview.SAVE_DIALOG
+            start = os.path.join(os.path.expanduser('~'), 'Downloads')
+            res = self._window.create_file_dialog(kind, directory=start if os.path.isdir(start) else os.path.expanduser('~'), save_filename=pid + '.3mf')
+            if not res:
+                return {'cancelled': True}
+            dest = res if isinstance(res, str) else res[0]
+            if not dest.lower().endswith('.3mf'):
+                dest += '.3mf'
+            shutil.copyfile(src, dest)
+        except Exception as exc:
+            return {'error': 'Could not save the file: %s' % exc}
+        return {'ok': True, 'path': dest}
 
     def pick_files(self):
         kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG

@@ -551,8 +551,10 @@
 <script src="lang_es_p17.js"></script>
 <script src="lang_p18.js"></script>
 <script src="lang_p19.js"></script>
+<script src="lang_p20.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
+<script src="lang_es_p20.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -586,6 +588,7 @@
     </select></div>
   <div class="pill cards-pill" id="langPill" title="Choose the language of the program"><button id="langBtn" type="button" aria-haspopup="true" translate="no"></button><div id="langMenu" class="cards-menu lang-menu hidden" role="menu" translate="no"></div></div>
   <div class="pill cards-pill" title="Open the user manual or the full read me"><button id="helpBtn" type="button" aria-haspopup="true">Help ▾</button><div id="helpMenu" class="cards-menu hidden" role="menu" style="min-width:210px"></div></div>
+  <div class="pill cards-pill" title="Print-ready 3D files for a MiniDisc rack"><button id="printsBtn" type="button">3D Prints</button></div>
   <div class="pill cards-pill" title="Show or hide the main cards"><button id="cardsBtn" type="button" aria-haspopup="true">Cards ▾</button><div id="cardsMenu" class="cards-menu hidden" role="menu"></div></div>
   <div class="pill"><span class="dot" id="dot"></span><select id="devices" aria-label="Recorder"></select></div>
   <button class="icon" id="rescan" title="Rescan for recorders">&#8635;</button>
@@ -7928,6 +7931,23 @@ const helpMenu = $('helpMenu');
   helpMenu.append(el('button', { type: 'button', textContent: label, title: tip, onclick: async () => { helpMenu.classList.add('hidden'); const r = await api().open_guide(file); if (r && r.error) toast(r.error, true, 6000); } }));
 });
 helpMenu.append(el('button', { type: 'button', textContent: 'Check for updates…', title: 'Ask whether a newer version has been released', onclick: () => { helpMenu.classList.add('hidden'); updateCheck(true); } }));
+// ---- 3D Prints window: the bundled 3MF files with a preview picture each
+async function openPrints() {
+  const r = await api().list_prints();
+  const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:10px 0' });
+  for (const p of (r && r.prints) || []) {
+    grid.append(el('div', { style: 'display:flex;flex-direction:column;gap:6px;border:1px solid var(--line, #8884);border-radius:10px;padding:10px' },
+      p.image ? el('img', { src: p.image, alt: p.name, style: 'width:100%;border-radius:8px;display:block' }) : '',
+      el('div', { style: 'font-weight:600', textContent: p.name }),
+      el('div', { style: 'opacity:.8;font-size:.92em', textContent: p.desc }),
+      el('button', { textContent: 'Save the 3MF…', title: p.file + ' (' + p.kb + ' KB)', onclick: async () => { const s = await api().save_print(p.id); if (s && s.error) toast(s.error, true, 6000); else if (s && s.ok) toast('Saved: ' + s.path, false, 6000); } })));
+  }
+  openSheet(el('h2', { textContent: '3D Prints' }),
+    el('p', { textContent: 'Print-ready 3MF files for a 20-disc MiniDisc rack. Open one in your slicer; the lettering is a separate part so it can print in a second colour.' }),
+    grid, el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
+  floatSheet(true);
+}
+$('printsBtn').addEventListener('click', openPrints);
 $('helpBtn').addEventListener('click', e => { e.stopPropagation(); helpMenu.classList.toggle('hidden'); });
 document.addEventListener('click', e => { if (!helpMenu.classList.contains('hidden') && !helpMenu.contains(e.target)) helpMenu.classList.add('hidden'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') helpMenu.classList.add('hidden'); });

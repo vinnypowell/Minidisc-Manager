@@ -39,7 +39,8 @@
   #lyrBox[hidden] { display: none; }
   #lyrSrc { color: var(--muted); font-size: 11px; margin-bottom: 2px; }
   #lyrSrc:empty { display: none; }
-  #lyrLines { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; text-align: center; padding: 24px 0; scrollbar-width: thin; }
+  #lyrLines { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; text-align: center; padding: 24px 0; scrollbar-width: none; }
+  #lyrLines::-webkit-scrollbar { display: none; }                         /* the lyrics follow the song by themselves; the wheel still scrolls them, but no bar is drawn */
   #lyrLines div { padding: 3px 8px; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--muted); transition: color .2s, transform .2s, opacity .2s; }
   #lyrLines div.past { opacity: .6; }
   #lyrLines div.cur { color: var(--accent); transform: scale(1.12); opacity: 1; }
