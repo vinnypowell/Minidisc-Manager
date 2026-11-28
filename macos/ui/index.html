@@ -1185,7 +1185,7 @@ async function load(noSync) {
   }
   const d = r.disc, used = d.total - d.free;
   if (!curDisc || curDisc.key !== d.key) setLookupNote('');                   // a different disc: the old lookup message no longer applies
-  curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); protectNoteRefresh(d); pendingNamesRefresh(d);
+  curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); lyrOffDiscLoad(d); protectNoteRefresh(d); pendingNamesRefresh(d);
   $('grpNewRow').style.display = netmd ? 'none' : 'flex';
   $('keepRow').style.display = netmd ? 'none' : 'flex'; $('openList').style.display = netmd ? 'none' : ''; $('openList').disabled = netmd || !d.hasTracklist;
   if (noSync !== true) setTimeout(() => syncTracklist(d), 0);                  // after this page has been drawn
@@ -2052,6 +2052,23 @@ async function tvlSet(want) {                                                   
   const t = tvRestartable();
   if (t) { await tvRestartHere(t); toast(want ? 'Lyrics are on the TV now.' : 'The TV shows the still picture now.'); }
   else toast(want ? 'The next 5.1 track you play will show its lyrics on the TV.' : 'The next 5.1 track you play will show the still picture on the TV.');
+}
+let lyrOffDisc = {}, lyrOffKey = null;                                             // the pop-out's Lyrics timing, kept for each disc (every disc needs its own)
+try { lyrOffDisc = JSON.parse(localStorage.getItem('mdm.lyrOffDisc')) || {}; } catch (e) { lyrOffDisc = {}; }
+function lyrOffDiscKeep(v) {
+  if (!lyrOffKey) return;
+  if (v) lyrOffDisc[lyrOffKey] = v; else delete lyrOffDisc[lyrOffKey];
+  try { localStorage.setItem('mdm.lyrOffDisc', JSON.stringify(lyrOffDisc)); } catch (e) { /* not kept */ }
+}
+function lyrOffDiscPush() { if (popOut.on && popOut.ch) { try { popOut.ch.postMessage({ t: 'lyrOffSet', v: popOut.lead || 0 }); } catch (e) { /* closing */ } } }
+function lyrOffDiscLoad(d) {                                                       // a disc was loaded: use the timing kept for it (0 if none), for the pop-out and the TV
+  const key = d && (d.key || (d.title ? 'title:' + d.title : null)) || null;
+  if (key !== null && key === lyrOffKey) return;
+  lyrOffKey = key; popOut.lead = key && lyrOffDisc[key] || 0;
+  lyrOffDiscPush(); tvShiftSend();
+}
+function tvShiftSend() {                                                           // the pop-out's Lyrics timing also shifts the lyrics drawn on the TV screen, from the next track (no restart: that is too disruptive)
+  try { api().set_tv_lyr_shift(popOut.lead || 0); } catch (e) { /* not ready yet */ }
 }
 async function tvFontSet(font) {                                                   // the pop-out's "TV font" list: the same setting as Settings > Font on the TV lyric screens
   if (!(await appSettingSet('tvFont', font))) return;
@@ -8684,7 +8701,7 @@ function popSizeCanvas() {
 function popMessage(ev) {
   const m = ev.data;
   if (!m || !popOut.on) return;
-  if (m.t === 'hello') popPush(true);
+  if (m.t === 'hello') { popPush(true); lyrOffDiscPush(); }
   else if (m.t === 'size') { popOut.w = Math.max(40, m.w | 0); popOut.h = Math.max(40, m.h | 0); popOut.dpr = Math.max(1, Math.min(3, Number(m.dpr) || 1)); popSizeCanvas(); }
   else if (m.t === 'cmd') { const id = { prev: 'prevT', pp: 'pp', next: 'nextT' }[m.c]; if (id && !$(id).disabled) $(id).click(); }
   else if (m.t === 'vol') { $('vol').value = Math.max(0, Math.min(100, Number(m.v) || 0)); $('vol').dispatchEvent(new Event('input')); }
@@ -8696,7 +8713,7 @@ function popMessage(ev) {
     vizSave(); popPush();
   }
   else if (m.t === 'geom') { try { localStorage.setItem('mdm.popSize', JSON.stringify({ w: m.w, h: m.h })); } catch (e) { /* not kept */ } }
-  else if (m.t === 'lyrOff') popOut.lead = Number(m.v) || 0;
+  else if (m.t === 'lyrOff') { popOut.lead = Number(m.v) || 0; lyrOffDiscKeep(popOut.lead); tvShiftSend(); }
   else if (m.t === 'tvl') tvlSet(!!m.v);
   else if (m.t === 'tvFont') tvFontSet(String(m.v || ''));
   else if (m.t === 'dock' || m.t === 'bye') popDock();

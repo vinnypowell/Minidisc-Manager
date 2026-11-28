@@ -63,7 +63,7 @@ class AlbumMixin:
         m = re.search(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)', r.stderr or '')
         return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
 
-    def _album_screen(self, track, lyrics_on):
+    def _album_screen(self, track, lyrics_on, shift=None):
         """What the lyric screen of one track shows (the same as the single-track 5.1 screen; a track without timed lyrics gets the heading and cover only)."""
         import lyrics
         lines, offset = [], 0.0
@@ -71,7 +71,7 @@ class AlbumMixin:
             ly = self.lyrics_get(track.get('number'))
             if ly.get('synced'):
                 lines = [(s, x) for s, x in ly.get('lines', []) if s is not None]
-                offset = float(ly.get('offset') or 0)
+                offset = float(ly.get('offset') or 0) - (self._tv_shift() if shift is None else shift)      # + the pop-out's Lyrics timing (the streamed album passes the value it started with, so every track of one album uses the same)
         cover = None
         if getattr(self, '_loaded_netmd', False):
             import disc_lookup
@@ -321,6 +321,7 @@ class AlbumMixin:
         alb = {'cfg': None, 'numbers': list(numbers), 'offs': {}, 'durs': {}, 'name': 'lv/%s/index.m3u8' % vid, 'viz_url': None, 'viz': {}, 'total': 0.0, 'hls': True, 'id': vid, 'job': job}
         self._lv = {'id': vid, 'job': job, 'start': 0.0, 'ctx': None}
         screens = queue.Queue()
+        shift0 = self._tv_shift()                                 # the pop-out's Lyrics timing as the album starts: every track's screen is made later, as it is read
 
         def dead():
             return job.stopped or mine != self._cast_seq or job.proc.poll() is not None
@@ -375,7 +376,7 @@ class AlbumMixin:
                     if n < 48000:
                         raise RuntimeError('Track %d has no audio.' % t['number'])
                     end_frames = int(round((cum_samples + n) / 48000.0 * FPS))
-                    screens.put((self._album_screen(t, lyrics_on), end_frames - cum_frames, n / 48000.0))
+                    screens.put((self._album_screen(t, lyrics_on, shift0), end_frames - cum_frames, n / 48000.0))
                     self._album_viz_copy(alb, t['number'], src, flt, vid)
                     alb['offs'][t['number']], alb['durs'][t['number']] = cum_samples / 48000.0, n / 48000.0
                     alb['total'] = (cum_samples + n) / 48000.0

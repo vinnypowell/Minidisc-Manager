@@ -284,6 +284,22 @@ class CastMixin:
             self.log('surround picture video failed: %s' % exc)
             return None
 
+    def _tv_shift(self):
+        try:
+            return float(getattr(self, '_tv_lyr_shift', 0) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def set_tv_lyr_shift(self, seconds):
+        """The pop-out's Lyrics timing, handed on so the lyric screens made for the TV use it too. Returns True when the value changed."""
+        try:
+            v = max(-5.0, min(5.0, round(float(seconds), 2)))
+        except (TypeError, ValueError):
+            return False
+        changed = abs(v - self._tv_shift()) > 1e-6
+        self._tv_lyr_shift = v
+        return changed
+
     def _surround_lyric_video(self, sound, track):
         """Like _surround_video, but the picture is the lyric screen (cover, title, artist, album and the timed lyrics, the line being sung lit) instead of a
         still. The 5.1 sound is copied unchanged and the lyrics are part of the file, so the TV keeps them in step with the sound itself. Only for a track with
@@ -308,7 +324,7 @@ class CastMixin:
             title, artist = lyrics._split_title(track)
             album, caption = track.get('album') or '', self._caption()
             note = '5.1 surround  ·  Dolby Digital Plus|' + (self._codec_line(track) or '')            # as on the still picture; the codec line goes under it
-            offset = float(ly.get('offset') or 0)
+            offset = float(ly.get('offset') or 0) - self._tv_shift()      # the pop-out's Lyrics timing (+ = lines earlier) is baked in too
             font = self._app_setting('tvFont')
             name = 'surroundlyr-%s.mp4' % hashlib.sha1(repr((sound['name'], title, artist, album, caption, note, offset, lines, len(cover or b''), font, 'layout2')).encode('utf-8')).hexdigest()[:14]      # 'layout2': bump when the screen's look changes, so old cached files are not reused
             path = os.path.join(PLAY_DIR, name)
@@ -447,7 +463,7 @@ class CastMixin:
             deck = {'pos': sum(1 for t in tracks if t['number'] <= num), 'count': len(tracks), 'length': float(track.get('seconds') or 0)} if num is not None and tracks else None
             note = self._spatial_note(track)
             job = lyricvideo.Job(os.path.join(HERE, 'runtime', 'ffmpeg.exe'), stream['path'], os.path.join(PLAY_DIR, 'lyricvideo-' + vid),
-                                 title or 'Track', artist or '', lines, float(ly.get('offset') or 0), float(track.get('seconds') or 0),
+                                 title or 'Track', artist or '', lines, float(ly.get('offset') or 0) - self._tv_shift(), float(track.get('seconds') or 0),
                                  cover, self.log, growing=not stream.get('done'), caption=self._caption(), album=track.get('album') or '',
                                  viz=getattr(self, '_cast_viz', None), start=start, deck=deck, note=note, font=self._app_setting('tvFont'))
             self._lv = {'id': vid, 'job': job, 'start': start, 'ctx': {'stream': stream, 'track': track, 'lan': lan, 'ip': ip}}
