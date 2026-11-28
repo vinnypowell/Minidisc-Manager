@@ -216,7 +216,8 @@
     set(lang, false);
   }
 
-  // ---- the language button: a small drawn flag and the language's own name (Windows cannot draw flag emoji, so the flags are tiny SVG pictures)
+  // Show a flag before each language's own name.
+  // Windows cannot draw flag emoji, so the flags are tiny SVG pictures.
   const FLAGS = {
     en: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><clipPath id="s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
     fr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 2"><rect width="1" height="2" fill="#0055A4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#EF4135"/></svg>',
@@ -231,29 +232,19 @@
     return i;
   }
   function paintPicker() {
-    const b = document.getElementById('langBtn'); if (!b) return;
-    const l = LANGS.find(x => x[0] === cur) || LANGS[0];
-    b.textContent = ''; b.append(flagImg(l[0]), document.createTextNode(l[1] + ' ▾'));
-    b.title = t('Choose the language of the program');
-    document.querySelectorAll('#langMenu .lang-item').forEach(r => r.classList.toggle('on', r.dataset.lang === cur));
+    document.querySelectorAll('#langMenu button').forEach(button => {
+      button.setAttribute('aria-pressed', button.dataset.lang === cur);
+    });
   }
   function buildPicker() {
-    const b = document.getElementById('langBtn'), m = document.getElementById('langMenu'); if (!b || !m) return;
-    m.style.minWidth = '0'; m.style.padding = '6px';
+    const m = document.getElementById('langMenu'); if (!m) return;
     LANGS.forEach(l => {
       const r = document.createElement('button');
-      r.type = 'button'; r.className = 'lang-item'; r.dataset.lang = l[0];
-      r.style.cssText = 'display:flex;align-items:center;border:0;background:transparent;padding:6px 10px;border-radius:8px;text-align:left;font-weight:500;cursor:pointer;white-space:nowrap';
+      r.type = 'button'; r.dataset.lang = l[0];
       r.append(flagImg(l[0]), document.createTextNode(l[1]));
-      r.addEventListener('click', () => { m.classList.add('hidden'); set(l[0]); });
+      r.addEventListener('click', () => set(l[0]));
       m.appendChild(r);
     });
-    const st = document.createElement('style');
-    st.textContent = '#langMenu .lang-item:hover{background:rgba(128,128,128,.18)} #langMenu .lang-item.on{font-weight:700;box-shadow:inset 3px 0 0 var(--accent,#4da3ff)}';
-    document.head.appendChild(st);
-    b.addEventListener('click', e => { e.stopPropagation(); m.classList.toggle('hidden'); });
-    document.addEventListener('click', e => { if (!m.contains(e.target)) m.classList.add('hidden'); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') m.classList.add('hidden'); });
   }
 
   window.I18N = { add, t, set, get: () => cur, langs: LANGS.map(l => ({ code: l[0], name: l[1] })) };

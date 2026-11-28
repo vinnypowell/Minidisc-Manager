@@ -58,7 +58,7 @@
     display: flex; flex-direction: column; overflow: hidden;
   }
   header {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 16px 28px;
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 16px 28px;
     border-bottom: 1px solid var(--line);
   }
   header button, header .pill { white-space: nowrap; }                    /* in a narrow window whole buttons move to a second row instead of squeezing their text onto two lines */
@@ -76,6 +76,11 @@
   }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.on { background: var(--ok); box-shadow: 0 0 0 4px rgba(62,207,142,.15); }
+  /* Keep the full recorder name and rescan together when they wrap. */
+  .recorder-controls { display: flex; align-items: center; gap: 14px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .recorder-controls .pill { flex: 1 1 auto; min-width: 0; }
+  .recorder-controls .dot, #rescan { flex: none; }
+  #devices { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; }
   select {
     background: transparent; color: var(--text); border: 0; font: inherit; font-weight: 600; outline: none; cursor: pointer;
   }
@@ -119,6 +124,23 @@
   #writesPill.on { border-color: #c27c00; background: rgba(194, 124, 0, .13); }
   #writesPill.on button { color: #b46900; }
   .cards-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; min-width: 250px; padding: 10px 12px; display: grid; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+  .toolbar-menu { margin-inline-start: auto; }
+  .toolbar-menu > summary { justify-content: center; min-width: 40px; list-style: none; cursor: pointer; font-size: 18px; line-height: 1.2; }
+  .toolbar-menu > summary::-webkit-details-marker { display: none; }
+  .toolbar-menu:not([open]) > .cards-menu { display: none; }
+  .toolbar-menu > .cards-menu { top: 100%; right: 28px; width: min(220px, calc(100vw - 56px)); min-width: 0; padding: 6px; }
+  .toolbar-submenu { position: relative; display: grid; gap: 4px; }
+  .toolbar-submenu > .cards-menu { top: 0; right: calc(100% + 12px); width: 210px; min-width: 0; padding: 6px; }
+  .toolbar-submenu > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .toolbar-menu .cards-menu button { border: 0; background: transparent; padding: 6px 10px; border-radius: 8px; text-align: start; white-space: normal; }
+  .toolbar-menu .cards-menu button:hover, .toolbar-menu button[aria-expanded=true] { background: rgba(128,128,128,.18); }
+  .toolbar-menu button[aria-pressed=true] { font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+  .submenu-arrow::before { content: '\2039'; }
+  @media (max-width: 500px) {
+    .toolbar-menu > .cards-menu { max-height: 60vh; overflow: auto; }
+    .toolbar-submenu > .cards-menu { position: static; width: auto; box-shadow: none; background: var(--bg); }
+    .submenu-arrow::before { content: '\2304'; }
+  }
   .cm-row { display: flex; gap: 8px; align-items: center; cursor: pointer; padding: 3px 2px; font-weight: 500; }
   .cm-hint { color: var(--muted); font-size: 12px; margin: 6px 0 2px; font-weight: 400; }
   .cm-btns { display: flex; gap: 8px; margin-top: 4px; } .cm-btns button { flex: 1; padding: 5px 10px; }
@@ -169,7 +191,7 @@
   .tracks-head { cursor: default; }
   .tracks-head .fold-title { flex: 1 1 auto; }
   .card.collapsed .tracks-head > :not(h2) { display: none; }
-  .tools-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 24px; align-content: start; container-type: inline-size; }
+  .tools-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-content: start; container-type: inline-size; }
   .tool-cols { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 24px; align-items: start; }
   .tool-col { display: contents; }
   /* Disc Management reads in rows of two: Arrange | Remove, Auto split & name | Identify, Clone | Copy out (one column when the card is narrow).
@@ -557,17 +579,16 @@
 <script src="lang_es_p20.js"></script>
 <script src="lang_es_p21.js"></script>
 <script>
-  (function () {                                                  // apply the saved theme before the page paints, so there is no flash
-    try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
-    document.addEventListener('DOMContentLoaded', function () {
-      var s = document.getElementById('themeSel'); if (!s) return;
-      s.value = document.documentElement.getAttribute('data-theme') || '';
-      s.addEventListener('change', function () {
-        if (s.value) document.documentElement.setAttribute('data-theme', s.value); else document.documentElement.removeAttribute('data-theme');
-        try { if (s.value) localStorage.setItem('theme', s.value); else localStorage.removeItem('theme'); } catch (e) {}
-      });
-    });
-  })();
+  I18N.add([
+    ['More', 'Plus', 'Mehr', 'Meer', 'Más'],
+    ['Language', 'Langue', 'Sprache', 'Taal', 'Idioma'],
+    ['Help', 'Aide', 'Hilfe', 'Help', 'Ayuda']
+  ]);
+  // Apply the saved theme before the page paints.
+  try {
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  } catch (e) { /* use the system theme */ }
 </script>
 </head>
 <body>
@@ -579,21 +600,41 @@
   <button id="popTop" class="hidden" title="Open the Visualiser, the Track time display and the lyrics in a window of their own (the other cards use the space)">⧉ Pop Out Playing Disc Information</button>
   <div class="spacer"></div>
   <button id="undoTop" class="hidden" title="Undo last change: restore the disc's track index as it was before the last rename, move, group or similar change (not available after a delete)">↶ Undo last change</button>
-  <button id="settingsBtn" title="Settings: switch the automatic disc lookup and the missing-details prompt on or off">⚙ Settings</button>
-  <button id="dataBtn" title="Back up or restore this app's data (lyrics, catalogue, settings)">Backup…</button>
   <button id="castBtnTop"title="Choose where to play before you press play: this PC, a Sonos room or a Google TV">🔊 This PC</button>
-  <div class="pill" title="Change the look of the app"><label for="themeSel" style="color:var(--muted)">Theme</label>
-    <select id="themeSel" aria-label="Theme">
-      <option value="">System</option><option value="dark">Dark</option><option value="light">Light</option><option value="midnight">Midnight</option>
-      <option value="orange">Orange</option><option value="forest">Forest</option><option value="sepia">Sepia</option>
-    </select></div>
-  <div class="pill cards-pill" id="langPill" title="Choose the language of the program"><button id="langBtn" type="button" aria-haspopup="true" translate="no"></button><div id="langMenu" class="cards-menu lang-menu hidden" role="menu" translate="no"></div></div>
-  <div class="pill cards-pill" title="Open the user manual or the full read me"><button id="helpBtn" type="button" aria-haspopup="true">Help ▾</button><div id="helpMenu" class="cards-menu hidden" role="menu" style="min-width:210px"></div></div>
   <div class="pill cards-pill" title="Print-ready 3D files for a MiniDisc rack"><button id="printsBtn" type="button">3D Prints</button></div>
   <div class="pill cards-pill" title="Show or hide the main cards"><button id="cardsBtn" type="button" aria-haspopup="true">Cards ▾</button><div id="cardsMenu" class="cards-menu hidden" role="menu"></div></div>
   <div class="pill cards-pill hidden" id="writesPill"><button id="writesBtn" type="button"></button></div>
-  <div class="pill"><span class="dot" id="dot"></span><select id="devices" aria-label="Recorder"></select></div>
-  <button class="icon" id="rescan" title="Rescan for recorders">&#8635;</button>
+  <div class="recorder-controls">
+    <div class="pill"><span class="dot" id="dot"></span><select id="devices" aria-label="Recorder"></select></div>
+    <button class="icon" id="rescan" title="Rescan for recorders">&#8635;</button>
+  </div>
+  <details id="toolbarMenu" class="toolbar-menu">
+    <summary class="pill" aria-label="More" title="More"><span aria-hidden="true">☰</span></summary>
+    <div class="cards-menu">
+      <div class="toolbar-submenu">
+        <button id="langBtn" type="button" aria-controls="langMenu" aria-expanded="false">Language <span class="submenu-arrow" aria-hidden="true"></span></button>
+        <div id="langMenu" class="cards-menu hidden" role="group" aria-labelledby="langBtn" translate="no"></div>
+      </div>
+      <div class="toolbar-submenu">
+        <button id="themeBtn" type="button" title="Change the look of the app" aria-controls="themeMenu" aria-expanded="false">Theme <span class="submenu-arrow" aria-hidden="true"></span></button>
+        <div id="themeMenu" class="cards-menu hidden" role="group" aria-labelledby="themeBtn">
+          <button type="button" data-theme="">System</button>
+          <button type="button" data-theme="dark">Dark</button>
+          <button type="button" data-theme="light">Light</button>
+          <button type="button" data-theme="midnight">Midnight</button>
+          <button type="button" data-theme="orange">Orange</button>
+          <button type="button" data-theme="forest">Forest</button>
+          <button type="button" data-theme="sepia">Sepia</button>
+        </div>
+      </div>
+      <button id="dataBtn" type="button" title="Back up or restore this app's data (lyrics, catalogue, settings)">Backup…</button>
+      <div class="toolbar-submenu">
+        <button id="helpBtn" type="button" aria-controls="helpMenu" aria-expanded="false" title="Open the user manual or the full read me">Help <span class="submenu-arrow" aria-hidden="true"></span></button>
+        <div id="helpMenu" class="cards-menu hidden" role="group" aria-labelledby="helpBtn"></div>
+      </div>
+      <button id="settingsBtn" type="button" title="Settings: switch the automatic disc lookup and the missing-details prompt on or off">⚙ Settings</button>
+    </div>
+  </details>
 </header>
 
 <main>
@@ -7685,9 +7726,9 @@ if (window.ResizeObserver) { let lastW = 0; new ResizeObserver(() => { const w =
 // ---- the header menu: tick the cards to show
 const helpMenu = $('helpMenu');
 [['User manual (PDF)', 'MiniDisc-Manager-User-Manual.pdf', 'The illustrated user manual'], ['Full read me (English)', 'README.txt', 'The complete description of everything the program does']].forEach(([label, file, tip]) => {
-  helpMenu.append(el('button', { type: 'button', textContent: label, title: tip, onclick: async () => { helpMenu.classList.add('hidden'); const r = await api().open_guide(file); if (r && r.error) toast(r.error, true, 6000); } }));
+  helpMenu.append(el('button', { type: 'button', textContent: label, title: tip, onclick: async () => { const r = await api().open_guide(file); if (r && r.error) toast(r.error, true, 6000); } }));
 });
-helpMenu.append(el('button', { type: 'button', textContent: 'Check for updates…', title: 'Ask whether a newer version has been released', onclick: () => { helpMenu.classList.add('hidden'); updateCheck(true); } }));
+helpMenu.append(el('button', { type: 'button', textContent: 'Check for updates…', title: 'Ask whether a newer version has been released', onclick: () => updateCheck(true) }));
 // ---- 3D Prints window: the bundled 3MF files with a preview picture each
 async function openPrints() {
   const r = await api().list_prints();
@@ -7705,9 +7746,64 @@ async function openPrints() {
   floatSheet(true);
 }
 $('printsBtn').addEventListener('click', openPrints);
-$('helpBtn').addEventListener('click', e => { e.stopPropagation(); helpMenu.classList.toggle('hidden'); });
-document.addEventListener('click', e => { if (!helpMenu.classList.contains('hidden') && !helpMenu.contains(e.target)) helpMenu.classList.add('hidden'); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') helpMenu.classList.add('hidden'); });
+const toolbarMenu = $('toolbarMenu');
+const toolbarMenuButton = toolbarMenu.querySelector('summary');
+const submenuButtons = [...toolbarMenu.querySelectorAll('button[aria-controls]')];
+const themeMenu = $('themeMenu');
+const themeOptions = [...themeMenu.querySelectorAll('button')];
+function renderThemeChoice() {
+  const currentTheme = document.documentElement.dataset.theme || '';
+  themeOptions.forEach(option => option.setAttribute('aria-pressed', option.dataset.theme === currentTheme));
+}
+function showToolbarSubmenu(selectedButton) {
+  submenuButtons.forEach(button => {
+    const open = button === selectedButton;
+    button.setAttribute('aria-expanded', open);
+    $(button.getAttribute('aria-controls')).classList.toggle('hidden', !open);
+  });
+}
+themeMenu.addEventListener('click', e => {
+  const option = e.target.closest('button[data-theme]');
+  if (!option) return;
+  const theme = option.dataset.theme;
+  if (theme) document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  try {
+    if (theme) localStorage.setItem('theme', theme);
+    else localStorage.removeItem('theme');
+  } catch (e) { /* the theme still applies to this window */ }
+  renderThemeChoice();
+});
+renderThemeChoice();
+toolbarMenu.addEventListener('toggle', () => {
+  if (!toolbarMenu.open) showToolbarSubmenu(null);
+});
+toolbarMenu.addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (submenuButtons.includes(button)) {
+    showToolbarSubmenu(button.getAttribute('aria-expanded') === 'true' ? null : button);
+  } else if (button?.matches('#settingsBtn, #dataBtn, #helpMenu button')) {
+    toolbarMenu.open = false;
+  } else if (button?.matches('#langMenu button, #themeMenu button')) {
+    const trigger = button.closest('.toolbar-submenu').querySelector('button');
+    showToolbarSubmenu(null);
+    trigger.focus();
+  }
+});
+document.addEventListener('click', e => {
+  if (!toolbarMenu.contains(e.target)) toolbarMenu.open = false;
+}, true);
+toolbarMenu.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const expandedButton = submenuButtons.find(button => button.getAttribute('aria-expanded') === 'true');
+  if (expandedButton) {
+    showToolbarSubmenu(null);
+    expandedButton.focus();
+  } else {
+    toolbarMenu.open = false;
+    toolbarMenuButton.focus();
+  }
+});
 const cardsMenu = $('cardsMenu');
 function syncCardsMenu() { cardsMenu.querySelectorAll('input[data-card]').forEach(b => { b.checked = !layout.hidden.includes(b.dataset.card); }); }
 function resetCards() {                                                     // everything back to stock: places, sizes, hidden cards, folded cards, and the first tab of each tabbed card
