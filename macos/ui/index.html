@@ -1186,7 +1186,7 @@ async function load(noSync) {
     return;
   }
   const d = r.disc, used = d.total - d.free;
-  if (!curDisc || curDisc.key !== d.key) setLookupNote('');                   // a different disc: the old lookup message no longer applies
+  if (!curDisc || curDisc.key !== d.key) { setLookupNote(''); if (curDisc && nowNum) stopPlayer(); }      // a different disc: the old lookup message no longer applies, and what was playing from the old disc stops (the player bar must not keep its track)
   curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); lyrOffDiscLoad(d); protectNoteRefresh(d); pendingNamesRefresh(d);
   $('grpNewRow').style.display = netmd ? 'none' : 'flex';
   $('keepRow').style.display = netmd ? 'none' : 'flex'; $('openList').style.display = netmd ? 'none' : ''; $('openList').disabled = netmd || !d.hasTracklist;
