@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.47.0 (BETA)
+MiniDisc Manager for Mac - version 0.47.1 (BETA)
 ====================================================================
 
-New: Disc J-Cards has a Case choice. "Case: commercially pressed MiniDisc" draws the front cover (72.9 x 104.9 mm) or a folded 4-page booklet (145.8 x 104.9 mm) and the rear tray card (106 x 101.5 mm) for the larger case that pre-recorded MiniDiscs came in. Fix: loading a different disc stops the track still playing from the old disc. New: a Stop button in the Pop Out window.
+Fix: on the commercially pressed MiniDisc case, the front cover now shows the whole album picture (it was cropped), with the title and artist below it, and the track lists on the booklet page and the rear tray card are spaced out to use the full height.
+
+Since 0.47.0 - New: Disc J-Cards has a Case choice. "Case: commercially pressed MiniDisc" draws the front cover (72.9 x 104.9 mm) or a folded 4-page booklet (145.8 x 104.9 mm) and the rear tray card (106 x 101.5 mm) for the larger case that pre-recorded MiniDiscs came in. Fix: loading a different disc stops the track still playing from the old disc. New: a Stop button in the Pop Out window.
 
 Since 0.46.0 - new: a Settings choice, "Delay for the lyrics on a Google TV" (0 to 5 seconds). Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early; set it once for your TV and it applies to every lyric screen on the TV. It applies from the next track or album you start. Fix: loading a different disc now stops what was playing from the old disc, so the player bar and the Pop Out button no longer carry over.
 

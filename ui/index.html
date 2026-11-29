@@ -3179,14 +3179,14 @@ function drawJPreFront(cv, o) {
   const P = jcPx(72.9), H = jcPx(104.9), W = o.booklet ? 2 * P : P, ctx = cv.getContext('2d'), th = jcTheme(o), M = jcPx(4), foot = jcPx(8);
   cv.width = W; cv.height = H; ctx.textBaseline = 'top'; ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
   const fx = o.booklet ? P : 0, tw = P - 2 * M;                               // the cover is the right-hand page of the folded sheet
-  if (o.img) jcCover(ctx, o.img, fx, 0, P, H);
+  let ay = 0, ah = 0;                                                         // the whole picture is shown (never cropped): full panel width, at the top
+  if (o.img) { ah = Math.min(H, Math.round(P * o.img.naturalHeight / o.img.naturalWidth)); ay = o.showText ? 0 : Math.round((H - ah) / 2); ctx.drawImage(o.img, fx, ay, P, ah); }
   if (o.showText || !o.img) {
-    let fg = th.fg, sub = th.sub;
-    if (o.img) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(fx, 0, P, H); fg = '#fff'; sub = 'rgba(255,255,255,.85)'; }
-    let tpx = 100, tl; for (; tpx >= 44; tpx -= 4) { tl = jcWrap(ctx, o.title, tpx, true, 6, tw); if (tl.length <= 4) break; }
-    tl = jcWrap(ctx, o.title, tpx, true, 6, tw); const apx = Math.round(tpx * .6), al = jcWrap(ctx, o.artist, apx, false, 3, tw);
+    const fg = th.fg, sub = th.sub, top = o.img ? ah + M : M, room = H - top - M - (o.hmsa ? jcPx(8) : 0);
+    let tpx = 100, tl, apx, al; for (; tpx >= 28; tpx -= 4) { tl = jcWrap(ctx, o.title, tpx, true, 6, tw); apx = Math.round(tpx * .6); al = jcWrap(ctx, o.artist, apx, false, 3, tw); if (tl.length <= 4 && Math.round(tpx * 1.18) * tl.length + Math.round(apx * 1.18) * al.length + (al.length ? 20 : 0) <= room) break; }
+    tl = jcWrap(ctx, o.title, tpx, true, 6, tw); apx = Math.round(tpx * .6); al = jcWrap(ctx, o.artist, apx, false, 3, tw);
     const sp = px => Math.round(px * 1.18), th2 = sp(tpx) * tl.length + sp(apx) * al.length + (al.length ? 20 : 0);
-    let y = Math.max(M, Math.round((H - th2) / 2)); ctx.textAlign = 'left';
+    let y = o.img ? top : Math.max(M, Math.round((H - th2) / 2)); ctx.textAlign = 'left';
     ctx.fillStyle = fg; ctx.font = jcFont(tpx, true); tl.forEach(l => { ctx.fillText(l, fx + M, y); y += sp(tpx); });
     y += al.length ? 20 : 0; ctx.fillStyle = sub; ctx.font = jcFont(apx, false); al.forEach(l => { ctx.fillText(l, fx + M, y); y += sp(apx); });
   }
@@ -3194,7 +3194,7 @@ function drawJPreFront(cv, o) {
   if (o.booklet) {                                                            // the other page of the sheet: track list, total, footer
     const rows = o.rows || [];
     ctx.fillStyle = th.bg; ctx.fillRect(0, 0, P, H);
-    if (rows.length) jcTrackList(ctx, rows, M, M, tw, H - 2 * M - foot, th.fg);
+    if (rows.length) jcTrackList(ctx, rows, M, M, tw, H - 2 * M - foot, th.fg, true);
     if (o.total || o.footer) { const fy = H - M - foot + 8; ctx.fillStyle = th.rule; ctx.fillRect(M, fy, tw, 2); ctx.textBaseline = 'top'; ctx.fillStyle = th.fg; ctx.textAlign = 'left';
       if (o.total) { ctx.font = jcFont(40, true); ctx.fillText('Total: ' + o.total, M, fy + 14); }
       if (o.footer) { ctx.font = jcFont(34, false); ctx.fillStyle = th.sub; ctx.textAlign = 'right'; ctx.fillText(o.footer, P - M, fy + 16); } }
@@ -3209,7 +3209,7 @@ function drawJPreRear(cv, o) {
   ctx.fillStyle = th.fg; ctx.font = jcFont(52, true); tl.forEach(l => { ctx.fillText(l, S + M, y); y += 62; });
   ctx.fillStyle = th.sub; ctx.font = jcFont(38, false); al.forEach(l => { ctx.fillText(l, S + M, y); y += 46; });
   y += 14; const rows = o.rows || [];
-  if (rows.length) jcTrackList(ctx, rows, S + M, y, tw, H - y - M - foot, th.fg);
+  if (rows.length) jcTrackList(ctx, rows, S + M, y, tw, H - y - M - foot, th.fg, true);
   if (o.total || o.footer) { const fy = H - M - foot + 8; ctx.fillStyle = th.rule; ctx.fillRect(S + M, fy, tw, 2); ctx.textBaseline = 'top'; ctx.fillStyle = th.fg; ctx.textAlign = 'left';
     if (o.total) { ctx.font = jcFont(40, true); ctx.fillText('Total: ' + o.total, S + M, fy + 14); }
     if (o.footer) { ctx.font = jcFont(34, false); ctx.fillStyle = th.sub; ctx.textAlign = 'right'; ctx.fillText(o.footer, W - S - M, fy + 16); } }
@@ -3227,8 +3227,9 @@ function jcFitList(ctx, rows, w, h) {                                       // b
   }
   const px = 22, step = Math.round(px * 1.2), per = Math.max(1, Math.floor(h / step)); return { cols: 3, px, step, per, colW: (w - 2 * CG) / 3, CG, nw: 44 };
 }
-function jcTrackList(ctx, rows, x, y, w, h, fg) {
+function jcTrackList(ctx, rows, x, y, w, h, fg, spread) {
   const f = jcFitList(ctx, rows, w, h); ctx.textAlign = 'left';
+  if (spread) { const perCol = Math.ceil(rows.length / f.cols); f.per = perCol; f.step = Math.max(f.step, Math.min(Math.floor(h / perCol), Math.round(f.px * 1.7))); }   // use the height: space the rows out
   rows.forEach((r, i) => {
     const c = Math.floor(i / f.per), k = i % f.per; if (c >= f.cols) return; const cx = x + c * (f.colW + f.CG), cy = y + k * f.step;
     ctx.fillStyle = fg;

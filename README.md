@@ -2,12 +2,13 @@
 
 A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.47.0 (Windows) · 0.47.0 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.47.1 (Windows) · 0.47.1 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.47.1:** fix: on the **commercially pressed MiniDisc** case in Disc J-Cards, the front cover now shows the whole album picture (it was cropped) with the title and artist below it, and the track lists on the booklet page and the rear tray card are spaced out to use the full height; same on the Mac (beta).
 - **0.47.0:** new: **Disc J-Cards** has a **Case** choice. "Commercially pressed MiniDisc" draws the paper parts for the larger case that pre-recorded MiniDiscs came in: a front cover (72.9 × 104.9 mm) or a folded 4-page booklet (145.8 × 104.9 mm, the cover plus a page with the track list) and the rear tray card (106 × 101.5 mm: 12 mm spine, 82 mm back, 12 mm spine, with fold marks), printed at real size with crop marks (no bleed is added). New: a **Stop** button in the Pop Out window; a Rescan that has to wait for a disc read now says so. French, German, Dutch and Spanish texts are included; same on the Mac (beta).
 - **0.46.0:** new: a Settings choice, **Delay for the lyrics on a Google TV** (0 to 5 seconds). Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early; set the delay once for your TV and it applies to every lyric screen on the TV (stereo, 5.1 surround and gapless albums). The Pop Out lyrics timing, kept for each disc, then only has to cover the small differences between discs. Fix: loading a different disc now stops what was playing from the old disc, so the player bar and the Pop Out button no longer carry over.
 - **0.45.0:** new: the Pop Out **Lyrics timing** is now remembered for each disc, quietly in the background (every disc needs its own). It also reaches the lyric screens on a Google TV; on gapless playback a timing change does not alter the track that is playing or the rest of the album already on its way to the TV, it takes effect from the next track or album you start.
