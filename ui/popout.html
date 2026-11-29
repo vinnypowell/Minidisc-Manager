@@ -118,6 +118,7 @@
       <div class="ctl">
         <button id="prev" title="Previous track">⏮</button>
         <button id="pp" class="primary" title="Play / pause">▶</button>
+        <button id="stop" title="Stop: ends playback (and stops the TV or speaker)">⏹</button>
         <button id="next" title="Next track">⏭</button>
         <span class="time" id="tcur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span class="time" id="ttot">0:00</span><span id="volBox" class="volbox" hidden><span id="volIcon" title="Volume">🔊</span><input type="range" id="vol" min="0" max="100" value="80" title="Volume"></span>
       </div>
@@ -215,7 +216,7 @@
     if (L.tvFontTip) $('wTvf').title = L.tvFontTip;
     if (L.lyrTimingTip) $('wLyrT').title = L.lyrTimingTip; set('lRem', 'remaining'); set('lLen', 'trackLength'); set('lDEl', 'discElapsed'); set('lDRem', 'discRemaining'); set('lDTot', 'discTotal');
     if (L.volume) { $('vol').title = L.volume; $('volIcon').title = L.volume; }
-    $('prev').title = L.prev || $('prev').title; $('pp').title = L.pp || $('pp').title; $('next').title = L.next || $('next').title;
+    $('prev').title = L.prev || $('prev').title; $('pp').title = L.pp || $('pp').title; $('next').title = L.next || $('next').title; $('stop').title = L.stop || $('stop').title;
     if (L.waiting) waitingText = L.waiting;
     if (L.idle) idleText = L.idle;
     if (L.title) document.title = L.title;
@@ -262,7 +263,7 @@
       else { $('cover').hidden = true; $('cover').removeAttribute('src'); $('np').classList.add('nocover'); }
     }
     $('pp').textContent = m.playing ? '❚❚' : '▶';
-    $('prev').disabled = !m.ok || m.prevOk === false; $('next').disabled = !m.ok || m.nextOk === false; $('pp').disabled = !m.ok;
+    $('prev').disabled = !m.ok || m.prevOk === false; $('next').disabled = !m.ok || m.nextOk === false; $('pp').disabled = !m.ok; $('stop').disabled = !m.ok;
     $('tcur').textContent = m.tcur || '0:00'; $('ttot').textContent = m.ttot || '0:00';
     if (!seeking) $('seek').value = m.seek || 0;
     $('seek').disabled = !m.ok;
@@ -288,7 +289,7 @@
 
   // what the user presses
   const cmd = c => () => post({ t: 'cmd', c });
-  $('prev').onclick = cmd('prev'); $('pp').onclick = cmd('pp'); $('next').onclick = cmd('next');
+  $('prev').onclick = cmd('prev'); $('pp').onclick = cmd('pp'); $('next').onclick = cmd('next'); $('stop').onclick = cmd('stop');
   $('dock').onclick = () => post({ t: 'dock' });
   $('vol').addEventListener('input', () => { volDrag = true; clearTimeout(volT); volT = setTimeout(() => { volDrag = false; }, 1500); post({ t: 'vol', v: Number($('vol').value) }); });
   $('seek').addEventListener('input', () => { seeking = true; });
