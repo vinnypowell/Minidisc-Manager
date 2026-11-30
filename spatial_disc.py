@@ -409,6 +409,7 @@ class SpatialMixin:
         os.makedirs(PLAY_DIR, exist_ok=True)
         if os.path.exists(path) and os.path.getsize(path) == sp['bytes']:
             return path, ''
+        part = path + '.part' + uuid.uuid4().hex[:6]         # its own temporary name: two reads of the same file at once (the album stream and a track change) must not rename or delete each other's copy
         if not raw:
             self._sp_say(phase='read', name=track['title'], done=0, total=sp['bytes'])
         progress = (lambda m: None) if raw else (lambda m: self._sp_say(phase='read', name=track['title'], done=m.get('done'), total=m.get('total')) if m.get('event') == 'progress' else None)
@@ -416,22 +417,29 @@ class SpatialMixin:
             if not self._lock.raw.acquire(False):
                 return '', 'busy'
             try:
-                res = self._run_helper('spatial_get', {'name': sp['file'], 'out': path + '.part'}, progress)
+                res = self._run_helper('spatial_get', {'name': sp['file'], 'out': part}, progress)
             finally:
                 self._lock.raw.release()
                 self._drive_touched()
         else:
             with self._lock:
-                res = self._run_helper('spatial_get', {'name': sp['file'], 'out': path + '.part'}, progress)
+                res = self._run_helper('spatial_get', {'name': sp['file'], 'out': part}, progress)
         got = res.get('result') or {}
         if 'error' in res or not got.get('found') or got.get('stopped'):
-            self._rm(path + '.part')
+            self._rm(part)
+            if os.path.exists(path) and os.path.getsize(path) == sp['bytes']:        # another read of the same file finished meanwhile
+                return path, ''
             return '', 'stopped' if got.get('stopped') else (res.get('error') or 'The spatial file is not on the disc any more.')
         ms = got.get('ms')
         if ms:
             self.log('spatial file read: %.1f MB; opening the disc %.1fs, listing files %.1fs, copying %.1fs (%.2f MB/s)' % (
                 sp['bytes'] / 1e6, ms['open'] / 1000, ms['files'] / 1000, ms['read'] / 1000, sp['bytes'] / 1e6 / max(ms['read'] / 1000, 0.001)))
-        os.replace(path + '.part', path)
+        try:
+            os.replace(part, path)
+        except OSError:
+            self._rm(part)
+            if not (os.path.exists(path) and os.path.getsize(path) == sp['bytes']):
+                return '', 'The spatial file could not be saved on this PC.'
         return path, ''
 
     # -- reading the next track ahead while a 5.1 track plays on a TV ----------------------------------------------------
@@ -526,7 +534,7 @@ class SpatialMixin:
         audio = pulled + ('.opus' if info['codec'] == 'opus' else '.wv')
         if not os.path.exists(audio):
             spatial.unpack_audio(pulled, audio)
-        return {'path': audio, 'filter': flt, 'mode': used}
+        return {'path': audio, 'filter': flt, 'mode': used, 'names': list(info['names'])}
 
     @staticmethod
     def _rm(path):

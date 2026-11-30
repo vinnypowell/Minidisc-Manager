@@ -13,6 +13,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import lyricvideo
+try:
+    import atmos                                     # 7.1 / 7.1.4 sound as Dolby Atmos (needs numpy; without it the 5.1 sound is used)
+except Exception:
+    atmos = None
 from mdm_paths import HERE, PLAY_DIR
 
 
@@ -82,7 +86,7 @@ class AlbumMixin:
                 cover = base64.b64decode(url.split(',', 1)[1])
         title, artist = lyrics._split_title(track)
         return {'title': title or 'Track', 'artist': artist or '', 'album': track.get('album') or '', 'lines': lines, 'offset': offset, 'cover': cover,
-                'note': '5.1 surround  ·  Dolby Digital Plus|' + (self._codec_line(track) or '')}
+                'note': self._surround_label(track) + '|' + (self._codec_line(track) or '')}
 
     def _album_build(self, numbers, mine):
         """Makes the album video for the tracks `numbers` (in order). Reads each track's spatial file from the disc when it is not on this PC yet (the slow part:
@@ -111,7 +115,8 @@ class AlbumMixin:
         for d in durs:
             cum.append(cum[-1] + d)
         shots = [self._album_screen(t, lyrics_on) for t in tracks]
-        key = hashlib.sha1(repr((self._disc_key, numbers, [s['path'] for s in srcs], [round(d, 2) for d in durs], font, 'album1',
+        use_atmos = atmos is not None and any(atmos.eligible(s.get('names')) for s in srcs)           # any 7.1 / 7.1.4 track in it: the whole album's sound as Dolby Atmos
+        key = hashlib.sha1(repr((self._disc_key, numbers, [s['path'] for s in srcs], [round(d, 2) for d in durs], font, 'album1' + ('-atmos1' if use_atmos else ''),
                                  [(x['title'], x['artist'], x['album'], x['note'], x['offset'], x['lines'], len(x['cover'] or b'')) for x in shots])).encode('utf-8')).hexdigest()[:14]
         name, vname = 'album-%s.mp4' % key, 'albumviz-%s.m4a' % key
         path, vpath = os.path.join(PLAY_DIR, name), os.path.join(PLAY_DIR, vname)
@@ -131,9 +136,22 @@ class AlbumMixin:
                 audio = os.path.join(work, 'sound.mp4')
                 cmd += ['-filter_complex', graph, '-map', '[o1]', '-c:a', 'eac3', '-b:a', '640k', '-ar', '48000', '-ac', '6', '-f', 'mp4', audio,      # -ac 6 on purpose: without it the -ac 2 of the second output also made this one stereo
                         '-map', '[o2]', '-ac', '2', '-c:a', 'aac', '-b:a', '160k', '-f', 'mp4', '-movflags', '+faststart', vpath + '.part']
-                r = subprocess.run(cmd, capture_output=True, text=True, creationflags=_nowin())
-                if r.returncode or not os.path.exists(audio) or not os.path.exists(vpath + '.part'):
-                    raise RuntimeError('The album sound could not be made: ' + (r.stderr or '').strip()[-300:])
+                done = False
+                if use_atmos:                                           # Dolby Atmos sound (5.1 core + side information); the stereo copy for the visualizer is made on its own
+                    try:
+                        t_at = time.time()
+                        atmos.build([{'path': s['path'], 'names': s['names']} for s in srcs], audio, ff, _nowin(), self.log)
+                        graph2 = ';'.join(parts) + ';' + ''.join('[a%d]' % i for i in range(n)) + 'concat=n=%d:v=0:a=1[o2]' % n
+                        r = subprocess.run([ff, '-hide_banner', '-loglevel', 'error', '-y'] + cmd[5:cmd.index('-filter_complex')] + ['-filter_complex', graph2, '-map', '[o2]', '-ac', '2',
+                                            '-c:a', 'aac', '-b:a', '160k', '-f', 'mp4', '-movflags', '+faststart', vpath + '.part'], capture_output=True, text=True, creationflags=_nowin())
+                        done = (not r.returncode) and os.path.exists(audio) and os.path.exists(vpath + '.part')
+                        self.log('album sound: Dolby Atmos made in %.1fs' % (time.time() - t_at) if done else 'album sound: Dolby Atmos not used (%s), 5.1 instead' % ((r.stderr or '').strip()[-200:]))
+                    except Exception as exc:
+                        self.log('album sound: Dolby Atmos not used (%s), 5.1 instead' % exc)
+                if not done:
+                    r = subprocess.run(cmd, capture_output=True, text=True, creationflags=_nowin())
+                    if r.returncode or not os.path.exists(audio) or not os.path.exists(vpath + '.part'):
+                        raise RuntimeError('The album sound could not be made: ' + (r.stderr or '').strip()[-300:])
                 os.replace(vpath + '.part', vpath)
                 if mine != self._cast_seq:
                     return None
@@ -311,9 +329,12 @@ class AlbumMixin:
         os.makedirs(out_dir, exist_ok=True)
         port = self._free_port()
         W, H, FPS = lyricvideo.W, lyricvideo.H, lyricvideo.FPS
-        cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ch_layout', '5.1', '-i', 'pipe:0',
+        use_atmos = atmos is not None and atmos.np is not None and any(str((t.get('spatial') or {}).get('layout') or '').startswith(('7.1', '9.1')) for t in tracks)   # a 7.1 / 7.1.4 track in it: Dolby Atmos
+        audio_in = ['-f', 'eac3', '-i', 'pipe:0'] if use_atmos else ['-f', 'f32le', '-ar', '48000', '-ch_layout', '5.1', '-i', 'pipe:0']
+        audio_out = ['-c:a', 'copy'] if use_atmos else ['-c:a', 'eac3', '-b:a', '640k', '-ar', '48000', '-ac', '6']
+        cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y'] + audio_in + [
                '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-video_size', '%dx%d' % (W, H), '-framerate', str(FPS), '-i', 'tcp://127.0.0.1:%d?listen=1' % port,
-               '-map', '1:v', '-map', '0:a'] + lyricvideo.video_opts() + ['-c:a', 'eac3', '-b:a', '640k', '-ar', '48000', '-ac', '6',
+               '-map', '1:v', '-map', '0:a'] + lyricvideo.video_opts() + audio_out + [
                '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0', '-hls_playlist_type', 'event', '-hls_segment_filename', 'seg%05d.ts', 'index.m3u8']
         job = _HlsJob(out_dir)
         job.proc = subprocess.Popen(cmd, cwd=out_dir, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=_nowin())
@@ -362,7 +383,10 @@ class AlbumMixin:
 
         def audio():
             cum_samples, cum_frames = 0, 0
+            ast = None
             try:
+                if use_atmos:
+                    ast = atmos.Stream(ff, _nowin(), self.log)                       # the Dolby Atmos sound, made track by track as they are read
                 for t in tracks:
                     if dead():
                         return
@@ -383,21 +407,34 @@ class AlbumMixin:
                     alb['offs'][t['number']], alb['durs'][t['number']] = cum_samples / 48000.0, n / 48000.0
                     alb['total'] = (cum_samples + n) / 48000.0
                     cum_samples, cum_frames = cum_samples + n, end_frames
-                    p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-i', src['path'], '-af', flt + ',aresample=48000', '-f', 'f32le', '-ac', '6', 'pipe:1'],
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_nowin())
                     got = 0
-                    try:
-                        while True:
-                            chunk = p.stdout.read(1 << 20)
-                            if not chunk or dead():
+                    if ast is not None:
+                        names = list(src['names'])
+                        for rows in atmos.decode_rows(ff, src['path'], len(names), _nowin()):
+                            if dead():
                                 break
-                            got += len(chunk)
-                            job.proc.stdin.write(chunk)
-                    finally:
-                        p.stdout.close()
-                        p.kill()
+                            got += rows.shape[0] * 24
+                            ast.add(rows, names)
+                            for fr in ast.frames():
+                                job.proc.stdin.write(fr)
+                    else:
+                        p = subprocess.Popen([ff, '-hide_banner', '-loglevel', 'error', '-i', src['path'], '-af', flt + ',aresample=48000', '-f', 'f32le', '-ac', '6', 'pipe:1'],
+                                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_nowin())
+                        try:
+                            while True:
+                                chunk = p.stdout.read(1 << 20)
+                                if not chunk or dead():
+                                    break
+                                got += len(chunk)
+                                job.proc.stdin.write(chunk)
+                        finally:
+                            p.stdout.close()
+                            p.kill()
                     self.log('album stream: track %s audio sent %d samples (expected %d, difference %+d = %+.3f s)' % (t['number'], got // 24, n, got // 24 - n, (got // 24 - n) / 48000.0))
                     job.proc.stdin.flush()
+                if ast is not None and not dead():
+                    for fr in ast.finish():
+                        job.proc.stdin.write(fr)
                 self._sp_say(phase='album', i=len(tracks), n=len(tracks), name='', stage='done')
             except Exception as exc:
                 if not dead():
@@ -405,6 +442,8 @@ class AlbumMixin:
                     self.log('album stream: stopped (%s)' % exc)
                     job.stop()
             finally:
+                if ast is not None:
+                    ast.kill()
                 screens.put(None)
                 try:
                     job.proc.stdin.close()

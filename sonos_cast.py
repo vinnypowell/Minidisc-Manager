@@ -12,6 +12,10 @@ import shutil
 
 import chromecast
 import lyricvideo
+try:
+    import atmos                                     # 7.1 / 7.1.4 sound as Dolby Atmos (needs numpy; without it the 5.1 sound is used)
+except Exception:                                    # pragma: no cover
+    atmos = None
 
 import mediaserver
 import sonos
@@ -136,6 +140,20 @@ class CastMixin:
         if not src:
             return None
         import hashlib
+        if atmos is not None and atmos.eligible(src.get('names')):                 # a 7.1 / 7.1.4 track: Dolby Atmos (5.1 core + side information); on any failure the 5.1 below
+            aname = 'surround-atmos1-%s.mp4' % hashlib.sha1(src['path'].encode('utf-8')).hexdigest()[:14]
+            apath = os.path.join(PLAY_DIR, aname)
+            try:
+                if not (os.path.exists(apath) and os.path.getsize(apath) > 1000):
+                    t0 = time.time()
+                    atmos.build([{'path': src['path'], 'names': src['names']}], apath, os.path.join(HERE, 'runtime', 'ffmpeg.exe'), getattr(subprocess, 'CREATE_NO_WINDOW', 0), self.log)
+                    self.log('surround audio: Dolby Atmos made in %.1fs' % (time.time() - t0))
+                st = {'key': 'surround-' + aname, 'name': aname, 'format': 'mp4', 'path': apath, 'total': os.path.getsize(apath), 'mime': 'audio/mp4', 'done': True,
+                      'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
+                self._streams[aname] = st
+                return st
+            except Exception as exc:
+                self.log('surround audio: Dolby Atmos not used (%s), 5.1 instead' % exc)
         name = 'surround-%s.mp4' % hashlib.sha1((src['path'] + src['filter']).encode('utf-8')).hexdigest()[:14]
         path = os.path.join(PLAY_DIR, name)
         if not (os.path.exists(path) and os.path.getsize(path) > 1000):
@@ -152,6 +170,14 @@ class CastMixin:
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
         self._streams[name] = st
         return st
+
+    @staticmethod
+    def _surround_label(track):
+        """The line on the TV picture that says what the sound is: Atmos for a 7.1 / 7.1.4 track (when numpy is there to make it), else 5.1."""
+        lay = str(((track or {}).get('spatial') or {}).get('layout') or '')
+        if atmos is not None and atmos.np is not None and (lay.startswith('7.1') or lay.startswith('9.1')):
+            return 'Dolby Atmos (from ' + lay + ')  ·  Dolby Digital Plus'
+        return '5.1 surround  ·  Dolby Digital Plus'
 
     @staticmethod
     def _codec_line(track):
@@ -186,7 +212,7 @@ class CastMixin:
                     cover = base64.b64decode(url.split(',', 1)[1])
             title, artist = lyrics._split_title(track)
             title, artist, album = title or 'Track', artist or '', track.get('album') or ''
-            line = '5.1 surround  ·  Dolby Digital Plus'
+            line = self._surround_label(track)
             name = 'splash-%s.jpg' % hashlib.sha1(repr((title, artist, album, line, self._caption(), self._codec_line(track), len(cover or b''))).encode('utf-8')).hexdigest()[:14]
             path = os.path.join(PLAY_DIR, name)
             if not os.path.exists(path):
@@ -329,7 +355,7 @@ class CastMixin:
                     cover = base64.b64decode(url.split(',', 1)[1])
             title, artist = lyrics._split_title(track)
             album, caption = track.get('album') or '', self._caption()
-            note = '5.1 surround  ·  Dolby Digital Plus|' + (self._codec_line(track) or '')            # as on the still picture; the codec line goes under it
+            note = self._surround_label(track) + '|' + (self._codec_line(track) or '')            # as on the still picture; the codec line goes under it
             offset = float(ly.get('offset') or 0) - self._tv_shift()      # the pop-out's Lyrics timing (+ = lines earlier) is baked in too
             font = self._app_setting('tvFont')
             self.log('5.1 lyric video: timing offset %.2f s (track %.2f s, pop-out shift %.2f s), %d lyric lines' % (offset, float(ly.get('offset') or 0), self._tv_shift(), len(lines)))

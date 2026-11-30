@@ -888,7 +888,7 @@
         <button id="colReset" title="Put the track list columns back to their automatic widths" style="display:none">Reset columns</button>
       </div>
       <div id="trackWrap" style="overflow:auto"><table id="trackTable">
-        <thead><tr><th class="play"></th><th class="sel"><input type="checkbox" id="selAll" title="Tick or untick every track"></th><th class="num">#</th><th>Title</th><th>Artist</th><th>Album</th><th>Group</th><th>Codec</th><th class="num">kbps</th><th class="num">Length</th></tr></thead>
+        <thead><tr><th class="play"></th><th class="sel"><input type="checkbox" id="selAll" title="Tick or untick every track"></th><th class="num">#</th><th>Title</th><th>Artist</th><th>Album</th><th>Group</th><th>Codec</th><th class="num">Length</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <div id="noTracks" class="empty hidden"><h2>This disc has no tracks</h2></div>
@@ -1220,12 +1220,12 @@ async function load(noSync) {
     const tr = document.createElement('tr');
     if (t.groupIndex && collapsedGroups.has(d.key + ':' + t.groupIndex)) tr.classList.add('grp-hidden');
     const title = td(t.title); title.className = 'title' + (t.title === '(untitled)' ? ' untitled' : '') + (t.lyrics === 'sync' ? ' lyr-sync' : t.lyrics ? ' lyr-text' : '');
-    const chip = document.createElement('td'); const c = document.createElement('span'); c.className = 'chip'; c.textContent = t.codec;
+    const chip = document.createElement('td'); const c = document.createElement('span'); c.className = 'chip'; c.style.whiteSpace = 'nowrap'; c.textContent = codecRate(t);
     if (t.spatial) {                                              // a track with a spatial version: the codec reads HMSA; the stereo format the recorder plays stays visible beside it
       c.className = 'chip sp-chip'; c.textContent = 'HMSA ' + (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : t.spatial.channels ? ' ' + t.spatial.channels + 'ch' : ''); c.style.cursor = 'pointer'; c.style.whiteSpace = 'nowrap';       // e.g. HMSA Lossless 5.1, HMSA Opus 7.1.4
-      c.title = 'HMSA: this track also has a spatial audio version on the disc (' + (t.spatial.layout || 'multichannel') + ', ' + (t.spatial.codec === 'opus' ? 'compact Opus' : 'lossless WavPack') + ', ' + fmtSize(t.spatial.bytes) + '). The recorder plays the stereo track (' + t.codec + '). Click for options.';
+      c.title = 'HMSA: this track also has a spatial audio version on the disc (' + (t.spatial.layout || 'multichannel') + ', ' + (t.spatial.codec === 'opus' ? 'compact Opus' : 'lossless WavPack') + ', ' + fmtSize(t.spatial.bytes) + '). The recorder plays the stereo track (' + codecRate(t) + '). Click for options.';
       c.onclick = () => spatialOptions(t);
-      chip.append(c, el('span', { className: 'meta', style: 'margin-left:7px;font-size:11.5px', title: 'The stereo track the recorder plays', textContent: t.codec }));
+      chip.append(c, el('span', { className: 'meta', style: 'margin-left:7px;font-size:11.5px', title: 'The stereo track the recorder plays', textContent: codecRate(t) }));
     } else chip.append(c);
     if (t.video) chip.append(el('button', { className: 'vid-btn', textContent: 'YT', title: 'Play the YouTube video for this track in a small window you can move and resize', onclick: async () => { const r = await api().video_popup(t.video); if (r && r.popupError) toast('Pop-up window failed (' + r.popupError + '), opened in the browser instead.', true); } }));
     const artist = td(t.artist), album = td(t.album || ''), group = td(t.group);
@@ -1245,7 +1245,7 @@ async function load(noSync) {
     const playCell = document.createElement('td'); playCell.className = 'play'; playCell.append(pb);
     tr.dataset.num = t.number; rowEls.set(t.number, tr);
     tr.addEventListener('mouseenter', () => hlArc(t.number, true)); tr.addEventListener('mouseleave', () => hlArc(t.number, false));
-    tr.append(playCell, selCell, td(t.number, 'idx'), title, artist, album, group, chip, td(t.kbps || '', 'num'), td(len(t.seconds), 'num'));
+    tr.append(playCell, selCell, td(t.number, 'idx'), title, artist, album, group, chip, td(len(t.seconds), 'num'));
     rows.append(tr);
   }
   updateDel();                                                                              // the rows are new: the heading's tick box starts unticked
@@ -1786,6 +1786,16 @@ function stopPlayer() {
   setStatus('');
   nowNum = 0; $('player').classList.add('hidden'); markNow();
 }
+function codecLabel(t) {                                       // the format's name as the Add to disc list gives it, without the bit rate (the kbps column shows that)
+  const c = String(t.codec || ''), k = Number(t.kbps) || 0;
+  if (c === 'AT3') return k >= 120 && k <= 140 ? 'ATRAC3 LP2' : k >= 60 && k <= 72 ? 'ATRAC3 LP4' : 'ATRAC3';
+  if (c === 'A3+') return k === 256 ? 'ATRAC3+ Hi-SP' : k === 64 ? 'ATRAC3+ Hi-LP' : 'ATRAC3+';
+  return ({ SP: 'ATRAC SP', 'SP mono': 'ATRAC SP mono', LP2: 'ATRAC3 LP2', LP4: 'ATRAC3 LP4' })[c] || c;
+}
+function codecRate(t) {                                         // the format's name and its bit rate, e.g. 'ATRAC3+ Hi-SP 256 kbps' (the list has no separate kbps column)
+  const k = Number(t.kbps) || 0;
+  return codecLabel(t) + (k ? ' ' + k + ' kbps' : '');
+}
 function isPlayable(t) { return netmd || ['PCM', 'MP3', 'A3+', 'AT3'].includes(t.codec); }
 let statusTimer = 0;
 function setStatus(text, busy) {                                      // busy: a read is under way, so the note shows a spinner and the seconds so far
@@ -1877,6 +1887,11 @@ function remoteStartPolling() {
   remote.timer = setInterval(() => { if (!remote.busy && nowNum && !uploading) remoteCall('status', 0, 0); }, 3000);
   remote.tick = setInterval(remoteDraw, 250);
 }
+function tvSoundName(t, chain) {                                                 // what the Google TV will get: Dolby Atmos made from a 7.1 / 7.1.4 track, otherwise 5.1
+  const big = x => x && x.spatial && /^(7\.1|9\.1)/.test(x.spatial.layout || '');
+  const f = big(t) ? t : (chain || []).map(n => trackMap.get(n)).find(big);
+  return f ? 'Dolby Atmos (from ' + f.spatial.layout + ')' : '5.1';
+}
 async function remotePlay(t, startAt = 0) {                                       // startAt: seconds into the track to begin at (a Google TV only; a restart of the same track after a lyrics / font switch)
   if (!startAt && nowNum === t.number && (remote.state === 'playing' || remote.state === 'paused')) {           // same track: pause / resume
     await remoteCall(remote.state === 'playing' ? 'pause' : 'resume', 0, 0); return;
@@ -1889,16 +1904,17 @@ async function remotePlay(t, startAt = 0) {                                     
   const cold = netmd && !t.hasCopy && canExploitDev && !canFetchDev;          // read from the recorder first: a track that has not been read yet takes a while to start
   const sur = !!(castTarget && castTarget.kind === 'cast' && t.spatial && !netmd && appSettings.spatialTvSurround === true);
   const albumN = sur ? albumChain(t).length + 1 : 0;
+  const snd = sur ? tvSoundName(t, albumChain(t)) : '5.1';
   if (albumN > 1) {                                                              // the whole rest of the album is read and joined first: say where it is
     let part = '', pct = '';
     window.onSpatialProgress = m => {
       if (m.phase === 'album') { part = m.stage === 'build' ? 'Joining the album into one video for the TV' : 'Reading track ' + m.num + ' from the disc (' + m.i + ' of ' + m.n + ': tracks ' + m.first + ' to ' + m.last + ', the disc has ' + trackMap.size + ')'; pct = ''; }
       else if (m.phase === 'read' && m.total) pct = ' ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%';
       else return;
-      setStatus('Preparing the album for gapless 5.1 on the TV (the first start takes a while, later tracks are quick). ' + part + pct + '…', true);
+      setStatus('Preparing the album for gapless ' + snd + ' on the TV (the first start takes a while, later tracks are quick). ' + part + pct + '…', true);
     };
   }
-  setStatus(sur ? (albumN > 1 ? 'Preparing the album for gapless 5.1 on the TV (the first start takes a while, later tracks are quick)…' : 'Preparing 5.1 surround for the TV, it can take a few seconds to start…') : cold ? 'Reading this track from the recorder, it can take 15–20 seconds to start…' : 'Telling the recorder to play…', true);
+  setStatus(sur ? (albumN > 1 ? 'Preparing the album for gapless ' + snd + ' on the TV (the first start takes a while, later tracks are quick)…' : 'Preparing ' + snd + (snd === '5.1' ? ' surround' : '') + ' for the TV, it can take a few seconds to start…') : cold ? 'Reading this track from the recorder, it can take 15–20 seconds to start…' : 'Telling the recorder to play…', true);
   remote.state = 'ready'; remote.base = startAt; remote.lastTrack = 0; markNow();
   await remoteCall('play', t.number - 1, startAt);
   if (albumN > 1) window.onSpatialProgress = null;
@@ -5823,7 +5839,7 @@ async function openClone() {
     const box = el('input', { type: 'checkbox', checked: true, onchange: () => { box.checked ? ticked.add(t.number) : ticked.delete(t.number); refresh(); } });
     t._cloneBox = box;
     list.append(el('label', { className: 'file', style: 'grid-template-columns:auto auto 1fr auto auto;cursor:pointer' }, box, el('span', { className: 'chip', textContent: '#' + t.number }),
-      el('span', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }), el('span', { className: 'chip', textContent: t.codec }), el('span', { className: 'meta', textContent: len(t.seconds) })));
+      el('span', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }), el('span', { className: 'chip', textContent: codecRate(t) }), el('span', { className: 'meta', textContent: len(t.seconds) })));
   }
   const setAll = on => { all.forEach(t => { t._cloneBox.checked = on; on ? ticked.add(t.number) : ticked.delete(t.number); }); refresh(); };
   const parts = [el('h2', { textContent: pkgMode ? 'Export this disc as a package' : 'Clone this disc' }),
@@ -7612,7 +7628,7 @@ $('det').addEventListener('click', () => {
 const collapsedGroups = new Set();
 const foldInit = new Set();         // discs whose groups have already been folded once (so opening a group is not undone by the next redraw)
 function groupHeadRow(g, discKey) {
-  const tr = document.createElement('tr'); tr.className = 'grp-head'; const cell = document.createElement('td'); cell.colSpan = 10; tr.append(cell);
+  const tr = document.createElement('tr'); tr.className = 'grp-head'; const cell = document.createElement('td'); cell.colSpan = 9; tr.append(cell);
   if (!g) { cell.append(el('span', { className: 'grp-name none', textContent: 'No group' })); return tr; }
   tr.dataset.group = g.index;
   const key = discKey + ':' + g.index;

@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.47.1 (BETA)
+MiniDisc Manager for Mac - version 0.48.0 (BETA)
 ====================================================================
 
-Fix: on the commercially pressed MiniDisc case, the front cover now shows the whole album picture (it was cropped), with the title and artist below it, and the track lists on the booklet page and the rear tray card are spaced out to use the full height.
+New: 7.1 and 7.1.4 spatial tracks play on a Google TV as Dolby Atmos, automatically (no setting). The app mixes the track to a 5.1 core and adds Dolby Atmos side information so the TV or soundbar rebuilds the separate side, back and ceiling channels (an approximation, clearly more spatial than plain 5.1 on the test system). It works for single tracks, gapless albums and the lyric screens; if the Atmos sound cannot be made the TV gets 5.1 as before. Change: the Codec column now shows the format's name and its bit rate together (for example ATRAC3+ Hi-SP 256 kbps) and the separate kbps column is gone. Fix: a gapless album on a Google TV could stop at the change from one track to the next.
+
+Since 0.47.1 - Fix: on the commercially pressed MiniDisc case, the front cover now shows the whole album picture (it was cropped), with the title and artist below it, and the track lists on the booklet page and the rear tray card are spaced out to use the full height.
 
 Since 0.47.0 - New: Disc J-Cards has a Case choice. "Case: commercially pressed MiniDisc" draws the front cover (72.9 x 104.9 mm) or a folded 4-page booklet (145.8 x 104.9 mm) and the rear tray card (106 x 101.5 mm) for the larger case that pre-recorded MiniDiscs came in. Fix: loading a different disc stops the track still playing from the old disc. New: a Stop button in the Pop Out window.
 
