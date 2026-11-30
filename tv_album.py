@@ -13,6 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import lyricvideo
+import spatial
 try:
     import atmos                                     # 7.1 / 7.1.4 sound as Dolby Atmos (needs numpy; without it the 5.1 sound is used)
 except Exception:
@@ -116,7 +117,7 @@ class AlbumMixin:
             cum.append(cum[-1] + d)
         shots = [self._album_screen(t, lyrics_on) for t in tracks]
         use_atmos = atmos is not None and any(atmos.eligible(s.get('names')) for s in srcs)           # any 7.1 / 7.1.4 track in it: the whole album's sound as Dolby Atmos
-        key = hashlib.sha1(repr((self._disc_key, numbers, [s['path'] for s in srcs], [round(d, 2) for d in durs], font, 'album1' + ('-atmos1' if use_atmos else ''),
+        key = hashlib.sha1(repr((self._disc_key, numbers, [s['path'] for s in srcs], [round(d, 2) for d in durs], font, 'album1' + ('-atmos1' if use_atmos else '') + spatial.gain_sig(),
                                  [(x['title'], x['artist'], x['album'], x['note'], x['offset'], x['lines'], len(x['cover'] or b'')) for x in shots])).encode('utf-8')).hexdigest()[:14]
         name, vname = 'album-%s.mp4' % key, 'albumviz-%s.m4a' % key
         path, vpath = os.path.join(PLAY_DIR, name), os.path.join(PLAY_DIR, vname)
@@ -140,7 +141,7 @@ class AlbumMixin:
                 if use_atmos:                                           # Dolby Atmos sound (5.1 core + side information); the stereo copy for the visualizer is made on its own
                     try:
                         t_at = time.time()
-                        atmos.build([{'path': s['path'], 'names': s['names']} for s in srcs], audio, ff, _nowin(), self.log)
+                        atmos.build([{'path': s['path'], 'names': s['names'], 'gvec': s.get('gvec')} for s in srcs], audio, ff, _nowin(), self.log)
                         graph2 = ';'.join(parts) + ';' + ''.join('[a%d]' % i for i in range(n)) + 'concat=n=%d:v=0:a=1[o2]' % n
                         r = subprocess.run([ff, '-hide_banner', '-loglevel', 'error', '-y'] + cmd[5:cmd.index('-filter_complex')] + ['-filter_complex', graph2, '-map', '[o2]', '-ac', '2',
                                             '-c:a', 'aac', '-b:a', '160k', '-f', 'mp4', '-movflags', '+faststart', vpath + '.part'], capture_output=True, text=True, creationflags=_nowin())
@@ -411,7 +412,7 @@ class AlbumMixin:
                     got = 0
                     if ast is not None:
                         names = list(src['names'])
-                        for rows in atmos.decode_rows(ff, src['path'], len(names), _nowin()):
+                        for rows in atmos.decode_rows(ff, src['path'], len(names), _nowin(), gvec=src.get('gvec')):
                             if dead():
                                 break
                             got += rows.shape[0] * 24
@@ -469,7 +470,7 @@ class AlbumMixin:
 
     def _album_reusable(self, numbers):
         a = self._album
-        if not a or not all(n in a['offs'] for n in numbers):
+        if not a or a.get('stale') or not all(n in a['offs'] for n in numbers):          # stale: the channel volumes were changed after it was made
             return False
         if a.get('hls'):                                             # a growing stream: still there, and not stopped
             lv = self._lv

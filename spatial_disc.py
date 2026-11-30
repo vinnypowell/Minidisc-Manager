@@ -331,6 +331,22 @@ class SpatialMixin:
         self._active = None
         return self._play_reply(st)
 
+    def set_channel_gains(self, gains):
+        """The Channels window: {channel name: dB}. Changes the headphone mix and the sound sent to a Google TV from the next time a track is made (a track that plays
+        now is restarted by the page). Returns {'changed': bool}."""
+        try:
+            changed = spatial.set_channel_gains(gains)
+        except Exception as exc:
+            return {'error': str(exc)}
+        if changed:
+            self.log('channels: gains now %s' % (spatial.CHANNEL_GAINS or 'all 0 dB'))
+            try:
+                if self._album:                                      # an album already made for the TV has the old balance in it: the next time a track is cast it is made again; the stream that plays now is left alone
+                    self._album['stale'] = True
+            except Exception:
+                pass
+        return {'changed': bool(changed)}
+
     def _sp_pull_path(self, track):
         """Where the track's spatial file is kept on this PC once it has been read from the disc (the file may not be there yet)."""
         sp = track['spatial']
@@ -448,7 +464,7 @@ class SpatialMixin:
     def _sp_render_target(self, track):
         """(cache key, file name, path) of the rendered headphone / visualizer picture of a track's spatial version."""
         sp = track['spatial']
-        key = '%s|%s|%d' % (self._disc_key, sp['file'], sp['bytes'])
+        key = '%s|%s|%d%s' % (self._disc_key, sp['file'], sp['bytes'], spatial.gain_sig())          # the Channels window's settings are part of the picture
         name = 'spatial-%s.wav' % uuid.uuid5(uuid.NAMESPACE_URL, key).hex[:16]
         return key, name, os.path.join(PLAY_DIR, name)
 
@@ -530,11 +546,11 @@ class SpatialMixin:
             self.log('spatial surround: %s' % err)
             return None
         info = spatial.peek(pulled)
-        flt, used, n = spatial.surround_filter(info['names'], '5.1')
+        flt, used, n = spatial.surround_filter(info['names'], '5.1', gains=True)          # gains: the Channels window
         audio = pulled + ('.opus' if info['codec'] == 'opus' else '.wv')
         if not os.path.exists(audio):
             spatial.unpack_audio(pulled, audio)
-        return {'path': audio, 'filter': flt, 'mode': used, 'names': list(info['names'])}
+        return {'path': audio, 'filter': flt, 'mode': used, 'names': list(info['names']), 'gvec': spatial.gain_vector(info['names']), 'gsig': spatial.gain_sig()}
 
     @staticmethod
     def _rm(path):

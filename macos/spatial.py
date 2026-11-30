@@ -172,7 +172,42 @@ SURROUND_FOLD = {                                         # output channel -> {i
 }
 
 
-def surround_filter(names, mode):
+CHANNEL_GAINS = {}                                       # channel name -> dB; set by the Channels window, used by the TV mix and the headphone mix (never by "save as a file")
+
+
+def set_channel_gains(gains):
+    """Takes {channel name: dB} (clamped to -24..+12, zero entries dropped). Returns True when it differs from what was set before."""
+    new = {}
+    for k, v in (gains or {}).items():
+        try:
+            db = max(-24.0, min(12.0, round(float(v) * 2) / 2.0))
+        except (TypeError, ValueError):
+            continue
+        if db:
+            new[str(k)] = db
+    changed = new != CHANNEL_GAINS
+    CHANNEL_GAINS.clear()
+    CHANNEL_GAINS.update(new)
+    return changed
+
+
+def _lin(name):
+    return 10.0 ** (CHANNEL_GAINS.get(name, 0.0) / 20.0)
+
+
+def gain_vector(names):
+    """One linear gain per channel in `names`, or None when no channel is changed."""
+    if not any(CHANNEL_GAINS.get(n) for n in names):
+        return None
+    return [_lin(n) for n in names]
+
+
+def gain_sig():
+    """'' when nothing is changed, otherwise a short text that names the setting (part of the names of the files made with it, so they are remade when it changes)."""
+    return '' if not CHANNEL_GAINS else '|g:' + ','.join('%s=%g' % kv for kv in sorted(CHANNEL_GAINS.items()))
+
+
+def surround_filter(names, mode, gains=False):
     """An ffmpeg pan filter that mixes the channels down to a 5.1 or 7.1 bed for a TV (heights folded into the floor channels, since a TV cannot take
     more than 7.1 from an app). Returns (filter, mode actually used, channel count); a source without both side and back pairs can only give 5.1."""
     has = set(names)
@@ -189,7 +224,7 @@ def surround_filter(names, mode):
             terms.append('%s=0*c0' % o)
             continue
         norm = 1.0 / max(1.0, 0.75 * sum(g for g, _ in pairs))
-        terms.append('%s=%s' % (o, '+'.join('%.4f*c%d' % (g * norm, i) for g, i in pairs)))
+        terms.append('%s=%s' % (o, '+'.join('%.4f*c%d' % (g * norm * (_lin(names[i]) if gains else 1.0), i) for g, i in pairs)))
     return 'pan=%s|%s' % (mode, '|'.join(terms)), mode, len(outs)
 
 
@@ -415,6 +450,8 @@ def render_binaural(src_hms, out_wav, progress=None, cancel=None, gain=0.55):
     tmp_in = out_wav + '.in' + ext
     with open(tmp_in, 'wb') as f:
         f.write(payload)
+    gv = gain_vector(names)
+    gvec = np.array(gv, dtype=np.float64) if gv else None
     nfft = 1 << 16
     block = nfft - 4096
     filt = _ear_filters(names, rate, nfft)
@@ -440,6 +477,8 @@ def render_binaural(src_hms, out_wav, progress=None, cancel=None, gain=0.55):
                     break
                 frames = len(raw) // (n * 4)
                 x = np.frombuffer(raw[:frames * n * 4], dtype='<f4').reshape(frames, n).astype(np.float64)
+                if gvec is not None:
+                    x = x * gvec
                 yl = np.zeros(nfft // 2 + 1, dtype=np.complex128)
                 yr = np.zeros(nfft // 2 + 1, dtype=np.complex128)
                 for c in range(n):

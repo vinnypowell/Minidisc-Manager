@@ -66,6 +66,17 @@
   .deck-grid b svg.dg .off { fill: var(--deck-ink); opacity: .09; }
   .deck-grid .na b { color: var(--muted); text-shadow: none; opacity: .6; }
 
+  #chPanel { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin: 2px 0; }
+  #chPanel[hidden] { display: none; }
+  #chNote { margin-top: 4px; font-size: 12px; color: var(--accent); min-height: 0; }
+  #chNote:empty { display: none; }
+  #chPanel .chhead { margin-bottom: 4px; }
+  #chRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2px 14px; }
+  .chrow { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .chrow span { width: 7.5em; color: var(--muted); white-space: nowrap; }
+  .chrow input { flex: 1; min-width: 60px; accent-color: var(--accent); }
+  .chrow output { width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; }
+
   /* the cover and the player buttons */
   .np { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
   .np.nocover { grid-template-columns: 1fr; }
@@ -94,6 +105,7 @@
     <label id="wTvl" style="display:none" title="While a spatial track plays as 5.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place."><input type="checkbox" id="tvlOn"> <span id="lTvl">TV lyrics</span></label>
     <label id="wTvf" style="display:none" title="The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track."><span id="lTvf">TV font</span> <select id="tvFont"></select></label>
     <span id="wLyrT" style="display:none" title="Lyrics timing: if the lit line comes too early, press − (later); too late, press + (earlier)"><button id="lyrMinus" type="button">−</button> <span id="lyrOffV">0.00 s</span> <button id="lyrPlus" type="button">+</button></span>
+    <button id="chTog" type="button" style="display:none" title="The volume of each channel of a spatial track (headphone mix and Google TV sound)"><span id="lChan">Channels</span></button>
     <span class="grow"></span>
     <button id="dock">Dock back</button>
   </div>
@@ -122,6 +134,7 @@
         <button id="next" title="Next track">⏭</button>
         <span class="time" id="tcur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span class="time" id="ttot">0:00</span><span id="volBox" class="volbox" hidden><span id="volIcon" title="Volume">🔊</span><input type="range" id="vol" min="0" max="100" value="80" title="Volume"></span>
       </div>
+      <div id="chPanel" hidden><div class="chhead"><button id="chReset" type="button">Reset all to 0 dB</button></div><div id="chRows"></div><div id="chNote"></div></div>
       <div id="status"></div>
     </div>
   </div>
@@ -211,7 +224,7 @@
     if (!L) return;
     const set = (id, k) => { if (L[k] != null) $(id).textContent = L[k]; };
     set('lDisplay', 'display'); set('lColour', 'colour'); set('lSens', 'sens'); set('lPeaks', 'peaks'); set('dock', 'dock');
-    set('lLyr', 'lyrics'); set('lTvl', 'tvLyrics'); set('lTvf', 'tvFont'); set('lEl', 'elapsed');
+    set('lChan', 'chan'); if (L.chanTip) $('chTog').title = L.chanTip; set('chReset', 'chReset'); set('lLyr', 'lyrics'); set('lTvl', 'tvLyrics'); set('lTvf', 'tvFont'); set('lEl', 'elapsed');
     if (L.tvLyricsTip) $('wTvl').title = L.tvLyricsTip;
     if (L.tvFontTip) $('wTvf').title = L.tvFontTip;
     if (L.lyrTimingTip) $('wLyrT').title = L.lyrTimingTip; set('lRem', 'remaining'); set('lLen', 'trackLength'); set('lDEl', 'discElapsed'); set('lDRem', 'discRemaining'); set('lDTot', 'discTotal');
@@ -269,6 +282,7 @@
     $('seek').disabled = !m.ok;
     $('volBox').hidden = !m.ok || m.vol === null || m.vol === undefined;
     if (!volDrag && m.vol !== null && m.vol !== undefined) $('vol').value = m.vol;
+    chPanel(m.ch);
     $('wTvl').style.display = m.tvl === 0 || m.tvl === 1 ? '' : 'none';                          // only while a 5.1 spatial track is playing to a TV
     if (Date.now() > tvlHold) $('tvlOn').checked = m.tvl === 1;
     $('wTvf').style.display = m.tvf ? '' : 'none';                                               // whenever a Google TV is the chosen player
@@ -277,6 +291,32 @@
     if (!ok) { idle.textContent = idleText; idle.hidden = false; g.clearRect(0, 0, cv.width, cv.height); }
     else idle.hidden = true;
   }
+
+  // the Channels panel: the volume of each channel of a spatial track (the main window keeps and applies them)
+  let chHold = 0, chShown = true;                                  // the panel sits under the volume and is open unless closed with the Channels button
+  const chRows = {};
+  function chPanel(c) {
+    $('chTog').style.display = c && c.names && c.names.length ? '' : 'none';
+    if (!c || !c.names || !c.names.length) { $('chPanel').hidden = true; return; }
+    $('chPanel').hidden = !chShown;
+    const key = c.names.join(' ');
+    if ($('chPanel').dataset.names !== key) {
+      $('chPanel').dataset.names = key; $('chRows').textContent = ''; for (const k of Object.keys(chRows)) delete chRows[k];
+      c.names.forEach(n => {
+        const lab = Object.assign(document.createElement('span'), { textContent: (c.words && c.words[n]) || n, title: n });
+        const inp = Object.assign(document.createElement('input'), { type: 'range', min: -12, max: 6, step: 0.5, value: 0 });
+        const out = document.createElement('output');
+        inp.addEventListener('input', () => { chHold = Date.now() + 2500; out.textContent = chFmt(Number(inp.value)); post({ t: 'ch', n, v: Number(inp.value) }); });
+        inp.addEventListener('dblclick', () => { inp.value = 0; out.textContent = chFmt(0); chHold = Date.now() + 2500; post({ t: 'ch', n, v: 0 }); });
+        const row = document.createElement('div'); row.className = 'chrow'; row.append(lab, inp, out); $('chRows').append(row); chRows[n] = { inp, out };
+      });
+    }
+    $('chNote').textContent = c.msg || '';
+    if (Date.now() > chHold) for (const n of c.names) { const v = (c.gains && c.gains[n]) || 0; chRows[n].inp.value = v; chRows[n].out.textContent = chFmt(v); }
+  }
+  function chFmt(v) { return (v > 0 ? '+' : '') + v.toFixed(1) + ' dB'; }
+  $('chTog').addEventListener('click', () => { chShown = !chShown; $('chPanel').hidden = !chShown; });
+  $('chReset').addEventListener('click', () => { post({ t: 'chReset' }); chHold = 0; });
 
   ch.onmessage = ev => {
     const m = ev.data;

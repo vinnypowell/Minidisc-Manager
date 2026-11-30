@@ -329,8 +329,9 @@ class Stream:
             pass
 
 
-def decode_rows(ffmpeg, path, nch, nowin=0, chunk_frames=N * 64):
-    """Yields the audio file's rows (float64, n x nch) at 48 kHz."""
+def decode_rows(ffmpeg, path, nch, nowin=0, chunk_frames=N * 64, gvec=None):
+    """Yields the audio file's rows (float64, n x nch) at 48 kHz. gvec: a linear gain per channel (the Channels window), or None."""
+    gv = np.array(gvec, dtype=np.float64) if gvec else None
     p = subprocess.Popen([ffmpeg, '-hide_banner', '-loglevel', 'error', '-i', path, '-vn', '-f', 'f32le', '-acodec', 'pcm_f32le', '-ar', '48000', '-ac', str(nch), 'pipe:1'],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=nowin)
     carry = b''
@@ -343,7 +344,8 @@ def decode_rows(ffmpeg, path, nch, nowin=0, chunk_frames=N * 64):
             whole = len(raw) // (nch * 4) * (nch * 4)
             carry = raw[whole:]
             if whole:
-                yield np.frombuffer(raw[:whole], dtype='<f4').reshape(-1, nch).astype(np.float64)
+                rows = np.frombuffer(raw[:whole], dtype='<f4').reshape(-1, nch).astype(np.float64)
+                yield rows * gv if gv is not None else rows
     finally:
         try:
             p.stdout.close()
@@ -368,7 +370,7 @@ def build(sources, out_path, ffmpeg, nowin=0, log=None, cancel=None):
         with open(raw, 'wb') as o:
             for src in sources:
                 names = list(src['names'])
-                for rows in decode_rows(ffmpeg, src['path'], len(names), nowin):
+                for rows in decode_rows(ffmpeg, src['path'], len(names), nowin, gvec=src.get('gvec')):
                     if cancel is not None and cancel.is_set():
                         raise AtmosError('cancelled')
                     st.add(rows, names)

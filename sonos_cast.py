@@ -141,12 +141,12 @@ class CastMixin:
             return None
         import hashlib
         if atmos is not None and atmos.eligible(src.get('names')):                 # a 7.1 / 7.1.4 track: Dolby Atmos (5.1 core + side information); on any failure the 5.1 below
-            aname = 'surround-atmos1-%s.mp4' % hashlib.sha1(src['path'].encode('utf-8')).hexdigest()[:14]
+            aname = 'surround-atmos1-%s.mp4' % hashlib.sha1((src['path'] + src.get('gsig', '')).encode('utf-8')).hexdigest()[:14]
             apath = os.path.join(PLAY_DIR, aname)
             try:
                 if not (os.path.exists(apath) and os.path.getsize(apath) > 1000):
                     t0 = time.time()
-                    atmos.build([{'path': src['path'], 'names': src['names']}], apath, os.path.join(HERE, 'runtime', 'ffmpeg.exe'), getattr(subprocess, 'CREATE_NO_WINDOW', 0), self.log)
+                    atmos.build([{'path': src['path'], 'names': src['names'], 'gvec': src.get('gvec')}], apath, os.path.join(HERE, 'runtime', 'ffmpeg.exe'), getattr(subprocess, 'CREATE_NO_WINDOW', 0), self.log)
                     self.log('surround audio: Dolby Atmos made in %.1fs' % (time.time() - t0))
                 st = {'key': 'surround-' + aname, 'name': aname, 'format': 'mp4', 'path': apath, 'total': os.path.getsize(apath), 'mime': 'audio/mp4', 'done': True,
                       'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
@@ -413,11 +413,24 @@ class CastMixin:
             track = dict(next((t for t in self._tracks if t['number'] == number), None) or {})
             tq = time.time()
             started = False
-            if cur['uri'] == url and cur['state'] in ('playing', 'paused'):      # already playing this album: only move to the track
+            moved = cur['uri'] == url and cur['state'] in ('playing', 'paused')
+            if moved:                                                            # already playing this album: only move to the track
                 dev.control('seek', pos)
                 if cur['state'] == 'paused':
                     dev.control('play')
-            else:
+                if alb.get('hls'):                                               # a TV often ignores a seek in a stream that is still growing (the track just restarted): check, and load the stream again at the place if it did not move
+                    for _ in range(4):
+                        time.sleep(0.8)
+                        try:
+                            now = dev.status()
+                        except Exception:
+                            break
+                        if now['uri'] == url and now['state'] in ('playing', 'paused', 'buffering') and abs(now['seconds'] - pos) <= 6:
+                            break
+                    else:
+                        self.log('cast: the TV did not move inside the album stream (it says %ss, wanted %.0fs); loading the stream again at that place' % (now['seconds'] if 'now' in locals() else '?', pos))
+                        moved = False
+            if not moved:
                 hls = bool(alb.get('hls'))
                 if not hls:
                     self._lv_stop()

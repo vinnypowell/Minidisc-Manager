@@ -402,22 +402,25 @@
   #player input[type=range] { accent-color: var(--accent); }
   #eqBtn.on { border-color: var(--accent); color: var(--accent); font-weight: 650; }
   /* The equalizer: its own small window, movable by its title; the music keeps playing and the rest of the app stays usable. */
-  #eqWin { position: fixed; z-index: 25; left: 50%; top: 90px; width: min(680px, 96vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  #eqWin, #chWin { position: fixed; z-index: 25; left: 50%; top: 90px; width: min(680px, 96vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
            padding: 12px 16px 12px; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
-  #eqWin h2 { margin: 0 0 8px; font-size: 18px; cursor: move; user-select: none; padding-right: 40px; }
-  #eqWin .eq-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; font-size: 16px; border-radius: 8px; }
-  #eqWin .eq-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0; }
-  #eqWin .eq-row label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-  #eqWin select, #eqWin input[type=text] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
-  #eqWin input[type=text] { width: 130px; }
-  #eqWin .eq-bands { display: flex; gap: 2px; justify-content: space-between; align-items: flex-end; margin: 8px 0 2px; }
-  #eqWin .eq-band { display: flex; flex-direction: column; align-items: center; width: 46px; font-size: 12px; color: var(--muted); }
-  #eqWin .eq-band output { font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; color: var(--text); }
-  #eqWin .eq-band .eq-track { position: relative; width: 28px; height: 150px; }
-  #eqWin .eq-band .eq-track input { position: absolute; left: 50%; top: 50%; width: 150px; height: 28px; margin: -14px 0 0 -75px; transform: rotate(-90deg); accent-color: var(--accent); cursor: pointer; }
-  #eqWin .eq-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 6px; }
-  #eqWin canvas { width: 100%; height: 70px; display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); margin-top: 6px; }
-  #eqWin .eq-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 4px 0 0; }
+  #eqWin h2, #chWin h2 { margin: 0 0 8px; font-size: 18px; cursor: move; user-select: none; padding-right: 40px; }
+  #eqWin .eq-x, #chWin .eq-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; font-size: 16px; border-radius: 8px; }
+  #eqWin .eq-row, #chWin .eq-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0; }
+  #eqWin .eq-row label, #chWin .eq-row label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  #eqWin select, #eqWin input[type=text], #chWin select, #chWin input[type=text] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  #eqWin input[type=text], #chWin input[type=text] { width: 130px; }
+  #eqWin .eq-bands, #chWin .eq-bands { display: flex; gap: 2px; justify-content: space-between; align-items: flex-end; margin: 8px 0 2px; }
+  #eqWin .eq-band, #chWin .eq-band { display: flex; flex-direction: column; align-items: center; width: 46px; font-size: 12px; color: var(--muted); }
+  #eqWin .eq-band output, #chWin .eq-band output { font-variant-numeric: tabular-nums; min-width: 34px; text-align: center; color: var(--text); }
+  #eqWin .eq-band .eq-track, #chWin .eq-band .eq-track { position: relative; width: 28px; height: 150px; }
+  #eqWin .eq-band .eq-track input, #chWin .eq-band .eq-track input { position: absolute; left: 50%; top: 50%; width: 150px; height: 28px; margin: -14px 0 0 -75px; transform: rotate(-90deg); accent-color: var(--accent); cursor: pointer; }
+  #eqWin .eq-sep, #chWin .eq-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 6px; }
+  #eqWin canvas, #chWin canvas { width: 100%; height: 70px; display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); margin-top: 6px; }
+  #chWin { width: min(840px, 96vw); }
+  #chWin .eq-bands { flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+  #chWin .eq-band { width: 66px; text-align: center; line-height: 1.2; }
+  #eqWin .eq-note, #chWin .eq-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin: 4px 0 0; }
   #seek { flex: 1; min-width: 80px; }
   #vol { width: 90px; }
   footer { padding: 12px 28px 16px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
@@ -555,12 +558,14 @@
 <script src="lang_p21.js"></script>
 <script src="lang_p22.js"></script>
 <script src="lang_p23.js"></script>
+<script src="lang_p24.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
 <script src="lang_es_p21.js"></script>
 <script src="lang_es_p22.js"></script>
 <script src="lang_es_p23.js"></script>
+<script src="lang_es_p24.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -912,6 +917,7 @@
   <button id="repBtn" title="Repeat: off. Click to repeat everything the Play mode covers, then to repeat this one track. (Plays on this PC.)">🔁 Off</button>
   <button id="lyrBtn"title="Show or hide the lyrics of this track (opens the Lyrics sheet when it has none)">♪</button>
   <button id="eqBtn" title="Open the equalizer (it opens in its own window)">EQ</button>
+  <button id="chBtn" class="hidden" title="The volume of each channel of a spatial (HMSA) track: for the headphone mix on this PC and for the sound sent to a Google TV. Opens in its own window.">🎚 Channels</button>
   <button id="svBtn" class="hidden" title="">🎧 Surround</button>
   <button id="tvlBtn" class="hidden" title="">📺 Lyrics</button>
   <button id="castBtn" title="Choose where to play: this PC or a Sonos room">🔊 This PC</button>
@@ -922,6 +928,7 @@
 <div id="drop"><div>Drop MP3 or WAV files to add them to the disc<small>16-bit 44.1 kHz stereo WAV, or MP3</small></div></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="eqWin" class="hidden"></div>
+<div id="chWin" class="hidden"></div>
 <div id="toast"></div>
 <div id="updateNote" class="hidden" role="status"></div>
 
@@ -1177,7 +1184,7 @@ async function load(noSync) {
   }
   const d = r.disc, used = d.total - d.free;
   if (!curDisc || curDisc.key !== d.key) { setLookupNote(''); if (curDisc && nowNum) stopPlayer(); }      // a different disc: the old lookup message no longer applies, and what was playing from the old disc stops (the player bar must not keep its track)
-  curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); lyrOffDiscLoad(d); protectNoteRefresh(d); pendingNamesRefresh(d);
+  curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); lyrOffDiscLoad(d); try { chDiscLoad(d); } catch (e) { /* page still starting */ } protectNoteRefresh(d); pendingNamesRefresh(d);
   $('grpNewRow').style.display = netmd ? 'none' : 'flex';
   $('keepRow').style.display = netmd ? 'none' : 'flex'; $('openList').style.display = netmd ? 'none' : ''; $('openList').disabled = netmd || !d.hasTracklist;
   if (noSync !== true) setTimeout(() => syncTracklist(d), 0);                  // after this page has been drawn
@@ -1890,6 +1897,7 @@ function remoteApply(r) {
     const t = trackMap.get(res.album.track); nowNum = t.number;
     $('npTitle').textContent = t.number + '. ' + (t.title === '(untitled)' ? 'Untitled' : t.title); $('ttot').textContent = len(t.seconds);
     remote.base = res.seconds; remote.at = performance.now(); remote.lastTrack = 0;
+    if (chPendingTv) { chPendingTv = false; setTimeout(() => { const t2 = tvRestartable(); if (t2 && t2.number === nowNum) tvRestartHere(t2); }, 300); }          // the channel volumes were changed: this track is made again with them (a short pause at the start of the track)
   }
   // The recorder reports whole seconds and its answer arrives a moment late: only step back if it is clearly behind.
   const ahead = remoteNow() - res.seconds, sameTrack = !remote.lastTrack || remote.lastTrack === nowNum;
@@ -1947,6 +1955,7 @@ function tvSoundName(t, chain) {                                                
   return f ? 'Dolby Atmos (from ' + f.spatial.layout + ')' : '5.1';
 }
 async function remotePlay(t, startAt = 0) {                                       // startAt: seconds into the track to begin at (a Google TV only; a restart of the same track after a lyrics / font switch)
+  chPendingTv = false;                                                          // a track is being cast now: it is made with the current channel volumes
   if (!startAt && nowNum === t.number && (remote.state === 'playing' || remote.state === 'paused')) {           // same track: pause / resume
     await remoteCall(remote.state === 'playing' ? 'pause' : 'resume', 0, 0); return;
   }
@@ -9065,7 +9074,7 @@ function popLabels() {
   return { display: t('Display'), colour: t('Colour'), sens: t('Sensitivity'), peaks: t('Peak marks'), dock: t('Dock back'), prev: t('Previous track'), stop: t('Stop'), pp: t('Play / pause'), next: t('Next track'),
     waiting: t('Waiting for the main window…'), idle: t('Nothing is playing'), title: t('Visualiser and track playing'),
     tvLyrics: t('TV lyrics'), tvLyricsTip: t('While a spatial track plays as 5.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place.'),
-    tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
+    chan: t('Channels'), chanTip: t('The volume of each channel of a spatial track (headphone mix and Google TV sound)'), chReset: t('Reset all to 0 dB'), tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
     lyrTimingTip: t('Lyrics timing: if the lit line comes too early, press − (later); too late, press + (earlier)'),
     volume: t('Volume'), lyrics: t('Lyrics'), elapsed: t('Elapsed'), remaining: t('Remaining'), trackLength: t('Track length'), discElapsed: t('Disc elapsed'), discRemaining: t('Disc remaining'), discTotal: t('Disc total') };
 }
@@ -9082,6 +9091,7 @@ function popState(full) {
     status: ok ? ($('npStatus').textContent || '') : '', playing: ok && isPlaying(), tcur: $('tcur').textContent, ttot: $('ttot').textContent, seek: Number($('seek').value) || 0,
     vol: $('vol').style.display === 'none' ? null : Number($('vol').value),
     tvl: $('tvlBtn').classList.contains('hidden') ? -1 : (appSettings.spatialTvLyrics !== false ? 1 : 0),          // lyrics on a TV during 5.1: -1 not available, 0 off, 1 on
+    ch: chNames() ? { names: chNames(), gains: chGains, words: Object.fromEntries(Object.entries(CH_WORDS).map(([k, v]) => [k, t_(v)])), msg: chMsg } : null,                                 // the pop-out's Channels panel
     tvf: castTarget && castTarget.kind === 'cast' ? (appSettings.tvFont || 'Segoe UI') : '',                       // the TV's lyric font (empty: no Google TV is the player)
     prevOk: !$('prevT').disabled, nextOk: !$('nextT').disabled,
     deck: ok && deckLive() ? { track: $('dkTrack').textContent, mode: $('dkMode').textContent, title: $('dkTitle').textContent, who: $('dkArtist').textContent, el: $('dkEl').dataset.v || '', rem: $('dkRem').dataset.v || '', len: $('dkLen').dataset.v || '',
@@ -9129,6 +9139,8 @@ function popMessage(ev) {
   }
   else if (m.t === 'geom') { try { localStorage.setItem('mdm.popSize', JSON.stringify({ w: m.w, h: m.h, x: m.x, y: m.y })); } catch (e) { /* not kept */ } }
   else if (m.t === 'lyrOff') { popOut.lead = Number(m.v) || 0; lyrOffDiscKeep(popOut.lead); tvShiftSend(); }
+  else if (m.t === 'ch') chSet(String(m.n || ''), Number(m.v) || 0);
+  else if (m.t === 'chReset') chReset();
   else if (m.t === 'tvl') tvlSet(!!m.v);
   else if (m.t === 'tvFont') tvFontSet(String(m.v || ''));
   else if (m.t === 'dock' || m.t === 'bye') popDock();
@@ -9361,6 +9373,100 @@ function eqOpen() {
 }
 function eqClose() { $('eqWin').classList.add('hidden'); }
 $('eqBtn').addEventListener('click', () => { $('eqWin').classList.contains('hidden') ? eqOpen() : eqClose(); });
+
+// ---- Channels: the volume of each channel of a spatial track (the headphone mix on this PC and the sound sent to a Google TV) ----------------------
+// Kept for each disc (in this browser, like the pop-out's lyrics timing). The program makes the headphone picture and the TV's sound with these gains in them,
+// so a change restarts the playing track from the same place (a short pause); with nothing playing it applies from the next track.
+const CH_LAYOUTS = { '5.1': 'FL FR FC LFE BL BR', '5.1(side)': 'FL FR FC LFE SL SR', '7.1': 'FL FR FC LFE BL BR SL SR', '5.1.2': 'FL FR FC LFE SL SR TFL TFR',
+  '5.1.4': 'FL FR FC LFE SL SR TFL TFR TBL TBR', '7.1.2': 'FL FR FC LFE BL BR SL SR TFL TFR', '7.1.4': 'FL FR FC LFE BL BR SL SR TFL TFR TBL TBR',
+  '9.1.4': 'FL FR FC LFE BL BR FLC FRC SL SR TFL TFR TBL TBR', '9.1.6': 'FL FR FC LFE BL BR FLC FRC SL SR TFL TFR TBL TBR TSL TSR' };
+const CH_WORDS = { FL: 'Front left', FR: 'Front right', FC: 'Centre', LFE: 'Bass (LFE)', BL: 'Back left', BR: 'Back right', SL: 'Side left', SR: 'Side right',
+  FLC: 'Front left centre', FRC: 'Front right centre', TFL: 'Top front left', TFR: 'Top front right', TBL: 'Top back left', TBR: 'Top back right', TSL: 'Top side left', TSR: 'Top side right' };
+let chDisc = {}, chKey = null, chGains = {}, chUi = null, chTimer = 0;
+try { chDisc = JSON.parse(localStorage.getItem('mdm.chDisc')) || {}; } catch (e) { chDisc = {}; }
+function chNames() {                                                   // the channels of the playing spatial track, else of the first spatial track on the disc
+  const p = nowNum ? trackMap.get(nowNum) : null, t = p && p.spatial ? p : [...trackMap.values()].find(x => x.spatial);
+  const lay = t && t.spatial ? String(t.spatial.layout || '') : '';
+  return CH_LAYOUTS[lay] ? CH_LAYOUTS[lay].split(' ') : null;
+}
+function chAny() { return Object.values(chGains).some(v => v); }
+function chSend() { try { return api().set_channel_gains(chGains); } catch (e) { return null; } }
+function chStore() {
+  if (!chKey) return;
+  const g = {}; for (const [k, v] of Object.entries(chGains)) if (v) g[k] = v;
+  if (Object.keys(g).length) chDisc[chKey] = g; else delete chDisc[chKey];
+  try { localStorage.setItem('mdm.chDisc', JSON.stringify(chDisc)); } catch (e) { /* not kept */ }
+}
+function chDiscLoad(d) {                                               // a disc was loaded: its own channel volumes (none: all 0 dB)
+  const key = d && (d.key || (d.title ? 'title:' + d.title : null)) || null;
+  if (key !== null && key === chKey) return;
+  chKey = key; chGains = key && chDisc[key] ? Object.assign({}, chDisc[key]) : {};
+  chSend(); chRefresh(); popPush();
+}
+function chBtnRefresh() {
+  const b = $('chBtn'); if (!b) return;
+  b.classList.toggle('hidden', netmd || ![...trackMap.values()].some(t => t.spatial));
+  b.classList.toggle('on', chAny());
+}
+let chPendingTv = false, chMsg = '', chMsgT = 0;                       // chPendingTv: the TV plays a track made with the old volumes: the next track is made with the new ones
+async function chApply() {                                             // after a pause in the changes: nothing restarts, the new volumes are used from the next track
+  const sent = await chSend(); if (sent && sent.error) { toast(sent.error, true); return; }
+  const t = nowNum ? trackMap.get(nowNum) : null;
+  if (sent && sent.changed && t && t.spatial && !netmd && castTarget && castTarget.kind === 'cast' && tvRestartable()) chPendingTv = true;
+  chMsg = t_(t && t.spatial ? 'The new channel volumes will be used from the next track.' : 'The new channel volumes will be used from the next spatial track you play.');
+  toast(chMsg, false, 5000); popPush();                                // also shown in the pop-out (the main window may be out of sight)
+  clearTimeout(chMsgT); chMsgT = setTimeout(() => { chMsg = ''; popPush(); }, 9000);
+}
+function chSet(name, db) {
+  db = Math.max(-12, Math.min(6, Math.round(Number(db) * 2) / 2)) || 0;
+  if (db) chGains[name] = db; else delete chGains[name];
+  chStore(); chBtnRefresh(); chRefresh(); popPush();
+  clearTimeout(chTimer); chTimer = setTimeout(chApply, 1800);
+}
+function chReset() { chGains = {}; chStore(); chBtnRefresh(); chRefresh(); popPush(); clearTimeout(chTimer); chTimer = setTimeout(chApply, 300); }
+function chSigned(v) { return (v > 0 ? '+' : '') + v.toFixed(1); }
+function chBuild() {
+  const bands = el('div', { className: 'eq-bands' }), cols = {};
+  for (const n of Object.keys(CH_WORDS)) {
+    const out = el('output'), inp = el('input', { type: 'range', min: -12, max: 6, step: 0.5, value: 0 });
+    inp.addEventListener('input', () => chSet(n, Number(inp.value))); inp.addEventListener('dblclick', () => chSet(n, 0));
+    inp.title = 'Drag to change; double-click to put it back to 0';
+    const col = el('div', { className: 'eq-band' }, out, el('div', { className: 'eq-track' }, inp), el('span', { textContent: CH_WORDS[n], title: n + ': ' + CH_WORDS[n] }));
+    bands.append(col); cols[n] = { col, inp, out };
+  }
+  const x = el('button', { className: 'eq-x', textContent: '✕', title: 'Close the channel volumes (they keep working)', onclick: chClose });
+  const h = el('h2', { textContent: 'Channel volumes', title: 'Drag to move this window' });
+  h.onpointerdown = e => {
+    const w = $('chWin'), b = w.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top;
+    h.setPointerCapture(e.pointerId);
+    h.onpointermove = ev => { w.style.left = Math.min(Math.max(0, ev.clientX - dx), innerWidth - 80) + 'px'; w.style.top = Math.min(Math.max(0, ev.clientY - dy), innerHeight - 40) + 'px'; };
+    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; };
+  };
+  const reset = el('button', { textContent: 'Reset all to 0 dB', title: 'Every channel back to its own level', onclick: chReset });
+  const status = el('div', { className: 'eq-note' });
+  $('chWin').append(x, h, el('div', { className: 'eq-row' }, reset), bands, status,
+    el('div', { className: 'eq-note', textContent: 'Changes the sound of spatial (HMSA) tracks: the headphone mix on this PC and the surround sound sent to a Google TV (5.1 or Dolby Atmos). The track that is playing keeps its sound; the new volumes are used from the next track (on a Google TV the next track starts again with a short pause). It does not change the disc or the saved files, and it does not apply to the stereo tracks, a Sonos room or a recorder that plays by itself.' }));
+  chUi = { cols, status };
+}
+function chRefresh() {
+  if (!chUi || $('chWin').classList.contains('hidden')) return;
+  const names = chNames() || [];
+  for (const [n, c] of Object.entries(chUi.cols)) {
+    c.col.style.display = names.includes(n) ? '' : 'none';
+    const v = chGains[n] || 0; c.inp.value = v; c.out.textContent = chSigned(v);
+  }
+  const title = curDisc && curDisc.title ? '“' + curDisc.title + '”' : 'this disc';
+  chUi.status.textContent = !names.length ? 'This disc has no spatial track.' : !chKey ? 'No disc is loaded.' : 'These volumes are remembered for ' + title + '.';
+}
+function chOpen() {
+  if (!chUi) chBuild();
+  const w = $('chWin'); w.classList.remove('hidden');
+  if (w.dataset.placed !== '1') { w.style.left = Math.max(8, Math.round((innerWidth - w.offsetWidth) / 2)) + 'px'; w.style.top = '130px'; w.dataset.placed = '1'; }
+  chRefresh();
+}
+function chClose() { $('chWin').classList.add('hidden'); }
+$('chBtn').addEventListener('click', () => { $('chWin').classList.contains('hidden') ? chOpen() : chClose(); });
+setInterval(() => { try { chBtnRefresh(); if (!$('chWin').classList.contains('hidden')) chRefresh(); } catch (e) { /* page still starting */ } }, 1000);
 
 // ---- Lyrics ----------------------------------------------------------------------------------------------------------------------------
 // Found online (LRCLIB) or loaded from an .lrc file, kept on this PC, and copied to a Hi-MD disc as LYRICS.TXT. While a track plays, the
