@@ -330,6 +330,7 @@ class AlbumMixin:
         port = self._free_port()
         W, H, FPS = lyricvideo.W, lyricvideo.H, lyricvideo.FPS
         use_atmos = atmos is not None and atmos.np is not None and any(str((t.get('spatial') or {}).get('layout') or '').startswith(('7.1', '9.1')) for t in tracks)   # a 7.1 / 7.1.4 track in it: Dolby Atmos
+        self.log('album stream: the sound is %s (%d tracks)' % ('Dolby Atmos from a 7.1 / 7.1.4 track' if use_atmos else '5.1', len(tracks)))
         audio_in = ['-f', 'eac3', '-i', 'pipe:0'] if use_atmos else ['-f', 'f32le', '-ar', '48000', '-ch_layout', '5.1', '-i', 'pipe:0']
         audio_out = ['-c:a', 'copy'] if use_atmos else ['-c:a', 'eac3', '-b:a', '640k', '-ar', '48000', '-ac', '6']
         cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y'] + audio_in + [

@@ -611,6 +611,84 @@ class SpatialMixin:
         return {'saved': saved, 'failed': failed, 'cancelled': bool(self._save_cancel), 'folder': folder}
 
     # -- taking them off the disc ------------------------------------------------------------------
+    def spatial_pick_file(self):
+        """Asks for a surround audio file and returns spatial_probe's answer for it ({'files': [info]}), or {'cancelled': True}."""
+        import webview
+        kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG
+        paths = self._window.create_file_dialog(kind, allow_multiple=False, file_types=('Surround audio files (*.wav;*.flac;*.mka;*.mkv;*.ac3;*.eac3;*.thd;*.dts;*.dtshd;*.m2ts;*.opus;*.mp4;*.m4a)', 'All files (*.*)'))
+        if not paths:
+            return {'cancelled': True}
+        return self.spatial_probe([list(paths)[0]])
+
+    def spatial_replace(self, index, number, path, layout='', codec='opus', quality='high'):
+        """WRITES TO THE DISC. Gives one track a new spatial version made from `path` (a surround file of the same recording): replaces the track's old one, or adds
+        one to a track that has none. The new file is written NEXT TO the old one and linked in the index first, and only then is the old file removed, so a
+        failure leaves the old version working. Returns {ok, bytes, replaced} or {error}."""
+        self._sp_state()
+        self._sp_cancel.clear()
+        if self._is_netmd(index):
+            return {'error': 'Only Hi-MD discs hold spatial files.'}
+        codec = codec if codec in ('opus', 'lossless') else 'opus'
+        quality = quality if quality in ('low', 'medium', 'high') else 'high'
+        track = next((t for t in (self._tracks or []) if t['number'] == int(number)), None)
+        if not track:
+            return {'error': 'That track is no longer on the disc. Reload it.'}
+        info = spatial.probe(path)
+        if 'error' in info:
+            return {'error': info['error']}
+        if not info.get('spatial'):
+            return {'error': 'This file has %s channels. A spatial version needs a surround file (6 to 16 channels).' % info.get('channels')}
+        layout = layout if layout in info.get('choices', []) else info['layout']
+        if abs(info['seconds'] - track['seconds']) > 4:
+            return {'error': 'That file is %d:%02d long but the track on the disc is %d:%02d. A spatial version has to be the same recording as the track.' % (
+                info['seconds'] // 60, info['seconds'] % 60, track['seconds'] // 60, track['seconds'] % 60)}
+        folder = os.path.join(SPATIAL_DIR, 'replace-' + uuid.uuid4().hex[:8])
+        os.makedirs(folder, exist_ok=True)
+        try:
+            hms = os.path.join(folder, 'new.hms')
+            self._sp_say(phase='prepare', file=0, count=1, name=track['title'], step='spatial')
+            try:
+                r = spatial.encode(path, hms, codec, quality, layout, track['title'], cancel=self._sp_cancel)
+            except spatial.SpatialError as exc:
+                return {'error': str(exc)}
+            res = self.load(index)
+            if 'error' in res or not res.get('disc'):
+                return {'error': res.get('error') or 'Could not read the disc.'}
+            tracks = res['disc']['tracks']
+            t = next((x for x in tracks if x['number'] == track['number'] and x['key'] == track['key']), None)
+            if t is None:
+                return {'error': 'The track on the disc has changed since the list was shown. Nothing was written.'}
+            entries = [dict(e) for e in self._sp_entries if any(x['key'] == e.get('key') for x in tracks)]
+            old = [e for e in entries if e.get('key') == t['key']]
+            name = self._sp_next_name(set(self._sp_sizes or {}))
+            put = self._sp_put(name, hms, t['title'], 0, 1)
+            if 'error' in put:
+                msg = str(put['error'])
+                extra = ' There may not be room for the new file next to the old one: remove the old spatial version first (click its HMSA label), then add the new one.' if re.search(r'space|room|full', msg, re.I) and old else ''
+                return {'error': 'The new spatial file could not be written: %s. The old version was not changed.%s' % (msg, extra)}
+            entries = [e for e in entries if e.get('key') != t['key']]
+            entries.append({'key': t['key'], 'title': t['title'], 'seconds': t['seconds'], 'file': name, 'codec': codec, 'channels': r['channels'], 'layout': layout,
+                            'quality': quality if codec == 'opus' else '', 'bytes': r['bytes']})
+            w = self._sp_write_index(entries)
+            if 'error' in w:
+                return {'error': 'The new spatial file was written but the index could not be updated (%s). The old version is still linked; use TIDY to remove the unused new file.' % w['error']}
+            left = 0
+            for e in old:
+                fname = str(e.get('file', '')).upper()
+                if fname and fname != name:
+                    with self._lock:
+                        rm = self._run_helper('spatial_remove', {'name': fname, 'backupDir': os.path.join(BACKUP_DIR, 'spatial_latest')})
+                    if 'error' in rm:
+                        left += 1
+            res = self.load(index)
+            back = {x['number']: x for x in (res.get('disc') or {}).get('tracks', [])} if 'error' not in res else {}
+            sp = (back.get(track['number']) or {}).get('spatial')
+            if back and (not sp or sp['file'] != name or sp['bytes'] != r['bytes']):
+                return {'error': 'The new spatial file is not on the disc as it was written. Please check the track.'}
+            return {'ok': True, 'bytes': r['bytes'], 'replaced': bool(old), 'oldLeft': left}
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def spatial_remove(self, index, number=None):
         """WRITES TO THE DISC. Removes the spatial file of one track (number), or every spatial file that no track uses any more (number None)."""
         self._sp_state()

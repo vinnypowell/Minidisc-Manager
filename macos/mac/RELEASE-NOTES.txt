@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.48.0 (BETA)
+MiniDisc Manager for Mac - version 0.48.1 (BETA)
 ====================================================================
 
-New: 7.1 and 7.1.4 spatial tracks play on a Google TV as Dolby Atmos, automatically (no setting). The app mixes the track to a 5.1 core and adds Dolby Atmos side information so the TV or soundbar rebuilds the separate side, back and ceiling channels (an approximation, clearly more spatial than plain 5.1 on the test system). It works for single tracks, gapless albums and the lyric screens; if the Atmos sound cannot be made the TV gets 5.1 as before. Change: the Codec column now shows the format's name and its bit rate together (for example ATRAC3+ Hi-SP 256 kbps) and the separate kbps column is gone. Fix: a gapless album on a Google TV could stop at the change from one track to the next.
+New: the lyrics of a track can be edited (Edit...: change words and line times, or delete lines); removing lyrics now sticks and can be saved to the disc; timed lyrics whose lines come in fast bursts are marked as doubtful. New: Spatial audio... replaces (for example at a higher Opus quality) or adds the spatial version of a track on a Hi-MD disc from a surround file of the same recording. Fix: the Disc Information ring marks short tracks that have a spatial version (HMSA shrinks to fit, or a single H).
+
+Since 0.48.0 - New: 7.1 and 7.1.4 spatial tracks play on a Google TV as Dolby Atmos, automatically (no setting). The app mixes the track to a 5.1 core and adds Dolby Atmos side information so the TV or soundbar rebuilds the separate side, back and ceiling channels (an approximation, clearly more spatial than plain 5.1 on the test system). It works for single tracks, gapless albums and the lyric screens; if the Atmos sound cannot be made the TV gets 5.1 as before. Change: the Codec column now shows the format's name and its bit rate together (for example ATRAC3+ Hi-SP 256 kbps) and the separate kbps column is gone. Fix: a gapless album on a Google TV could stop at the change from one track to the next.
 
 Since 0.47.1 - Fix: on the commercially pressed MiniDisc case, the front cover now shows the whole album picture (it was cropped), with the title and artist below it, and the track lists on the booklet page and the rear tray card are spaced out to use the full height.
 

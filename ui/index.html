@@ -554,11 +554,13 @@
 <script src="lang_p20.js"></script>
 <script src="lang_p21.js"></script>
 <script src="lang_p22.js"></script>
+<script src="lang_p23.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
 <script src="lang_es_p21.js"></script>
 <script src="lang_es_p22.js"></script>
+<script src="lang_es_p23.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -694,6 +696,7 @@
             <button id="mv" disabled title="Tick one track, then choose where it should go">Move…</button>
             <button id="split" disabled title="Tick one track (PCM or ATRAC on a Hi-MD disc, or SP / LP on a standard disc); you can cut it at as many points as you like">Split…</button>
             <button id="join" disabled title="Tick two or more tracks of the same kind: PCM or ATRAC on a Hi-MD disc, or one recording mode (SP, LP2 or LP4) on a standard disc">Combine…</button>
+            <button id="spAudio" disabled title="Tick one track on a Hi-MD disc: replace its spatial version (for example with a higher quality), add one, or remove it">Spatial audio…</button>
             <button id="det" disabled title="Tick one or more tracks and set their artist and / or album in one go (a standard disc has only titles: the artist goes in front of them and the disc is named after the album)">Edit details…</button>
           </div>
           <label id="freshRow" class="tool-text" style="display:none;gap:7px;align-items:center;cursor:pointer" title="Standard discs: the app keeps a copy of each track it adds and normally uses it. Tick this to read the track from the disc instead (slower: about as long as it plays)."><input type="checkbox" id="freshRead"> Read from the disc, not the saved copy</label>
@@ -1291,11 +1294,62 @@ async function tidySpatial() {
   if (r.error) { toast(r.error, true, 8000); return; }
   toast(r.removed ? 'Removed ' + r.removed + ' unused spatial ' + (r.removed === 1 ? 'file' : 'files') + '.' : 'Nothing to remove.'); scan();
 }
-async function spatialOptions(t) {
-  if (!await askOk('Remove the spatial version of “' + t.title + '” from the disc? The stereo track stays and plays as before. This frees ' + fmtSize(t.spatial.bytes) + '. Do not unplug the recorder.')) return;
-  const r = await api().spatial_remove(current, t.number);
-  if (r.error) { toast(r.error, true, 8000); return; }
-  toast('The spatial version was removed.'); scan();
+async function spatialOptions(t) {                                                // the blue HMSA label, or the Spatial audio… button: replace, add or remove this track's spatial version
+  if (netmd || !t) return;
+  const has = !!t.spatial;
+  let info = null, codec = 'opus', quality = 'high', layout = '';
+  const fileLine = el('div', { className: 'sub', textContent: 'No file chosen yet.' }), setup = el('div', { style: 'display:none;gap:8px;margin-top:8px' }), progress = el('div', { className: 'sub' });
+  const go = el('button', { className: 'primary', textContent: has ? 'Replace the spatial version' : 'Add the spatial version', disabled: true });
+  const sizeLine = el('div', { className: 'sub' }), lenLine = el('div', { className: 'notice warn', style: 'display:none' });
+  const refresh = () => {
+    if (!info) return;
+    const est = codec === 'lossless' ? info.est.lossless : info.est[quality];
+    sizeLine.textContent = 'The new spatial file will take about ' + fmtSize(est) + (has ? ' (the old one takes ' + fmtSize(t.spatial.bytes) + ', and stays until the new one is safely written).' : '.');
+    const off = Math.abs(info.seconds - t.seconds) > 4;
+    lenLine.style.display = off ? '' : 'none';
+    lenLine.textContent = off ? 'This file is ' + len(Math.round(info.seconds)) + ' long but the track is ' + len(t.seconds) + '. A spatial version has to be the same recording as the track, so it cannot be used.' : '';
+    go.disabled = off;
+  };
+  const choose = el('button', { textContent: 'Choose the surround file…', onclick: async () => {
+    const r = await api().spatial_pick_file();
+    if (!r || r.cancelled) return;
+    const x = r.files && r.files[0];
+    if (!x || x.error || !x.spatial) { toast((x && x.error) || 'That file has no surround channels (it needs 6 to 16).', true, 6000); return; }
+    info = x; layout = x.layout;
+    fileLine.textContent = x.path.split(/[\\/]/).pop() + ': ' + x.channels + ' channels, ' + len(Math.round(x.seconds)) + ' long';
+    setup.style.display = 'grid'; layoutBox.textContent = '';
+    layoutBox.append(el('span', { textContent: 'Layout: ' }), x.choices.length > 1 ? el('select', { onchange: e => { layout = e.target.value; } }, ...x.choices.map(c => el('option', { value: c, textContent: c, selected: c === x.layout }))) : el('b', { textContent: x.layout }));
+    refresh();
+  } });
+  const layoutBox = el('div', { className: 'meta', style: 'display:flex;gap:8px;align-items:center' });
+  const qSel = el('select', { onchange: e => { quality = e.target.value; refresh(); } }, ...[['low', 'Low (about 21 kbps a channel)'], ['medium', 'Medium (about 43 kbps a channel)'], ['high', 'High (about 64 kbps a channel)']].map(([k, n]) => el('option', { value: k, textContent: n, selected: k === quality })));
+  const radio = (k, text) => el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer;flex-wrap:wrap' }, el('input', { type: 'radio', name: 'sprcodec', checked: codec === k, onchange: () => { codec = k; refresh(); } }), el('span', { textContent: text }), k === 'opus' ? qSel : '');
+  setup.append(layoutBox, radio('opus', 'Compact (Opus):'), radio('lossless', 'Lossless (WavPack): the exact channels, large and slow to write'), sizeLine, lenLine);
+  go.onclick = async () => {
+    if (!info) return;
+    if (!await askOk((has ? 'Replace' : 'Add') + ' the spatial version of “' + t.title + '” on the disc? The new file is written first and the old one is removed only when the new one is safely there. The stereo track is not touched. This can take several minutes on a Hi-MD recorder; do not unplug it.')) return;
+    uploading = true; stopPlayer();
+    window.onSpatialProgress = m => {
+      if (m.phase === 'prepare') progress.textContent = 'Preparing the spatial audio from the file…';
+      else if (m.phase === 'store') progress.textContent = (m.step === 'verify' ? 'Reading it back to check it' : 'Writing it to the disc') + (m.total ? ': ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%' : '…');
+    };
+    openSheet(el('h2', { textContent: 'Spatial audio of ' + t.title }), el('div', { className: 'notice warn', textContent: 'Working. Do not unplug the recorder or close this window until it finishes.' }), progress);
+    const r = await api().spatial_replace(current, t.number, info.path, layout, codec, quality);
+    window.onSpatialProgress = null; uploading = false;
+    if (r.error) { openSheet(el('h2', { textContent: 'The spatial version was not changed' }), el('div', { className: 'notice warn', textContent: r.error }), el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet }))); return; }
+    closeSheet(); toast((has ? 'The spatial version was replaced' : 'The spatial version was added') + ' (' + fmtSize(r.bytes) + ').' + (r.oldLeft ? ' The old file could not be removed; press TIDY to remove it.' : ''), false, 7000); scan();
+  };
+  const rm = has ? el('button', { className: 'danger', textContent: 'Remove the spatial version…', onclick: async () => {
+    if (!await askOk('Remove the spatial version of “' + t.title + '” from the disc? The stereo track stays and plays as before. This frees ' + fmtSize(t.spatial.bytes) + '. Do not unplug the recorder.')) return;
+    const r = await api().spatial_remove(current, t.number);
+    if (r.error) { toast(r.error, true, 8000); return; }
+    closeSheet(); toast('The spatial version was removed.'); scan();
+  } }) : '';
+  openSheet(el('h2', { textContent: 'Spatial audio of ' + t.title }),
+    el('div', { className: 'sub', textContent: has ? 'This track has a spatial version (' + (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ', ' + fmtSize(t.spatial.bytes) + ').' : 'This track has no spatial version.' }),
+    el('div', { className: 'sub', textContent: 'To ' + (has ? 'replace it, for example with a higher quality,' : 'add one,') + ' choose the surround file of this same recording. The recorder plays the stereo track as before.' }),
+    choose, fileLine, setup, el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }), rm, go));
+  floatSheet(true);
 }
 function openSettings() {
   const rows = [
@@ -2548,13 +2602,14 @@ function drawDisc(d) {
       const arc = mk('circle', { class: 'seg sp', cx: 80, cy: 80, r: RS, 'data-num': p.num,
         'stroke-dasharray': Math.max(CS * span / TAU - 1, 1) + ' ' + CS, 'stroke-dashoffset': -CS * a0 / TAU, transform: 'rotate(-90 80 80)' });
       g.append(arc);
-      if (RS * span >= 23) {                                                  // long enough for the word (the word is about 20 units wide): it follows the ring, and reads upright at the bottom
+      if (RS * span >= 4.5) {                                                  // long enough for the word (about 20 units wide at full size; a shorter arc gets a smaller word, down to 12 units): it follows the ring, and reads upright at the bottom
         const mid = (a0 + a1) / 2, low = Math.cos(mid) < 0;
         const rt = low ? RS + 1.6 : RS - 1.6, id = 'spPath' + p.num;
         const d = low ? 'M ' + pt(rt, a1) + ' A ' + rt + ' ' + rt + ' 0 ' + (span > Math.PI ? 1 : 0) + ' 0 ' + pt(rt, a0) : 'M ' + pt(rt, a0) + ' A ' + rt + ' ' + rt + ' 0 ' + (span > Math.PI ? 1 : 0) + ' 1 ' + pt(rt, a1);
         const path = mk('path', { id, d, fill: 'none', stroke: 'none' });
         const tx = mk('text', { class: 'sptext' });
-        const tp = mk('textPath', { href: '#' + id, startOffset: '50%' }, 'HMSA');
+        if (RS * span < 23 && RS * span >= 12) { const f = Math.max(0.5, (RS * span - 1.5) / 21.5); tx.style.fontSize = (4.6 * f).toFixed(2) + 'px'; tx.style.letterSpacing = (0.6 * f).toFixed(2) + 'px'; }      // a short track: the word shrinks to fit its band
+        const tp = mk('textPath', { href: '#' + id, startOffset: '50%' }, RS * span >= 12 ? 'HMSA' : 'H');      // a very short track: just the letter H (hover the band for the full label)
         tx.append(tp); g.append(path, tx);
       }
       g.addEventListener('mouseenter', () => hlRows([p.num], true, true)); g.addEventListener('mouseleave', () => hlRows([p.num], false));
@@ -4520,6 +4575,7 @@ function updateDel() {
   $('join').disabled = picked.length < 2 || !editKind(picked[0]) || !picked.every(n => editKind(n) === editKind(picked[0]))
     || (netmd && (new Set(picked.map(n => trackMap.get(n).codec)).size !== 1 || !(canFetchDev || (!freshRead() && picked.every(n => trackMap.get(n).hasCopy)))));    // standard disc: one recording mode; the NH700 reads one track per run, so only tracks with a saved copy
   $('det').disabled = selected.size < 1;
+  $('spAudio').disabled = netmd || picked.length !== 1;
   $('vidRemove').disabled = ![...trackMap.values()].some(t => t.video);                       // nothing to remove when no track has a link
   $('grpAuto').disabled = netmd || !trackMap.size;
   $('grpMake').disabled = netmd || selected.size < 1;                                          // groups: Hi-MD discs for now
@@ -4555,6 +4611,7 @@ const trackName = n => { const x = trackMap.get(n); return x.title === '(untitle
 let splitAudio = null;                                        // the editor's own player
 function stopSplitAudio() { if (splitAudio) { try { splitAudio.pause(); } catch (e) { /* already gone */ } splitAudio = null; } }
 $('split').addEventListener('click', () => startSplit(false));
+$('spAudio').addEventListener('click', () => { const n = [...selected][0]; if (n) spatialOptions(trackMap.get(n)); });
 $('selAll').addEventListener('change', () => {                          // tick (or untick) every track that can be ticked
   document.querySelectorAll('#rows tr[data-num] input[type=checkbox]:not(:disabled)').forEach(b => {
     b.checked = $('selAll').checked; const n = Number(b.closest('tr').dataset.num); b.checked ? selected.add(n) : selected.delete(n);
@@ -9353,7 +9410,7 @@ function lyrApply(r) {
   if (!r || !r.tracks) return;
   for (const [n, f] of Object.entries(r.tracks)) {
     const t = trackMap.get(Number(n)); if (!t) continue;
-    t.lyrics = f.lyrics; t.lyricsOnDisc = f.onDisc;
+    t.lyrics = f.lyrics; t.lyricsOnDisc = f.onDisc; t.lyricsDoubtful = !!f.doubtful;
     const cell = document.querySelector('#rows tr[data-num="' + n + '"] td.title'); if (cell) { cell.classList.toggle('lyr-sync', f.lyrics === 'sync'); cell.classList.toggle('lyr-text', f.lyrics === 'text'); }
   }
   if (curDisc) curDisc.lyricsStale = !!r.stale;
@@ -9415,6 +9472,20 @@ async function lyrFindAllRun(nums, silent, auto) {
   }
   return r;                                                                     // the result, for the automatic identify window (it uses r.hint)
 }
+async function lyrEdit(n) {                                                       // a text box with the saved lyrics: change the words, or the [mm:ss.xx] time in front of a line
+  const t = trackMap.get(n), r = await api().lyrics_get_text(n);
+  if (r.error) { toast(r.error, true); return; }
+  const box = el('textarea', { value: r.text, spellcheck: false, style: 'width:100%;height:46vh;font-family:Consolas,monospace;font-size:13px;white-space:pre;box-sizing:border-box' });
+  openSheet(el('h2', { textContent: 'Edit the lyrics of ' + t.title }),
+    el('div', { className: 'sub', textContent: 'Timed lyrics have the time in front of every line, like [01:23.50] words. Change the words, or the time of a line, or delete a line. Lines without a time make plain text lyrics (they cannot follow the singing). To move all the lines earlier or later at once, use the timing - / + in the Pop Out window instead.' }),
+    box, el('div', { className: 'row' }, el('button', { textContent: 'Back', onclick: () => openLyrics() }),
+      el('button', { className: 'primary', textContent: 'Save these lyrics', onclick: async () => {
+        const u = await api().lyrics_set_text(n, box.value);
+        if (u.error) { toast(u.error, true, 6000); return; }
+        lyrApply(u); toast('Lyrics saved for “' + t.title + '”.'); openLyrics();
+      } })));
+  floatSheet(true);
+}
 function openLyrics(note) {
   if (typeof note !== 'string') note = '';                                       // only a message to show, never a click event
   if (!curDisc) { toast('Load a disc first.', true); return; }
@@ -9428,12 +9499,13 @@ function openLyrics(note) {
     const state = t.lyrics === 'sync' ? 'Timed' : t.lyrics === 'text' ? 'Text only' : 'None';
     list.append(el('div', { className: 'lyr-row' },
       el('span', { textContent: label(n), style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', title: label(n) }),
-      el('span', { className: 'chip', textContent: state + (t.lyrics && !netmd ? (t.lyricsOnDisc ? ' · on disc' : ' · PC only') : ''), style: t.lyrics ? '' : 'opacity:.55' }),
+      el('span', { className: 'chip', textContent: state + (t.lyrics && !netmd ? (t.lyricsOnDisc ? ' · on disc' : ' · PC only') : '') + (t.lyricsDoubtful ? ' · ⚠ timing doubtful' : ''), style: t.lyrics ? '' : 'opacity:.55', title: t.lyricsDoubtful ? 'Many lines of these lyrics come less than a second after the previous one, so they will flash past and not follow the singing. They were probably timed for a different recording. Try Change…, Listen… or Edit…, or remove them with the cross.' : '' }),
       el('div', { className: 'btns' },
         el('button', { textContent: t.lyrics ? 'Change…' : 'Find…', title: 'Search the online lyrics database for this track', onclick: () => lyrFind(n) }),
         el('button', { textContent: 'Listen…', title: 'Make timed lyrics by listening to the track on this PC (for a track no lyrics service knows)', onclick: () => lyrListen([n]) }),
         el('button', { textContent: 'File…', title: 'Use an .lrc (timed) or .txt lyrics file from this PC', onclick: async () => { const r = await api().lyrics_load_file(n); if (r.error) toast(r.error, true, 6000); else if (r.ok) { lyrApply(r); toast(r.synced ? 'Timed lyrics loaded.' : 'Lyrics loaded (not timed).'); openLyrics(); } } }),
-        t.lyrics ? el('button', { textContent: '✕', title: 'Remove these lyrics from this PC (the copy on the disc stays until you save again)', onclick: async () => { lyrApply(await api().lyrics_remove(n)); openLyrics(); } }) : '')));
+        t.lyrics ? el('button', { textContent: 'Edit…', title: 'Change the words or the line times of these lyrics', onclick: () => lyrEdit(n) }) : '',
+        t.lyrics ? el('button', { textContent: '✕', title: 'Remove these lyrics (on a Hi-MD disc the copy on the disc goes too when you press Save lyrics to the disc)', onclick: async () => { lyrApply(await api().lyrics_remove(n)); openLyrics(); } }) : '')));
   }
   const missing = nums.filter(n => !trackMap.get(n).lyrics);
   const findAll = el('button', { textContent: missing.length ? 'Find lyrics for the ' + missing.length + ' without' : 'Find lyrics for ' + (ticked.length ? 'these again' : 'all'), disabled: !nums.length, title: 'Looks up every track that has none in three lyrics services; only confident matches (same title, artist and a similar length) are kept',
@@ -9441,7 +9513,7 @@ function openLyrics(note) {
   const listenAll = el('button', { textContent: missing.length ? 'Listen for the ' + missing.length + ' without' : 'Listen…', disabled: !nums.length, title: 'Makes timed lyrics by listening to the tracks on this PC (a speech recogniser, downloaded once); for tracks no lyrics service knows',
     onclick: () => lyrListen(missing.length ? missing : nums) });
   const stale = !netmd && curDisc.lyricsStale;
-  const save = netmd ? '' : el('button', { className: stale ? 'primary' : '', textContent: 'Save lyrics to the disc', disabled: !nums.some(n => trackMap.get(n).lyrics) || !stale,
+  const save = netmd ? '' : el('button', { className: stale ? 'primary' : '', textContent: 'Save lyrics to the disc', disabled: !stale,
     title: 'Writes one small file (LYRICS.TXT) with the lyrics of these tracks onto the disc, so they go with it to another PC',
     onclick: async () => {
       uploading = true; stopPlayer();
@@ -9566,6 +9638,7 @@ async function lyrFind(n) {
     list.append(el('div', { className: 'lyr-row', style: 'grid-template-columns:1fr auto' },
       el('div', {}, el('b', { textContent: c.title + ' — ' + c.artist }),
         el('div', { className: 'sub', textContent: (c.album ? c.album + ' · ' : '') + (c.unknownLength ? 'length not given' : len(c.duration) + (c.gap ? ' (' + c.gap + ' s from your track)' : ' (same length)')) + ' · ' + (c.synced ? 'timed' : 'text only') + ' · ' + ({ lr: 'LRCLIB', ne: 'NetEase', ov: 'lyrics.ovh' }[c.source] || c.source) + (c.confident ? ' · good match' : '') }),
+        c.doubtful ? el('div', { className: 'sub', style: 'color:var(--warn,#c77d00)', textContent: '⚠ The timing looks unreliable: many lines come within a fraction of a second of each other, so they would flash past instead of following the singing.' }) : '',
         el('div', { className: 'sub', textContent: c.preview, style: 'font-style:italic' })),
       el('button', { className: c.confident ? 'primary' : '', textContent: 'Use these', onclick: async () => {
         const u = await api().lyrics_use(n, c.id);

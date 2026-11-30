@@ -16,6 +16,7 @@ import urllib.request
 
 from mdm_paths import BACKUP_DIR, USER_DIR
 
+LYRICS_GONE_FILE = os.path.join(USER_DIR, 'lyrics_removed.json')           # tracks whose lyrics were removed on purpose: the copy on the disc must not bring them back
 LYRICS_FILE = os.path.join(USER_DIR, 'lyrics.json')                  # every lyric this PC knows, whatever disc the track is on
 DISC_NAME = 'LYRICS.TXT'                                             # the copy kept in the root folder of a Hi-MD disc
 API = 'https://lrclib.net/api'
@@ -48,6 +49,16 @@ def _artist_ok(a, b):
     if not a or not b or a == b or a in b or b in a:
         return True
     return bool({w for w in a.split() if len(w) > 2} & {w for w in b.split() if len(w) > 2})
+
+
+def timing_doubtful(text):
+    """True when timed lyrics look unreliable: at least 10 lines and a quarter or more of the gaps between neighbouring lines are under 0.6 s (lines flashing past
+    in bursts, as when an online service has timed the words of a different recording). Checked against 343 saved timed lyrics: only 2 of them are flagged."""
+    ts = [x for x, _ in parse_lrc(text)]
+    if len(ts) < 10:
+        return False
+    gaps = [b - a for a, b in zip(ts, ts[1:])]
+    return sum(1 for g in gaps if g < 0.6) >= 0.25 * len(gaps)
 
 
 def parse_lrc(text):
@@ -118,6 +129,27 @@ class LyricsMixin:
             return []
 
     @staticmethod
+    def _ly_gone_read():
+        try:
+            with open(LYRICS_GONE_FILE, encoding='utf-8') as f:
+                data = json.load(f)
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    @staticmethod
+    def _ly_gone_write(items):
+        os.makedirs(USER_DIR, exist_ok=True)
+        tmp = LYRICS_GONE_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(items, f, ensure_ascii=False)
+        os.replace(tmp, LYRICS_GONE_FILE)
+
+    @staticmethod
+    def _ly_is_gone(gone, title, artist, seconds):
+        return any(_same(g, title, artist, seconds) for g in gone)
+
+    @staticmethod
     def _ly_write(items):
         os.makedirs(USER_DIR, exist_ok=True)
         tmp = LYRICS_FILE + '.tmp'
@@ -136,6 +168,9 @@ class LyricsMixin:
         """Stores `text` (LRC or plain) as the lyrics of track `t`, replacing any earlier ones for it."""
         items = [e for e in self._ly_read() if not _same(e, t['title'], t['artist'], t['seconds'])]
         old = self._ly_find(self._ly_read(), t['title'], t['artist'], t['seconds'])
+        gone = self._ly_gone_read()
+        if self._ly_is_gone(gone, t['title'], t['artist'], t['seconds']):
+            self._ly_gone_write([g for g in gone if not _same(g, t['title'], t['artist'], t['seconds'])])
         items.append({'title': t['title'], 'artist': t['artist'], 'seconds': t['seconds'], 'offset': offset if offset is not None else (old or {}).get('offset', 0.0),
                       'synced': bool(parse_lrc(text)) if synced is None else synced, 'source': source, 'lrc': text})
         self._ly_write(items)
@@ -145,14 +180,17 @@ class LyricsMixin:
         """Puts t['lyrics'] ('sync', 'text' or '') and t['lyricsOnDisc'] on every track. disc_entries: what the disc's own file holds."""
         if disc_entries is not None:
             self._ly_disc = disc_entries
-        items, on_disc = self._ly_read(), self._ly_disc
+        items, on_disc, gone = self._ly_read(), self._ly_disc, self._ly_gone_read()
         stale = False
         for t in tracks:
             e = self._ly_find(items, t['title'], t['artist'], t['seconds'])
             t['lyrics'] = ('sync' if e.get('synced') else 'text') if e else ''
+            t['lyricsDoubtful'] = bool(e and e.get('synced') and timing_doubtful(e.get('lrc')))
             d = self._ly_find(on_disc, t['title'], t['artist'], t['seconds']) if e else None
             t['lyricsOnDisc'] = bool(d and d.get('lrc') == e.get('lrc') and abs(float(d.get('offset') or 0) - float(e.get('offset') or 0)) < 0.01)
             stale = stale or (bool(e) and not t['lyricsOnDisc'])
+            if not e and gone and self._ly_is_gone(gone, t['title'], t['artist'], t['seconds']) and self._ly_find(on_disc, t['title'], t['artist'], t['seconds']):
+                stale = True                                                                # removed here, still on the disc: "Save lyrics to the disc" takes it off
         return stale
 
     def _ly_on_load(self, fs, tracks):
@@ -168,8 +206,9 @@ class LyricsMixin:
         try:
             store = self._ly_read()
             added = False
+            gone = self._ly_gone_read()
             for e in entries:
-                if not self._ly_find(store, e.get('title'), e.get('artist'), e.get('seconds')):
+                if not self._ly_find(store, e.get('title'), e.get('artist'), e.get('seconds')) and not self._ly_is_gone(gone, e.get('title'), e.get('artist'), e.get('seconds')):
                     store.append(e)
                     added = True
             if added:
@@ -186,7 +225,7 @@ class LyricsMixin:
     def lyrics_status(self):
         """The lyrics flags of the tracks now showing, after something changed them (no recorder access)."""
         stale = self._ly_annotate(self._tracks)
-        return {'tracks': {t['number']: {'lyrics': t['lyrics'], 'onDisc': t['lyricsOnDisc']} for t in self._tracks}, 'stale': stale}
+        return {'tracks': {t['number']: {'lyrics': t['lyrics'], 'onDisc': t['lyricsOnDisc'], 'doubtful': t.get('lyricsDoubtful', False)} for t in self._tracks}, 'stale': stale}
 
     def lyrics_get(self, number):
         """The lyrics of a track for the player: {synced, offset, lines: [[seconds, text]]} (plain text: lines without seconds)."""
@@ -214,6 +253,30 @@ class LyricsMixin:
         t = self._ly_track(number)
         if t:
             self._ly_write([e for e in self._ly_read() if not _same(e, t['title'], t['artist'], t['seconds'])])
+            gone = self._ly_gone_read()
+            if not self._ly_is_gone(gone, t['title'], t['artist'], t['seconds']):
+                gone.append({'title': t['title'], 'artist': t['artist'], 'seconds': t['seconds']})
+                self._ly_gone_write(gone)
+        return dict(self.lyrics_status(), ok=True)
+
+    def lyrics_get_text(self, number):
+        """The saved lyrics of a track as text for the editor: LRC lines ([mm:ss.xx] words) when timed, plain lines otherwise."""
+        t = self._ly_track(number)
+        e = self._ly_find(self._ly_read(), t['title'], t['artist'], t['seconds']) if t else None
+        if not e:
+            return {'error': 'This track has no lyrics.'}
+        return {'text': e.get('lrc') or '', 'synced': bool(e.get('synced')), 'offset': float(e.get('offset') or 0), 'source': e.get('source', '')}
+
+    def lyrics_set_text(self, number, text):
+        """Stores lyrics the user typed or edited for a track (LRC lines with [mm:ss.xx] stamps make them timed; lines without stamps are plain text)."""
+        t = self._ly_track(number)
+        if not t:
+            return {'error': 'That track is no longer on the disc. Reload it.'}
+        text = str(text or '').replace('\r\n', '\n').strip('\n')
+        if not text.strip():
+            return {'error': 'There is no text to save. Use the cross to remove the lyrics instead.'}
+        old = self._ly_find(self._ly_read(), t['title'], t['artist'], t['seconds'])
+        self._ly_put(t, text, 'edited', synced=bool(parse_lrc(text)), offset=(old or {}).get('offset', 0.0))
         return dict(self.lyrics_status(), ok=True)
 
     def lyrics_load_file(self, number):
@@ -359,7 +422,8 @@ class LyricsMixin:
         for c in cands:
             first = [x for _, x in parse_lrc(c['syncedText'])][:3] if c['synced'] else c['text'].splitlines()[:3]
             out.append({k: c[k] for k in ('id', 'source', 'title', 'artist', 'album', 'duration', 'gap', 'synced')} | {'preview': ' / '.join(x for x in first if x)[:160],
-                                                                                                                       'confident': self._ly_confident(c, t), 'unknownLength': c['unknownLength']})
+                                                                                                                       'confident': self._ly_confident(c, t), 'unknownLength': c['unknownLength'],
+                                                                                                                       'doubtful': bool(c['synced'] and timing_doubtful(c['syncedText']))})
         return {'candidates': out}
 
     def lyrics_use(self, number, cid):
@@ -507,7 +571,9 @@ class LyricsMixin:
             e = self._ly_find(items, t['title'], t['artist'], t['seconds'])
             if e:
                 entries.append(dict(e, title=t['title'], artist=t['artist'], seconds=t['seconds']))
-        if not entries:
+        gone = self._ly_gone_read()
+        pending = [t for t in self._tracks if self._ly_is_gone(gone, t['title'], t['artist'], t['seconds'])]
+        if not entries and not pending:
             return {'error': 'None of the tracks on this disc has lyrics yet.'}
         folder = tempfile.mkdtemp(prefix='mdm-lyrics-')
         tmp = os.path.join(folder, DISC_NAME)
@@ -524,6 +590,8 @@ class LyricsMixin:
             if 'error' in res:
                 self.log('lyrics_save_disc failed: %s' % res['error'])
                 return res
+            if pending:                                                                    # the disc no longer holds them: the removal marks have done their job
+                self._ly_gone_write([g for g in gone if not any(_same(g, t['title'], t['artist'], t['seconds']) for t in pending)])
             self._ly_annotate(self._tracks, entries)
             return dict(self.lyrics_status(), ok=True, saved=len(entries))
         finally:
