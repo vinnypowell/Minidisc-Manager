@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.49.2 (BETA)
+MiniDisc Manager for Mac - version 0.49.3 (BETA)
 ====================================================================
 
-Fix: the artist and album of a track are now filled in and kept correctly (online disc lookup and track editing).
+New: the skip-read-back setting and the Add window's tick box are translated (French, German, Dutch, Spanish); the manual describes them and the disc naming. Change: the album art search names the disc after the album it found (always when you pick the album by hand; for the automatic look-up only when the disc has no name).
+
+Since 0.49.2 - Fix: the artist and album of a track are now filled in and kept correctly (online disc lookup and track editing).
 
 Since 0.49.1 - Fix: a Google TV that is slow to answer no longer makes the album start only after every track has been read (the app now asks the TV again instead of giving up on the quick start); Stop now cancels an album that is still being prepared; the TV subtitle and the start-up note say Dolby Atmos for 7.1 and 7.1.4 tracks (not 5.1). New: the Pop Out window stays in front of other windows, so clicking the main window does not hide it (Settings > Keep the pop-out window in front of other windows; on by default).
 
