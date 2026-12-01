@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.49.3 (BETA)
+MiniDisc Manager for Mac - version 0.50.0 (BETA)
 ====================================================================
 
-New: the skip-read-back setting and the Add window's tick box are translated (French, German, Dutch, Spanish); the manual describes them and the disc naming. Change: the album art search names the disc after the album it found (always when you pick the album by hand; for the automatic look-up only when the disc has no name).
+New: saved copies for casting. What is read from the disc for a Google TV or Sonos room (spatial files, the album video) is now kept on this PC between runs, so playing the same disc again starts quickly (on by default). Because it uses disk space, the program asks when you stop a cast whether to keep or delete this disc's copy (you can choose to always keep or always delete), shows a reminder of the saved copies when it starts (this can be switched off, and the window says so), and Settings shows the space used with a Delete all saved copies button. Above 5 GB the question always comes back.
+
+Since 0.49.3 - New: the skip-read-back setting and the Add window's tick box are translated (French, German, Dutch, Spanish); the manual describes them and the disc naming. Change: the album art search names the disc after the album it found (always when you pick the album by hand; for the automatic look-up only when the disc has no name).
 
 Since 0.49.2 - Fix: the artist and album of a track are now filled in and kept correctly (online disc lookup and track editing).
 

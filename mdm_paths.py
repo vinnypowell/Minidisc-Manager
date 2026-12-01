@@ -26,6 +26,7 @@ LPSP_DIR = os.path.join(_APPDATA, 'lpsp')      # the PC copy of LP tracks being 
 SPATIAL_DIR = os.path.join(_APPDATA, 'spatial')  # spatial (multichannel) files made for tracks being added, until they are written to the disc
 SPLIT_DIR = os.path.join(_APPDATA, 'split')     # new tracks saved by a split that did not fit, until they are written
 ASR_DIR = os.path.join(_APPDATA, 'whisper')      # the optional speech recogniser (whisper.cpp + one model, ~200 MB) that writes timed lyrics from a track's audio
+CAST_DIR = os.path.join(_APPDATA, 'cast')       # what was read or made for casting (spatial files, album videos), kept between runs; the user is asked about it when playback stops
 RESCUE_DIR =os.path.join(_APPDATA, 'rescue')    # the cut parts of a standard-disc split whose original was deleted first and whose writing then failed (kept, never swept)
 
 RECORDER_PHOTOS = os.path.join(USER_DIR, 'recorder_photos')   # pictures of recorders kept on this PC only, e.g. MZ-NH700.jpg (not part of the installer)

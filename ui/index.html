@@ -561,6 +561,7 @@
 <script src="lang_p24.js"></script>
 <script src="lang_p25.js"></script>
 <script src="lang_p26.js"></script>
+<script src="lang_p27.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -570,6 +571,7 @@
 <script src="lang_es_p24.js"></script>
 <script src="lang_es_p25.js"></script>
 <script src="lang_es_p26.js"></script>
+<script src="lang_es_p27.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1285,7 +1287,7 @@ async function load(noSync) {
 const ASK_OFF_KEY = 'mdm.askMissingOff', ASK_DISCS_KEY = 'mdm.askMissingDiscs';
 const askedThisRun = new Set();
 // App settings (the Settings button): kept by the program in app-settings.json. appSettings is the page's copy; both are on until switched off.
-let appSettings = { allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
+let appSettings = { keepCastCopies: true, castCopiesStartup: true, castCopiesAsk: 'ask', allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
 async function appSettingsLoad() {
   try {
     let s = await api().get_app_settings();
@@ -1374,6 +1376,8 @@ function openSettings() {
     ['spatialTvLyrics', 'Show the lyrics on a Google TV during 5.1 surround', 'While a spatial track plays as 5.1 surround on a Google TV, the TV shows the track’s cover, title and timed lyrics, with the same 5.1 sound. It needs timed lyrics for the track; without them the TV shows the still picture. Switched off: always the still picture. The Lyrics button in the player bar switches this too, and restarts the playing track on the TV from the same place. (The surround display and the track time are not drawn on this screen.)'],
     ['spatialTvGapless', 'Play an album straight through on a Google TV, with no pause between tracks', 'While 5.1 surround plays on a Google TV, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no gap (a recording that flows from track to track stays gapless). The tracks stay separate in the list and the TV still shows each track’s own lyrics; track numbers and marks are not changed. Switched off: each track is sent on its own, which starts sooner but pauses for several seconds between tracks. Only used when the Play mode is Play on or Stay in group.'],
     ['spatialTvHls', 'Start the album on a Google TV after the first track', 'The TV starts as soon as the first track is ready, and the other tracks are read and added to the same continuous stream while it plays, still with no gap between tracks. The TV cannot skip ahead to a track that has not been added yet. Switched off, or if your TV will not take this kind of stream (the program then says so in the log), the whole rest of the album is read from the disc first (about half a minute per track, once) and sent as one finished video. Needs the setting above.'],
+    ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before.'],
+    ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
     ['sonosQueue', 'Play on without a pause between tracks on a Sonos room', 'While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.'],
     ['allowPatch', 'Allow the experimental firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
     ['checkUpdates', 'Tell me when a new version is available', 'Once a day the program asks this project’s page on GitHub which version is the newest, and shows a small notice if yours is older. Nothing about you or your computer is sent, and nothing is downloaded or installed by itself. Help > Check for updates asks straight away.'],
@@ -1393,6 +1397,14 @@ function openSettings() {
   fontSel.style.fontFamily = '"' + (appSettings.tvFont || fonts[0]) + '"';
   const fontRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, fontSel,
     el('span', {}, el('b', { textContent: 'Font on the TV lyric screens' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The typeface of the title, artist and lyrics on a Google TV, for the stereo lyric video and for the 5.1 surround screen. It applies from the next track you start; the TV font list in the pop-out window applies it at once to a 5.1 track that is playing. (Fonts that are not on this computer are replaced by a similar one.)' })));
+
+  const castSel = el('select', { onchange: async () => { if (!(await appSettingSet('castCopiesAsk', castSel.value))) castSel.value = appSettings.castCopiesAsk || 'ask'; } },
+    ...[['ask', 'Ask me'], ['keep', 'Always keep it'], ['delete', 'Always delete it']].map(([v, n]) => el('option', { value: v, textContent: n, selected: v === (appSettings.castCopiesAsk || 'ask') })));
+  const castInfo = el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Checking the saved copies…' });
+  const castDel = el('button', { textContent: 'Delete all saved copies', onclick: async () => { try { castInfo.textContent = castSizeText(await api().cast_copies_clear('all')); } catch (e) { castInfo.textContent = 'The saved copies could not be deleted.'; } } });
+  Promise.resolve(api().cast_copies_info()).then(r => { castInfo.textContent = castSizeText(r); }).catch(() => { castInfo.textContent = ''; });
+  const castRow = el('div', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, castSel,
+    el('span', {}, el('b', { textContent: 'When I stop a cast with saved copies' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Ask me whether to keep this disc’s saved copy, or always keep it or always delete it. Above 5 GB in total the question always comes back.' }), castInfo, castDel));
   const delays = Array.from({ length: 21 }, (_, i) => (i * 0.25).toFixed(2));
   const delaySel = el('select', { onchange: async () => { if (!(await appSettingSet('tvLyricDelay', delaySel.value))) delaySel.value = appSettings.tvLyricDelay || '0.00'; } },
     ...delays.map(v => el('option', { value: v, textContent: v === '0.00' ? 'None' : v + ' s later', selected: v === (appSettings.tvLyricDelay || '0.00') })));
@@ -1400,7 +1412,7 @@ function openSettings() {
     el('span', {}, el('b', { textContent: 'Delay for the lyrics on a Google TV' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early. Set how much later the lyrics should come, once, for all discs; the Lyrics timing in the Pop Out window then only has to cover the small differences between discs. It applies from the next track or album you start on the TV.' })));
   openFloat(el('h2', { textContent: 'Settings' }),
     el('div', { className: 'sub', textContent: 'Changes apply straight away and are kept on this PC (and in a backup).' }),
-    el('div', { className: 'filelist' }, ...rows, fontRow, delayRow),
+    el('div', { className: 'filelist' }, ...rows, fontRow, delayRow, castRow),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
 }
 $('settingsBtn').addEventListener('click', openSettings);
@@ -2338,7 +2350,7 @@ document.addEventListener('keydown', e => {
     audio.currentTime = Math.max(0, Math.min(audio.duration - 0.5, audio.currentTime + step));
   }
 });
-$('stopT').addEventListener('click', () => { if (nowNum) stopPlayer(); });             // stopping also puts the disc picture back (markNow -> nowCover)
+$('stopT').addEventListener('click', () => { if (nowNum) { const wasCast = playingRemote && !!castTarget; stopPlayer(); if (wasCast) castCopiesPrompt(); } });             // stopping also puts the disc picture back (markNow -> nowCover)
 
 // ---- Where to play: this PC, or a Sonos room ------------------------------------
 // The speaker plays straight from this PC over the home network; it needs to be on the same network.
@@ -7579,6 +7591,41 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal') && (!$('
 
 // An installed copy shows this once: the program can write to and erase discs, it has only been tried on two recorders, and a
 // disc can be damaged if a write is interrupted, so recordings that cannot be replaced should be copied off first.
+// Saved copies for casting (see cast_copies.py): what was read from the disc for a Google TV / Sonos room is kept on this PC so the next play starts quickly.
+const castSizeText = r => 'Saved copies use ' + fmtSize(r.total) + ' on this PC' + (r.disc > 0 ? ' (' + fmtSize(r.disc) + ' of that for the loaded disc)' : '') + '.';
+function castCopiesSheet(r, atStart) {                                    // atStart: the question asked when the program is opened; otherwise the one asked when a cast is stopped
+  const dont = el('input', { type: 'checkbox' });
+  const forDisc = !atStart && r.disc > 0;
+  const text = atStart
+    ? 'To make the next play of a disc start quickly, the program keeps what it read from your discs for casting on this PC. ' + castSizeText(r) + ' You can delete them now; they are read from the disc again the next time you cast.'
+    : 'To make the next play of this disc start quickly, the program keeps what it read for casting (' + fmtSize(r.disc) + '). ' + castSizeText(r) + (r.over ? ' That is more than ' + fmtSize(r.limit) + ', so this question comes back even if you chose to always keep.' : '');
+  const done = async (fn) => { try { if (dont.checked) await appSettingSet(atStart ? 'castCopiesStartup' : 'castCopiesAsk', atStart ? false : (fn === 'delete' ? 'delete' : 'keep')); } catch (e) { /* the choice is just not remembered */ } closeSheet(); };
+  const del = async (scope) => { try { const c = await api().cast_copies_clear(scope); toast('Deleted the saved copies (' + fmtSize(scope === 'all' ? r.total : r.disc) + ' freed).'); } catch (e) { toast('The saved copies could not be deleted.'); } };
+  openFloat(el('h2', { textContent: atStart ? 'Saved copies on this PC' : 'Saved copy of this disc' }),
+    el('div', { className: 'sub', textContent: text }),
+    el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer;margin:8px 0' }, dont,
+      el('span', { textContent: atStart ? 'Do not show this when the program starts' : 'Do not ask again: do the same every time' })),
+    el('div', { className: 'sub', textContent: atStart ? 'You can switch this question back on in Settings (Show a reminder of the saved copies when the program starts).' : 'You can change this in Settings (When I stop a cast with saved copies).' }),
+    el('div', { className: 'row' },
+      el('button', { textContent: 'Keep them', onclick: () => done('keep') }),
+      forDisc ? el('button', { className: 'primary', textContent: 'Delete this disc’s copy', onclick: async () => { await del('disc'); await done('delete'); } }) : '',
+      (atStart || r.over) && r.total > 0 ? el('button', { className: atStart ? 'primary' : '', textContent: 'Delete all saved copies', onclick: async () => { await del('all'); await done('delete'); } }) : ''));
+}
+async function castCopiesPrompt() {                                       // a cast was just stopped
+  let r; try { r = await api().cast_copies_info(); } catch (e) { return; }
+  if (!r || !r.on || (r.disc <= 0 && !r.over)) return;
+  if (r.ask === 'delete' && r.disc > 0) { await api().cast_copies_clear('disc'); toast('Deleted the saved copy of this disc (' + fmtSize(r.disc) + ' freed).'); return; }
+  if (r.ask === 'keep' && !r.over) return;
+  castCopiesSheet(r, false);
+}
+async function castCopiesAtStart() {                                      // the program was just opened: what is saved, and a chance to remove it
+  if (appSettings.castCopiesStartup === false) return;
+  let r; try { r = await api().cast_copies_info(); } catch (e) { return; }
+  if (!r || r.total <= 0) return;
+  for (let i = 0; i < 20 && $('modal').classList.contains('show'); i++) await new Promise(res => setTimeout(res, 1500));      // another window (the first-run notice) goes first
+  if ($('modal').classList.contains('show')) return;
+  castCopiesSheet(r, true);
+}
 async function firstRunNotice() {
   let f; try { f = await api().first_run_notice(); } catch (e) { return; }
   if (!f || !f.show) return;
@@ -7631,7 +7678,7 @@ async function showVersion() {
     v.textContent = 'v' + i.version; v.title = 'MiniDisc Manager ' + i.version + ' - Copyright (c) 2026 Vinny Powell' + (i.packaged ? '' : ' (running from the source folder)');
   } catch (e) { /* the number is only informative */ }
 }
-window.addEventListener('pywebviewready', async () => { await appSettingsLoad(); showVersion(); firstRunNotice(); scan(); if (appSettings.checkUpdates !== false) setTimeout(() => updateCheck(false), 6000); });
+window.addEventListener('pywebviewready', async () => { await appSettingsLoad(); showVersion(); firstRunNotice(); scan(); setTimeout(castCopiesAtStart, 2500); if (appSettings.checkUpdates !== false) setTimeout(() => updateCheck(false), 6000); });
 
 // ---- Edit the artist / album of the ticked tracks in one go (Hi-MD) -----------------------------------------------------------------
 function editDetailsStandard() {                                    // a standard disc: titles only, so the artist goes in front of the titles and the album + artist name the disc

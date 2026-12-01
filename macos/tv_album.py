@@ -120,9 +120,10 @@ class AlbumMixin:
         key = hashlib.sha1(repr((self._disc_key, numbers, [s['path'] for s in srcs], [round(d, 2) for d in durs], font, 'album1' + ('-atmos1' if use_atmos else '') + spatial.gain_sig(),
                                  [(x['title'], x['artist'], x['album'], x['note'], x['offset'], x['lines'], len(x['cover'] or b'')) for x in shots])).encode('utf-8')).hexdigest()[:14]
         name, vname = 'album-%s.mp4' % key, 'albumviz-%s.m4a' % key
-        path, vpath = os.path.join(PLAY_DIR, name), os.path.join(PLAY_DIR, vname)
-        work = os.path.join(PLAY_DIR, 'album-%s.work' % key)
-        os.makedirs(PLAY_DIR, exist_ok=True)
+        cdir = self._cast_dir()                                          # the saved-copies folder (kept between runs) unless that setting is off
+        path, vpath = os.path.join(cdir, name), os.path.join(cdir, vname)
+        work = os.path.join(cdir, 'album-%s.work' % key)
+        os.makedirs(cdir, exist_ok=True)
         if not (os.path.exists(path) and os.path.exists(vpath) and os.path.getsize(path) > 1000):
             shutil.rmtree(work, ignore_errors=True)
             os.makedirs(work, exist_ok=True)
@@ -187,6 +188,7 @@ class AlbumMixin:
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
         sv = {'key': 'album-' + vname, 'name': vname, 'format': 'm4a', 'path': vpath, 'total': os.path.getsize(vpath), 'mime': 'audio/mp4', 'done': True,
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
+        self._cast_note(path, vpath)
         self._streams[name], self._streams[vname] = st, sv
         alb = {'cfg': (self._disc_key, lyrics_on, font), 'numbers': list(numbers), 'offs': {n: cum[i] for i, n in enumerate(numbers)},
                'durs': {n: durs[i] for i, n in enumerate(numbers)}, 'name': name, 'viz_url': self._play_reply(sv)['url'], 'total': cum[-1]}
@@ -476,4 +478,4 @@ class AlbumMixin:
             lv = self._lv
             return bool(lv and lv['id'] == a['id'] and not a['job'].stopped and not a['job'].error and os.path.isdir(a['job'].dir))
         cfg = (self._disc_key, bool(self._app_setting('spatialTvLyrics')), self._app_setting('tvFont'))
-        return a['cfg'] == cfg and os.path.exists(os.path.join(PLAY_DIR, a['name']))
+        return a['cfg'] == cfg and os.path.exists(os.path.join(self._cast_dir(), a['name']))

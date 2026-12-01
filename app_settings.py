@@ -28,6 +28,9 @@ DEFAULTS = {
     'popoutOnTop': True,                 # the pop-out window stays in front of other windows, so a click on the main window does not hide it
     'suggestPopout': True,               # while a track plays the Pop out button pulses and a note offers the pop-out window (stops once it has been used)
     'skipWriteCheck': False,             # skip the read-back check of what was just written (a spatial file, a cloned or split track whose original stays) to save time; off: everything written is read back and compared
+    'keepCastCopies': True,              # what is read from the disc for casting (spatial files, the album video for a Google TV) is kept on this PC between runs so the next play starts quickly; off: deleted on exit
+    'castCopiesStartup': True,           # when the program starts and copies are saved, a reminder shows how much space they use and offers to delete them (this switches it off)
+    'castCopiesAsk': 'ask',              # when a cast is stopped: 'ask' whether to keep this disc's saved copy, or always 'keep' / 'delete' it
     'askMissing': True,                  # a disc with details missing (artist, album, picture, lyrics) shows the "missing some details" prompt
 }
 
@@ -37,6 +40,8 @@ def _choices(key):
     if key == 'tvFont':
         import lyricvideo
         return lyricvideo.TV_FONTS
+    if key == 'castCopiesAsk':
+        return ['ask', 'keep', 'delete']
     if key == 'tvLyricDelay':
         return ['%.2f' % (i * 0.25) for i in range(21)]      # 0.00 .. 5.00 s in 0.25 s steps
     return ()

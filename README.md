@@ -2,12 +2,13 @@
 
 A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.49.3 (Windows) · 0.49.3 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.50.0 (Windows) · 0.50.0 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.50.0:** saved copies for casting: what is read from the disc for a Google TV or Sonos room is kept on the PC so the next play starts quickly (on by default), with a question when you stop a cast, a reminder at start (can be switched off) and a Delete all saved copies button in Settings.
 - **0.49.3:** the skip-read-back setting is translated (French, German, Dutch, Spanish), the manual describes it, and the album art search names the disc after the album it found.
 - **0.49.2:** fix: the artist and album of a track are now filled in and kept correctly. New: a setting (and a tick box in the Add window's Spatial audio box) to skip reading spatial files back to check them after writing, to save time (off by default). New: the album art search now also names the disc after the album it found.
 - **0.49.1:** fix: a Google TV that is slow to answer no longer makes a 7.1 or 5.1 album wait for every track to be read first; **Stop** now cancels an album that is still being prepared; the TV subtitle and start-up note say Dolby Atmos for 7.1 tracks. New: the **Pop Out window stays in front** of other windows (a Settings switch, on by default).

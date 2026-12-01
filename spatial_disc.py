@@ -352,7 +352,7 @@ class SpatialMixin:
         """Where the track's spatial file is kept on this PC once it has been read from the disc (the file may not be there yet)."""
         sp = track['spatial']
         key = '%s|%s|%d' % (self._disc_key, sp['file'], sp['bytes'])
-        return os.path.join(PLAY_DIR, 'spatial-%s.hms' % uuid.uuid5(uuid.NAMESPACE_URL, key).hex[:16])
+        return os.path.join(self._cast_dir(), 'spatial-%s.hms' % uuid.uuid5(uuid.NAMESPACE_URL, key).hex[:16])
 
     _sp_lv_cache = None
     _sp_lv_lock = None
@@ -418,12 +418,19 @@ class SpatialMixin:
         return {'names': hit['names'], 'hz': hit['hz'], 'frames': hit['frames'], 'seconds': hit['seconds'], 'data': base64.b64encode(hit['data']).decode('ascii')}
 
     def _spatial_pull(self, track, raw=False):
+        """_spatial_pull_inner, then the file is noted as one of this disc's saved copies (see cast_copies.py)."""
+        path, err = self._spatial_pull_inner(track, raw)
+        if path:
+            self._cast_note(path)
+        return path, err
+
+    def _spatial_pull_inner(self, track, raw=False):
         """Copies the track's spatial file from the disc into PLAY_DIR (kept for the next play of the same track). Returns (path, error text or '').
         raw: used by the read-ahead of the next track: takes the USB lock without the gate (so it does not cancel itself), gives up at once when the
         recorder is busy, and can be stopped between blocks by anything else that needs the recorder."""
         sp = track['spatial']
         path = self._sp_pull_path(track)
-        os.makedirs(PLAY_DIR, exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         if os.path.exists(path) and os.path.getsize(path) == sp['bytes']:
             return path, ''
         part = path + '.part' + uuid.uuid4().hex[:6]         # its own temporary name: two reads of the same file at once (the album stream and a track change) must not rename or delete each other's copy
