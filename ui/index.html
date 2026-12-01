@@ -1376,6 +1376,7 @@ function openSettings() {
     ['allowPatch', 'Allow the experimental firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
     ['checkUpdates', 'Tell me when a new version is available', 'Once a day the program asks this project’s page on GitHub which version is the newest, and shows a small notice if yours is older. Nothing about you or your computer is sent, and nothing is downloaded or installed by itself. Help > Check for updates asks straight away.'],
     ['askMissing', 'Ask about missing details when a disc is inserted', 'When a disc has tracks without an artist, album, picture or lyrics, or has no name, a window offers to look them up. Switched off: nothing is asked; use the Identify tools when you want them. (Discs you chose "Don’t ask again" for stay ignored.)'],
+    ['skipWriteCheck', 'Skip the read-back check after writing (faster)', 'Normally a spatial file, and the tracks of a Clone or of a Split that keeps the original, are read back from the disc and compared with what was sent, which takes about as long as the write itself. Switched on: that read-back is skipped. The disc’s structure and track list are still checked, and a Split that deletes the original, Convert and Replace always read back. Leave it off if you want every write proven.'],
     ['popoutOnTop', 'Keep the pop-out window in front of other windows', 'The pop-out window stays on top, so clicking the main window or another program does not hide it behind them. Switched off: it can go behind other windows like any other.'],
     ['suggestPopout', 'Suggest the pop-out window while a track plays', 'While a track plays, the Pop out button in the player bar pulses and a small note offers to show the Visualiser, the Track time display and the lyrics in a window of their own. Switched off: no pulse and no note; the button stays in the player bar.'],
     ['askConvert', 'Suggest converting a standard disc to Hi-MD', 'When a standard (SP / LP) disc with audio is inserted in a recorder that also uses Hi-MD, a note under the Recorder card offers to convert it. Switched off: no note; Convert SP Disc to Hi-MD stays in the Disc Conversion card.'],
@@ -2731,6 +2732,7 @@ async function openDiscSearch() {
     if (r.error) { status.className = 'notice warn'; status.textContent = r.error; return; }
     await load(true);
     const text = '“' + r.album + '”' + (r.artist ? ' by ' + r.artist : '') + ': ' + r.matched + ' of ' + r.total + ' tracks ' + (r.byPosition ? 'matched track for track (their names did not match)' : 'matched')
+      + (r.discTitle ? ', disc named “' + r.discTitle + '”' : r.discTitleError ? ', disc name not changed (' + r.discTitleError + ')' : '')
       + (r.cover && !/^(failed|none)/.test(r.cover) ? ', album art ' + r.cover : r.cover ? ', album art: ' + r.cover : '') + '.';
     setLookupNote(text); closeSheet(); toast(text, false, 7000);
   };
@@ -2749,7 +2751,7 @@ async function openDiscSearch() {
   [inA, inB].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); }));
   openSheet(el('h2', { textContent: 'Search for this album' }), status,
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center' }, inA, inB, go), list,
-    el('div', { className: 'sub', textContent: netmd ? 'What you choose is kept on this PC (a standard disc cannot store an artist or album); nothing is written to the disc.' : 'The artist and album are written to the tracks that have none, and the picture is stored on the disc (rehearsed first). Existing titles are never changed.' }),
+    el('div', { className: 'sub', textContent: netmd ? 'The artist, album and album art are kept on this PC (a standard disc cannot store them); the disc itself is named after the album.' : 'The artist and album are written to the tracks that have none, and the picture is stored on the disc (rehearsed first). Existing titles are never changed.' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet })));
   floatSheet(true);
   if (inA.value || inB.value) go.click();
@@ -2767,7 +2769,7 @@ async function chooseCover() {
 }
 // The picture is ready ({tmp, bytes, preview}): show it, rehearse the write in memory, and store it when the user says so.
 // Used for a file the user chose and for a cover chosen from the online suggestions.
-async function coverStore(p) {
+async function coverStore(p, nameTo) {
   const status = el('div', { className: 'notice', textContent: 'Rehearsing the write in memory first. Nothing is written to the disc yet…' });
   const go = el('button', { className: 'primary', textContent: 'Store on the disc', disabled: true });
   const img = el('img', { src: p.preview, style: 'max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);justify-self:center' });
@@ -2785,7 +2787,9 @@ async function coverStore(p) {
     const w = await api().cover_set(current, p.tmp, false);
     prog.stop(); uploading = false;
     if (w.error) { openSheet(el('h2', { textContent: 'Storing the picture failed' }), el('div', { className: 'notice warn', textContent: w.error }), el('div', { className: 'notice', textContent: 'Unplug and re-plug the recorder, then press rescan to see what state the disc is in.' }), el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }))); return; }
-    closeSheet(); toast('Picture stored on the disc'); load();
+    let said = 'Picture stored on the disc';
+    if (nameTo) { const n = await api().rename_disc(current, nameTo); said += n.error ? '; the disc name was not changed (' + n.error + ')' : '; disc named “' + nameTo + '”'; }
+    closeSheet(); toast(said, false, nameTo ? 6000 : 0); load();
   };
 }
 // A label stored on the disc as LABEL.JPG (made in Disc labelling, Hi-MD only): shown under the disc picture; click it to see it larger or remove it.
@@ -2824,6 +2828,8 @@ function openCoverFinder(opts) {                                           // op
   const status = el('div', { className: 'notice', textContent: 'Check the artist and album, then press Search.' });
   const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:8px 0' });
   const search = el('button', { className: 'primary', textContent: 'Search' });
+  const nameBox = el('input', { type: 'checkbox', checked: true });                 // Hi-MD disc picture only: also name the disc after the picked album
+  const nameRow = el('label', { style: 'display:flex;gap:6px;align-items:center;margin:4px 0' }, nameBox, document.createTextNode('Also name the disc after the album I pick'));
   let token = 0;
   const run = async () => {
     const my = ++token; grid.textContent = ''; search.disabled = true;
@@ -2841,13 +2847,13 @@ function openCoverFinder(opts) {                                           // op
       if (p.error) { status.className = 'notice warn'; status.textContent = p.error; return; }
       if (p.pcSaved) { closeSheet(); toast('Album art kept on this PC'); load(true); return; }          // a standard disc: not written to the disc
       if (opts) { closeSheet(); opts.onPick(p); return; }
-      coverStore(p);
+      coverStore(p, !netmd && nameBox.checked ? [(c.artist || '').trim(), (c.title || '').trim()].filter(Boolean).join(' - ') : '');
     } }, el('img', { src: c.thumb, alt: '' }), el('b', { textContent: c.title || '(no title)' }), el('span', { textContent: [c.artist, c.year].filter(Boolean).join(' · ') + ' · ' + c.source }))));
   };
   search.onclick = run;
   [artist, album].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') run(); }));
   openSheet(el('h2', { textContent: 'Find album art online' }),
-    el('div', { style: 'display:flex;gap:8px;margin:8px 0' }, artist, album, search), status, grid,
+    el('div', { style: 'display:flex;gap:8px;margin:8px 0' }, artist, album, search), ...(opts || netmd ? [] : [nameRow]), status, grid,
     el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet })));
   if (g.artist || g.album) run();
 }
@@ -6497,7 +6503,17 @@ async function startAdd(paths, meta, opts) {                                  //
       layouts.append(el('div', { className: 'meta', style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, el('span', { textContent: r.f.path.split(/[\\/]/).pop() + ': ' + x.channels + ' channels, layout' }), sel));
     }
     const spInfoLine = el('div', { className: 'sub' });
-    const spBody = el('div', { style: 'display:grid;gap:6px' }, mkRadio('lossless', 'Lossless (WavPack): the exact channels, about 38 MB a minute for 7.1.4'), mkRadio('opus', 'Compact (Opus): much smaller, about 4 MB a minute at Medium:'), layouts, spInfoLine);
+    const spBody = el('div', { style: 'display:grid;gap:6px' }, mkRadio('lossless', 'Lossless (WavPack): the exact channels, about 38 MB a minute for 7.1.4'), mkRadio('opus', 'Compact (Opus): much smaller, about 4 MB a minute at Medium:'), layouts, spInfoLine,
+      (() => {                                                                  // a highlighted switch: the read-back check after each spatial file (same setting as in Settings)
+        const cb = el('input', { type: 'checkbox', checked: !!appSettings.skipWriteCheck, style: 'width:20px;height:20px;flex:none' });
+        const state = el('b', { style: 'margin-left:auto;padding:2px 10px;border-radius:12px;color:#fff;white-space:nowrap' });
+        const box = el('label', { style: 'display:flex;gap:10px;align-items:center;cursor:pointer;padding:9px 12px;border:2px solid #e8a317;border-radius:8px;background:rgba(232,163,23,.14)', title: 'Reading each spatial file back from the disc takes about as long as writing it. Switched on: that read-back is skipped (the disc itself is still checked). It is the same switch as in Settings.' },
+          cb, el('span', { textContent: 'Skip the read-back check of the spatial files (faster)', style: 'font-weight:600' }), state);
+        const paint = () => { state.textContent = cb.checked ? 'CHECK OFF' : 'CHECK ON'; state.style.background = cb.checked ? '#c0392b' : '#2e8b57'; };
+        cb.onchange = () => { paint(); appSettingSet('skipWriteCheck', cb.checked); };
+        paint();
+        return box;
+      })());
     spRefresh = () => { const on = spOn(); spBody.style.display = on ? 'grid' : 'none'; spInfoLine.textContent = on ? 'The spatial copies need about ' + fmtSize(spExtra()) + ' on the disc, in addition to the tracks. The recorder ignores them.' : ''; };
     parts.push(el('div', { className: 'notice', style: 'display:grid;gap:6px' }, el('b', { textContent: 'Spatial audio' }),
       el('div', { className: 'sub', textContent: spFiles().length + (spFiles().length === 1 ? ' file has' : ' files have') + ' more than two channels (a 5.1 / 7.1 / Atmos-style bed). The recorder plays a stereo version of each; this program can play the full spatial version in headphone surround.' }),

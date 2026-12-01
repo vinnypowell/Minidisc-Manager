@@ -509,7 +509,8 @@ class NetMdMixin:
             except (usb.core.USBError, himd_dev.HiMDError, himd_fs.FatError) as exc:
                 return {'error': 'The copy was written, but checking the disc failed: %s.%s' % (exc, keep), 'partial': True}
 
-            for k, it in enumerate(items):                                       # read every track back and compare the audio byte for byte
+            skip_check = bool(self._app_setting('skipWriteCheck'))               # Settings: the original disc is untouched, so the byte-for-byte read-back may be skipped
+            for k, it in enumerate([] if skip_check else items):                 # read every track back and compare the audio byte for byte
                 label = it['title'] or 'Track %d' % (k + 1)
                 tell(phase='verifying', n=k, count=count, name=label, done=0, total=0)
                 back = os.path.join(tmp, 'back.%s' % it['file'].rsplit('.', 1)[1])
@@ -526,7 +527,7 @@ class NetMdMixin:
             parts = [dict(it['spatial'], hms=os.path.join(stage, it['spatial']['file']), number=k + 1) for k, it in enumerate(items) if it.get('spatial')]
             if parts:                                                            # the spatial files: stored after the tracks, linked to them, size checked
                 tell(phase='writing', n=count - 1, count=count, name='spatial audio', done=0, total=0)
-                att = self._sp_attach(index, parts, tell)
+                att = self._sp_attach(index, parts, tell, may_skip=True)
                 sp_stored = att.get('stored', 0)
                 if 'error' in att:
                     return {'error': 'The tracks are on the disc, but the spatial files are not complete: %s%s' % (att['error'], keep), 'partial': True}

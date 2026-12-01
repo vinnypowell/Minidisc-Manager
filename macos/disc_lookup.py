@@ -510,6 +510,7 @@ class DiscLookupMixin:
         tracks = list(self._tracks)
         if not tracks:
             return {'error': 'Reload the disc first.'}
+        chosen_by_hand = chosen is not None
         try:
             hit = chosen or find_release(_with_hint(tracks, hint), disc_title or '')
         except cdrip.CdError as exc:
@@ -537,6 +538,16 @@ class DiscLookupMixin:
                     out['namesError'] = res['error']
                 else:
                     out['namesSet'] = len(items)
+            if rel.get('title'):       # the disc itself is named after the album: always for an album the user picked, otherwise only a disc with no name
+                now = (getattr(self, '_hd_disc_title', '') or '').strip()
+                album = rel['title'].strip()
+                if album and now.lower() != album.lower() and (chosen_by_hand or not now):
+                    r = self.rename_disc(index, album)
+                    if 'error' in r:
+                        out['discTitleError'] = r['error']
+                    else:
+                        out['discTitle'] = album
+                        self._hd_disc_title = album
         if 'cover' in steps:
             tell('cover')
             try:

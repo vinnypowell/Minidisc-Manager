@@ -27,6 +27,7 @@ DEFAULTS = {
     'checkUpdates': True,                # once a day (and on Help > Check for updates) the program asks the project's GitHub page whether a newer version exists and shows a notice
     'popoutOnTop': True,                 # the pop-out window stays in front of other windows, so a click on the main window does not hide it
     'suggestPopout': True,               # while a track plays the Pop out button pulses and a note offers the pop-out window (stops once it has been used)
+    'skipWriteCheck': False,             # skip the read-back check of what was just written (a spatial file, a cloned or split track whose original stays) to save time; off: everything written is read back and compared
     'askMissing': True,                  # a disc with details missing (artist, album, picture, lyrics) shows the "missing some details" prompt
 }
 

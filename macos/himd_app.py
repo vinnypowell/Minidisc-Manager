@@ -68,7 +68,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.49.1'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.49.2'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -332,6 +332,7 @@ class Api(presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixi
                     self.log('spatial on load failed: %s' % exc)
                 out['discState'] = 'ok'
                 self._catalogue_note(self._disc_key, disc.disc_title(), tracks, out.get('model', ''))
+                self._hd_disc_title = disc.disc_title() or ''                    # what the album lookup compares with before it names the disc
                 out['disc'] = {'title': disc.disc_title(), 'total': total, 'free': free,
                                'tracks': tracks, 'seconds': sum(t['seconds'] for t in tracks),
                                'blockSize': 16384, 'cover': cover, 'label': label, 'tracklist': tracklist, 'hasTracklist': has_list, 'groupArt': {'pc': self._ga_state()['pc'], 'disc': self._ga_disc}, 'lyricsStale': lyrics_stale,

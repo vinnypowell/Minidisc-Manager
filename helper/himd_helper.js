@@ -394,7 +394,7 @@ async function verifyVolume(fsDriver, before, after, expectCover, target = COVER
 
 // WRITES A FILE TO THE DISC (unless simulate): stores `data` as `target` in the root folder, replacing an earlier file of that name,
 // after backing up the head of the volume, and checks by re-mounting that nothing else changed and that the file reads back the same.
-async function putRootFile(target, data, label, { simulate = false, backupDir = null } = {}) {
+async function putRootFile(target, data, label, { simulate = false, backupDir = null, readBack = true } = {}) {
     const ctx = await openDisc({ simulate });
     try {
         const { fsDriver } = ctx;
@@ -422,18 +422,18 @@ async function putRootFile(target, data, label, { simulate = false, backupDir = 
         await fsDriver.initFS();                        // mount again from what is really there (the overlay when simulating)
         const after = await snapshotFiles(fsDriver);
         const checked = await verifyVolume(fsDriver, before, after, true, target);
-        const rh = await fsDriver.open(target, 'ro');
+        const rh = readBack ? await fsDriver.open(target, 'ro') : null;
         let same = true;
-        for (let done = 0; done < data.length && same;) {
+        for (let done = 0; readBack && done < data.length && same;) {
             const n = Math.min(CHUNK, data.length - done);
             const got = Buffer.from(await rh.read(n));
             same = got.length === n && got.equals(data.subarray(done, done + n));
             done += n;
             if (big && same) await say({ event: 'progress', phase: 'verify', done, total: data.length });
         }
-        await rh.close();
+        if (rh) await rh.close();
         if (!same) throw new Error('Checking the disc afterwards found a problem: the ' + label + ' does not read back the same.');
-        return { stored: data.length, clusters: checked.clusters, replaced: !!old, filesChecked: checked.filesChecked, simulated: simulate, readBack: true,
+        return { stored: data.length, clusters: checked.clusters, replaced: !!old, filesChecked: checked.filesChecked, simulated: simulate, readBack: readBack,
                  sectorsWouldWrite: simulate ? ctx.overlay.size : undefined };
     } finally {
         await closeDisc(ctx);
@@ -560,12 +560,12 @@ const commands = {
 
     // WRITES A FILE TO THE DISC (unless simulate): stores `file` as /<name> in the root folder, where name is a spatial-audio sidecar (SPnnnnnn.HMS)
     // or the index of them (SPATIAL.JSN); replaces an earlier file of that name. Same checks as the other root files.
-    async spatial_put({ name, file, simulate = false, backupDir = null }) {
+    async spatial_put({ name, file, simulate = false, backupDir = null, verify = true }) {
         name = String(name || '').toUpperCase();
         if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN)$/.test(name)) throw new Error('That is not a spatial audio file name.');
         const data = fs.readFileSync(file);
         if (data.length < 10 || data.length > 900000000) throw new Error('The spatial audio file has an unexpected size.');
-        return putRootFile('/' + name, data, 'spatial audio file', { simulate, backupDir });
+        return putRootFile('/' + name, data, 'spatial audio file', { simulate, backupDir, readBack: verify !== false });
     },
 
     // WRITES TO THE DISC (unless simulate): removes one spatial-audio sidecar (or the index) from the root folder.

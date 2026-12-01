@@ -665,7 +665,7 @@ class EditMixin:
                 self._edit_prep_clear()                                         # done with the editor's copy
             if sp_parts and res.get('new'):                                     # link a cut spatial file to each new track
                 tell(phase='finishing')
-                att = self._sp_attach(index, [dict(p, number=n) for p, n in zip(sp_parts, res['new'])], tell)
+                att = self._sp_attach(index, [dict(p, number=n) for p, n in zip(sp_parts, res['new'])], tell, may_skip=True)
                 res['spatial'] = att.get('stored', 0)
                 if 'error' in att:
                     res['spatialError'] = att['error']
@@ -762,7 +762,8 @@ class EditMixin:
                 self._release_devices()
         except (usb.core.USBError, himd_dev.HiMDError, himd_fs.FatError) as exc:
             return {'error': 'The new track(s) were written, but checking the disc failed: %s. %s Reload the disc before doing anything else.' % (exc, note)}
-        for k, (f, o) in enumerate(zip(files, outs)):                       # read them back and compare every byte
+        skipped = kept and bool(self._app_setting('skipWriteCheck'))        # Settings: the originals are still on the disc, so the byte-for-byte read-back may be skipped
+        for k, (f, o) in enumerate(zip(files, outs) if not skipped else []):   # read them back and compare every byte
             tell(phase='verifying', n=k, count=len(files), name=o['title'], done=0, total=0)
             back = os.path.join(tmp, 'back%d.%s' % (k, 'oma' if lossless else 'wav'))
             with self._lock:
@@ -790,7 +791,7 @@ class EditMixin:
                 if 'error' in r:
                     placed = False
                     break
-        return {'ok': True, 'new': targets if placed else [count_before + 1 + k for k in range(len(files))], 'placed': placed, 'verified': True}
+        return {'ok': True, 'new': targets if placed else [count_before + 1 + k for k in range(len(files))], 'placed': placed, 'verified': not skipped}
 
     # -- split or combine when the new tracks do not fit next to the original ----------------------------------------------------
     # The new tracks are saved on this PC (SPLIT_DIR\stage, with a manifest, so they survive closing the program), the original is deleted

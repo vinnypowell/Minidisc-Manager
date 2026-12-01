@@ -505,11 +505,15 @@ class DiscLookupMixin:
             r = self._dl_run(force=True, progress=lambda what=None: tell('cover' if what else 'search'), hint=hint, chosen=chosen)
             if r.get('error'):
                 return {'error': r['error']}
-            return {'ok': True, 'found': bool(r.get('found')), 'artist': r.get('artist', ''), 'album': r.get('album', ''), 'matched': r.get('matched', 0),
-                    'total': r.get('total', len(self._tracks)), 'namesSet': r.get('matched', 0) if r.get('found') else 0, 'cover': 'kept on this PC' if r.get('cover') else None}
+            out = {'ok': True, 'found': bool(r.get('found')), 'artist': r.get('artist', ''), 'album': r.get('album', ''), 'matched': r.get('matched', 0),
+                   'total': r.get('total', len(self._tracks)), 'namesSet': r.get('matched', 0) if r.get('found') else 0, 'cover': 'kept on this PC' if r.get('cover') else None}
+            if r.get('found') and 'names' in steps:
+                self._netmd_name_disc(index, r.get('album'), chosen is not None, out, r.get('artist'))
+            return out
         tracks = list(self._tracks)
         if not tracks:
             return {'error': 'Reload the disc first.'}
+        chosen_by_hand = chosen is not None
         try:
             hit = chosen or find_release(_with_hint(tracks, hint), disc_title or '')
         except cdrip.CdError as exc:
@@ -537,6 +541,16 @@ class DiscLookupMixin:
                     out['namesError'] = res['error']
                 else:
                     out['namesSet'] = len(items)
+            if rel.get('title'):       # the disc itself is named after the album: always for an album the user picked, otherwise only a disc with no name
+                now = (getattr(self, '_hd_disc_title', '') or '').strip()
+                album = ' - '.join(x for x in ((rel.get('artist') or '').strip(), rel['title'].strip()) if x)
+                if album and now.lower() != album.lower() and (chosen_by_hand or not now):
+                    r = self.rename_disc(index, album)
+                    if 'error' in r:
+                        out['discTitleError'] = r['error']
+                    else:
+                        out['discTitle'] = album
+                        self._hd_disc_title = album
         if 'cover' in steps:
             tell('cover')
             try:
@@ -569,6 +583,19 @@ class DiscLookupMixin:
                         pass
         return out
 
+    def _netmd_name_disc(self, index, album, by_hand, out, artist=''):
+        """A standard disc is named after the found album (this one is written to the disc): always for an album the user picked, otherwise only a disc with no name."""
+        album = ' - '.join(x for x in ((artist or '').strip(), (album or '').strip()) if x) if (album or '').strip() else ''
+        now = (getattr(self, '_netmd_disc_title', '') or '').strip()
+        if not album or now.lower() == album.lower() or not (by_hand or not now):
+            return
+        r = self.rename_disc(index, album)
+        if 'error' in r:
+            out['discTitleError'] = r['error']
+        else:
+            out['discTitle'] = album
+            self._netmd_disc_title = album
+
     def disc_search(self, artist, album):
         """The "Search by hand" window: releases from MusicBrainz and Discogs for the artist / album the user typed. Returns {releases, notes} or {error}."""
         try:
@@ -597,6 +624,8 @@ class DiscLookupMixin:
             if r.get('error'):
                 return {'error': r['error']}
             out = {'ok': True, 'found': True, 'artist': rel['artist'], 'album': rel['title'], 'matched': matched, 'total': len(tracks), 'cover': 'kept on this PC' if r.get('cover') else None}
+            if 'names' in steps:
+                self._netmd_name_disc(index, rel['title'], True, out, rel.get('artist'))
         else:
             out = self.auto_identify(index, steps, '', None, chosen=(rel, matched, found))
             if out.get('error'):

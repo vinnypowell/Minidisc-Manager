@@ -106,10 +106,11 @@ class SpatialMixin:
                 return name
         raise spatial.SpatialError('No free file name for the spatial audio.')
 
-    def _sp_put(self, name, path, label='', n=0, count=1, tell=None):
+    def _sp_put(self, name, path, label='', n=0, count=1, tell=None, may_skip=False):
         """WRITES A FILE TO THE DISC (the helper checks the volume before and after). Retries a few times: a recorder can stay busy after a write.
         A big file reports its progress (writing, then reading back to check): to the Add window as phase 'store', or through `tell` (Clone / Split) as 'writing'."""
         size = os.path.getsize(path)
+        verify = not (may_skip and self._app_setting('skipWriteCheck'))        # Settings: skip reading the file back (the volume itself is still checked)
 
         def progress(m):
             if m.get('event') != 'progress':
@@ -122,7 +123,7 @@ class SpatialMixin:
         res = {'error': 'not tried'}
         for _ in range(3):
             with self._lock:
-                res = self._run_helper('spatial_put', {'name': name, 'file': path, 'backupDir': os.path.join(BACKUP_DIR, 'spatial_latest')}, progress)
+                res = self._run_helper('spatial_put', {'name': name, 'file': path, 'backupDir': os.path.join(BACKUP_DIR, 'spatial_latest'), 'verify': verify}, progress)
             if 'error' not in res:
                 return res
             time.sleep(2.5)
@@ -167,7 +168,7 @@ class SpatialMixin:
         for k, (t, it) in enumerate(zip(new, items)):
             name = self._sp_next_name(names)
             self._sp_say(phase='store', step='write', n=k, count=len(items), name=t['title'], done=0, total=it['bytes'])
-            r = self._sp_put(name, it['hms'], t['title'], k, len(items))
+            r = self._sp_put(name, it['hms'], t['title'], k, len(items), may_skip=True)
             if 'error' in r:
                 return {'error': 'The tracks were added, but a spatial file could not be stored: %s' % r['error'], 'stored': stored}
             names.add(name)
@@ -180,7 +181,7 @@ class SpatialMixin:
         self.spatial_discard(token)
         return {'ok': True, 'stored': stored}
 
-    def _sp_attach(self, index, parts, tell=None):
+    def _sp_attach(self, index, parts, tell=None, may_skip=False):
         """WRITES FILES TO THE DISC. Stores ready-made spatial files and links each to a track that is now on the disc (used by Clone and Split).
         parts: [{'number': the track's number on the disc now, 'hms': path, 'seconds', 'codec', 'channels', 'layout', 'quality', 'bytes'}].
         Reads the disc again first and checks each file arrived with the right size. Returns {'ok', 'stored'} or {'error', 'stored'}."""
@@ -200,7 +201,7 @@ class SpatialMixin:
             if t is None:
                 return {'error': 'Track %s is not on the disc, so its spatial file was not stored.' % p['number'], 'stored': stored}
             name = self._sp_next_name(names)
-            r = self._sp_put(name, p['hms'], t['title'], k, len(parts), tell)
+            r = self._sp_put(name, p['hms'], t['title'], k, len(parts), tell, may_skip=may_skip)
             if 'error' in r:
                 return {'error': 'A spatial file could not be stored: %s' % r['error'], 'stored': stored}
             names.add(name)
