@@ -1,7 +1,7 @@
 SPATIAL AUDIO (HMSA) IN MINIDISC MANAGER
 ========================================
 
-MiniDisc Manager 0.33.0 can keep the surround version of a track on a Hi-MD disc next to its normal stereo track. This guide explains what that means, how to use it, what it can and cannot do, and what has been tested.
+MiniDisc Manager 0.49.1 can keep the surround version of a track on a Hi-MD disc next to its normal stereo track. This guide explains what that means, how to use it, what it can and cannot do, and what has been tested.
 
 - In one minute
 -------------
@@ -50,12 +50,12 @@ What it does not do
 -------------------
 
 - No fake surround. Stereo, mono and files with fewer than 6 channels get no spatial option, deliberately. The program does not upmix stereo, because it would put a "spatial" label on something that is not. A file that claims to be 5.1 but was faked elsewhere cannot be told apart, so the program treats any 6-channel file as surround.
-- No Dolby Atmos objects. Atmos music is built from sound objects plus a basic 5.1 or 7.1 core. This program reads channel-based mixes only. For an Atmos file it can use the plain 5.1 / 7.1 core and nothing more. It does not render Atmos objects and its output is not "Dolby Atmos".
+- No Dolby Atmos objects from a file. Atmos music is built from sound objects plus a basic 5.1 or 7.1 core. This program reads channel-based mixes only; for an Atmos file it uses the plain 5.1 / 7.1 core. It does not decode Atmos objects. What it does do is send a 7.1 or 7.1.4 track to a Google TV as Dolby Atmos, built by the program itself from the channels (see *On a Google TV*): an approximation, not the original Atmos mix.
 - No copy-protected tracks. Surround tracks delivered by streaming services and discs are encrypted. The program does not remove copy protection, now or in future. It works with files you own and can open freely.
 - No surround on the recorder. The recorder plays the stereo track. Nothing can make a MiniDisc recorder play more than two channels.
 - No playback from other equipment. A TV, receiver or Blu-ray player has no way to read a MiniDisc at all, and nothing but this program understands the hidden file. See Save spatial version to use the surround on other equipment.
 - No Sonos surround. Sonos rooms always get the stereo track: they accept only a stereo stream from an app.
-- No 7.1 or height speakers on a TV. Surround to a TV is 5.1; height channels are folded into the floor channels.
+- No true 7.1 or height channels on a TV. A 5.1 track goes to a Google TV as 5.1. A 7.1 or 7.1.4 track goes as Dolby Atmos made from the channels, so the soundbar rebuilds side, back and ceiling sound from side information; it is an approximation.
 
 Adding a spatial track
 ----------------------
@@ -63,7 +63,9 @@ Adding a spatial track
 1. Press Add tracks from PC… and pick the surround file (or drag it onto the window). Several files can be added together, and the spatial option applies to the ones that have 6 or more channels.
 2. In the Spatial audio box:
    - Leave Also keep the spatial version on the disc ticked (it is remembered).
-   - Choose Lossless (WavPack) or Compact (Opus), and for Opus Low, Medium or High. See Choosing the quality.
+   - Choose Lossless (WavPack) or Compact (Opus), and for Opus Low, Medium or High. See Replacing or adding a spatial version later. Select one track on a Hi-MD disc and press Spatial audio… (or click the blue HMSA label). Choose the surround file (it must be the same length as the track, within 4 seconds), the layout and the quality, then Replace (or Add when the track has none). The new file is written before the old one is removed, so a failure leaves the old version working. Remove deletes the spatial version.
+
+Choosing the quality.
    - If the box lists a layout drop-down, check or change the layout.
    - The window shows how much room the spatial copies need in addition to the tracks, and the fit check includes them.
 3. Pick the recording format for the stereo track (as for any file) and press Add.
@@ -123,14 +125,16 @@ Press Play on (the 🔊 button), pick your Google TV, and a boxed question appea
 
   - Choice  |  Sound  |  The TV shows
   - Picture and lyrics  |  stereo  |  the cover, title, artist and timed lyrics (the default)
-  - 5.1 surround sound  |  5.1 surround for tracks with a spatial version  |  a still picture of the track (cover, title, artist), not the lyric video
+  - 5.1 surround sound  |  5.1 surround for tracks with a spatial version, Dolby Atmos for 7.1 / 7.1.4  |  the cover, title, artist and timed lyrics (a track without timed lyrics gets a still picture)
   - Sound only  |  stereo  |  no picture, quickest start
 
 - In 5.1 surround mode the program makes a Dolby Digital Plus 5.1 audio file from the spatial version (about 3 seconds for a 12-minute track) and the TV passes it to the soundbar or receiver. The first play of a track also copies the spatial file from the disc, so allow up to a minute for a long track.
-- In surround mode the TV shows a still picture, not the lyric video. The sound and a picture of the track are sent together as a video file, because the TV's built-in Cast player only comes to the front for video: an audio-only file plays in the background and shows nothing. The lyric video itself is only available with stereo sound. The app checks that playback really carries on, and resets the TV's player and tries again if it stalls (this adds a few seconds to starting a track).
+- Lyrics in surround mode. The sound is sent together with a picture as a video file, because the TV's built-in Cast player only comes to the front for video. A track with timed lyrics shows its cover, title, artist, album and the lyrics (the line being sung lit); a track without them shows a still picture. Switch the lyrics off in *Settings* or with the Lyrics button in the player bar, and choose the typeface in *Settings* (*Font on the TV lyric screens*). *Delay for the lyrics on a Google TV* (0 to 5 seconds) covers TVs and soundbars that play the sound a moment late. The app checks that playback really carries on, and resets the TV's player and tries again if it stalls (this adds a few seconds to starting a track).
+- Gapless albums. While a surround track plays, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no pause. The TV starts after the first track and the rest is read from the disc and added while it plays.
 - The next track is read ahead. While a 5.1 track plays, the program reads the next track's spatial file from the disc and prepares its sound, picture and video, so moving on to it takes seconds instead of the better part of a minute. This reads the disc only, and it stops at once if you do anything else that needs the recorder. If you skip to a track that is still being read ahead, the program waits for that read instead of starting again.
 - Tracks without a spatial version still get the picture and lyrics in surround mode.
-- Heights and 7.1 are not sent. The sound is mixed to 5.1; the height channels are folded into the floor channels. The TV tested refused 7.1.
+- 7.1 and 7.1.4 play as Dolby Atmos, automatically. The track is mixed to a 5.1 core and sent with Dolby Atmos side information that the program makes itself, so a soundbar with Atmos (tested: Sonos Arc Ultra) rebuilds the separate side, back and ceiling channels. It is an approximation of the original mix, and it sounded clearly more spatial than plain 5.1. If the Atmos sound cannot be made, the TV gets plain 5.1. Real height content is not proven by the test; a 7.1 track has no height channels of its own.
+- Channel volumes. The Channels button in the player bar (and the Channels panel in the Pop Out window) sets each channel from -12 to +6 dB, for the headphone mix and for the 5.1 / Atmos sound sent to the TV. It is remembered for each disc. A change never restarts the playing track; it applies from the next track.
 - It needs a soundbar or receiver that accepts Dolby Digital Plus from the TV (HDMI eARC or ARC), and the TV's own digital audio output left on Auto or Passthrough (not "Stereo" or "PCM"). Your sound system should show Dolby Audio or 5.1 while it plays.
 - Results can vary between TVs. It was tested on a Philips Google TV with a Sonos Arc Ultra, two Era 300 rear speakers and a Sub Mini; the Sonos app showed Dolby 5.1 and the rear speakers played. Other TVs have not been tried.
 
@@ -168,7 +172,7 @@ Two switches in Settings, both also reachable from the player:
 
   - Switch  |  Default  |  Meaning
   - Play the spatial version of a track with headphone surround  |  on  |  PC playback uses the spatial version, mixed for headphones.
-  - Play a spatial track on a Google TV as 5.1 surround  |  off  |  A spatial track goes to a Google TV as 5.1 sound with a still picture of the track. The Play on window shows the same choice as Picture and lyrics / 5.1 surround sound / Sound only.
+  - \1timed lyrics (or a still picture when there are none). The Play on window shows the same choice as Picture and lyrics / 5.1 surround sound / Sound only.
 
 Troubleshooting
 ---------------
@@ -181,7 +185,7 @@ Troubleshooting
   - It is slow to start on the PC  |  The first play copies the hidden file over USB. Later plays in the session are quick.
   - The Play on window shows no TV options  |  Pick the Google TV (marked "Cast") in the list. The options appear when a TV is chosen.
   - Surround to the TV gives stereo  |  Check the TV's digital audio output is Auto / Passthrough, and that the soundbar input shows Dolby. A VPN can also stop the TV from reaching this PC.
-  - The TV shows a still picture, not the lyric video, in surround mode  |  This is expected; see On a Google TV. Choose Picture and lyrics for the lyric video (stereo sound).
+  - The TV shows a still picture in surround mode  |  The track has no timed lyrics, or Lyrics is switched off (Settings or the player bar). Find or add lyrics for the track.
   - The TV shows nothing and the sound does not start  |  The TV's Cast player can get stuck after many casts. The app resets it and retries; if it still fails, switch the TV off and on, or play the track again.
   - A play on the TV stalls or never starts  |  Switch the TV's Cast player off and on, try again, and check app.log for lines mentioning "cast".
   - The recorder cannot be found  |  Close any other recorder program (only one program can use the recorder), and see DRIVER-SETUP.html.
@@ -193,11 +197,11 @@ Does it change what my recorder plays? No. The recorder plays the same stereo tr
 
 Can I use a disc with spatial files in other MiniDisc software? The extra files sit in the disc's root folder, like the picture and lyrics files. The recorder ignores them. Other software has not been tested.
 
-Can I put Dolby Atmos music on it? Only as a plain 5.1 / 7.1 channel file. The program does not render Atmos objects, and it does not use copy-protected tracks. See What it does not do.
+Can I put Dolby Atmos music on it? Only as a plain 5.1 / 7.1 channel file; the program does not decode Atmos objects, and it does not use copy-protected tracks. A 7.1 or 7.1.4 track is played on a Google TV as Dolby Atmos made by the program from the channels. See What it does not do.
 
 Is it surround through headphones? It is a virtual surround, made by the program from the channels, as described above.
 
-Why does the TV lose the picture in surround mode? The TV's own Cast player stays in the background while it passes surround on. We tried every way of describing the media we could think of, without success. Only the stereo lyric video makes the TV show a picture.
+Does the TV show a picture in surround mode? Yes: the cover, title, artist and timed lyrics (or a still picture when a track has no timed lyrics). The picture is sent as a video because the TV's Cast player only comes to the front for video.
 
 Can I make a stereo file spatial? No, by design.
 
