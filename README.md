@@ -72,10 +72,12 @@ The source of the program.
 A Hi-MD disc can keep the **surround version of a track** next to its normal stereo track. The recorder plays the stereo track like any other; the surround version is a hidden file on the disc in a small format called **HMSA** (Hi-MD Spatial Audio: ordinary Opus or WavPack audio in a wrapper that keeps every channel). Only this program can read it.
 
 - **Add** a real 5.1, 7.1 or larger surround file (WAV, FLAC, MKA, AC-3 and similar) and tick *Also keep the spatial version on the disc*. Choose Compact (Opus) or Lossless (WavPack).
-- **Listen on the PC** in headphone surround, or on a **Google TV with a soundbar** as 5.1 surround (Dolby Digital Plus). In that mode the TV shows a still picture of the track instead of the lyric video, which stays the default.
+- **Add** a real 5.1, 7.1 or larger surround file (WAV, FLAC, MKA, AC-3 and similar) and tick *Also keep the spatial version on the disc*. Choose Compact (Opus) or Lossless (WavPack). **Spatial audio…** later replaces a track's spatial version (for example with a higher Opus quality) or adds one to a track that has none.
+- **Listen on the PC** in headphone surround, or on a **Google TV with a soundbar** as 5.1 surround (Dolby Digital Plus). A 7.1 or 7.1.4 track is sent automatically as **Dolby Atmos**: the 5.1 sound plus side information the program makes itself, so the soundbar rebuilds the side, back and ceiling channels (an approximation, not the original Atmos mix). Albums play gapless, and the TV shows the cover, title and the **timed lyrics** while the surround sound plays (switch it off in Settings or with the Lyrics button).
+- **Channel volumes:** a **Channels** button (also in the Pop Out window) sets each channel from -12 to +6 dB, for the headphone mix and for the sound sent to the TV. It is remembered for each disc and applies from the next track.
 - **Clone and Split** carry the spatial versions across: Clone copies them to the new disc, and Split cuts them at the same places so each part gets its own. A progress bar shows each spatial file being written and checked.
 - **Save spatial version…** writes the surround as FLAC 5.1 / 7.1, Dolby Digital Plus 5.1 or every channel as stored, for any home-cinema player.
-- It **never makes surround from stereo**, does not render Dolby Atmos objects, and does not remove copy protection.
+- It **never makes surround from stereo**, does not decode Dolby Atmos objects (an Atmos file is used as its plain 5.1 / 7.1 channels), and does not remove copy protection.
 
 Read the full guide, including exactly what was and was not tested: **[SPATIAL-AUDIO.md](SPATIAL-AUDIO.md)** (also `SPATIAL-AUDIO.txt` in the download).
 
