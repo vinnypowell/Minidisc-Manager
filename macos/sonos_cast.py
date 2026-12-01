@@ -429,14 +429,25 @@ class CastMixin:
                 hls = bool(alb.get('hls'))
                 if not hls:
                     self._lv_stop()
-                album = ((track.get('album') + '  ·  ') if track.get('album') else '') + 'Spatial 5.1 (Dolby Digital Plus), played straight through'
+                big = any(str((t.get('spatial') or {}).get('layout') or '').startswith(('7.1', '9.1')) for t in self._tracks if t['number'] in numbers)     # the album's sound is Dolby Atmos when it holds a 7.1 / 7.1.4 track
+                album = ((track.get('album') + '  ·  ') if track.get('album') else '') + ('Spatial Dolby Atmos (Dolby Digital Plus)' if big and atmos is not None and atmos.np is not None else 'Spatial 5.1 (Dolby Digital Plus)') + ', played straight through'
                 try:
-                    dev.play_url(url, track.get('title'), 'application/x-mpegurl' if hls else 'video/mp4', track.get('artist'), album, video=True,
-                                 source=self._recorder_name or None, confirm=True, start=pos)
+                    for attempt in (1, 2, 3):
+                        try:
+                            dev.play_url(url, track.get('title'), 'application/x-mpegurl' if hls else 'video/mp4', track.get('artist'), album, video=True,
+                                         source=self._recorder_name or None, confirm=True, start=pos)
+                            break
+                        except chromecast.CastError as exc:
+                            # a TV that is slow to answer (it was busy with the last cast) is not a TV that refuses the stream: ask again, the stream keeps growing meanwhile
+                            if not (hls and 'did not answer' in str(exc) and attempt < 3 and mine == self._cast_seq):
+                                raise
+                            self.log('cast: the TV was slow to answer (try %d), asking again' % attempt)
+                            time.sleep(2.0)
                 except chromecast.CastError as exc:
                     if not hls:
                         raise
-                    self._tv_hls_failed = True                                          # this TV will not take the stream: the finished-file album from now on
+                    if 'did not answer' not in str(exc):
+                        self._tv_hls_failed = True                                      # this TV refused the stream: the finished-file album from now on (a mere slow answer does not count)
                     self.log('cast: the TV did not play the album stream (%s); making the whole album first' % exc)
                     self._lv_stop()
                     self._album = None
@@ -625,6 +636,7 @@ class CastMixin:
                     self._sp_prefetch_next(int(track_index) + 1, mine)
             elif action in ('pause', 'resume', 'stop', 'seek'):
                 if action == 'stop':
+                    self._cast_seq += 1                                            # a track or album still being read/built for the TV is out of date: it stops at its next check
                     self._lv_stop()
                     self._album_on = None
                 if action == 'seek' and self._album_on and self._album and self._album['name'] == self._album_on:
@@ -743,6 +755,7 @@ class CastMixin:
             elif action == 'resume':
                 sp.play()
             elif action == 'stop':
+                self._cast_seq += 1                                                # a track still being read for the room is out of date
                 self._sq = None
                 sp.stop()
             elif action == 'seek':
@@ -765,6 +778,7 @@ class CastMixin:
     def stop_cast(self):
         """Stops the room this app was playing to - but only if it is still playing one of our tracks, never something else."""
         last = self._cast_last
+        self._cast_seq += 1
         self._lv_stop()
         self._album_on = None
         if not last:

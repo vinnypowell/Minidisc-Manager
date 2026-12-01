@@ -1,0 +1,5 @@
+/* Pop-out stays on top (0.49.1). Rows: [english, français, Deutsch, Nederlands]. Draft. */
+I18N.add([
+  ["Keep the pop-out window in front of other windows", "Garder la fenêtre détachée devant les autres fenêtres", "Das Pop-out-Fenster vor anderen Fenstern halten", "Het pop-outvenster vóór andere vensters houden"],
+  ["The pop-out window stays on top, so clicking the main window or another program does not hide it behind them. Switched off: it can go behind other windows like any other.", "La fenêtre détachée reste au premier plan : un clic sur la fenêtre principale ou sur un autre programme ne la cache plus derrière eux. Désactivé : elle peut passer derrière les autres fenêtres comme n’importe quelle autre.", "Das Pop-out-Fenster bleibt im Vordergrund: Ein Klick auf das Hauptfenster oder ein anderes Programm schiebt es nicht mehr dahinter. Ausgeschaltet: Es kann wie jedes andere Fenster hinter andere Fenster geraten.", "Het pop-outvenster blijft bovenaan: een klik op het hoofdvenster of een ander programma verbergt het niet meer erachter. Uitgeschakeld: het kan achter andere vensters komen, zoals elk ander venster."]
+]);

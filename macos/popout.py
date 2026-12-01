@@ -76,7 +76,7 @@ class PopoutMixin:
                     pos = {'x': int(x), 'y': int(y)}              # where the window was last time
             except (TypeError, ValueError):
                 pos = {}
-            win = webview.create_window(str(title or 'MiniDisc Manager')[:80], url, width=w, height=h, min_size=(420, 320), background_color='#0f1115', **pos)
+            win = webview.create_window(str(title or 'MiniDisc Manager')[:80], url, width=w, height=h, min_size=(420, 320), background_color='#0f1115', on_top=bool(self._app_setting('popoutOnTop')), **pos)
 
             geom = dict(saved)
 
@@ -113,6 +113,16 @@ class PopoutMixin:
         except Exception as exc:
             self.log('popout_open failed: %r' % (exc,))
             return {'error': 'The pop-out window could not be opened: %s' % exc}
+
+    def popout_ontop(self, on):
+        """Keeps the open pop-out window in front of other windows (or lets it go behind them)."""
+        win = getattr(self, '_pop_win', None)
+        if win is not None:
+            try:
+                win.on_top = bool(on)
+            except Exception as exc:
+                self.log('popout_ontop failed: %r' % (exc,))
+        return {'ok': True}
 
     def popout_close(self):
         win = getattr(self, '_pop_win', None)

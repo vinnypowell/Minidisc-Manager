@@ -558,6 +558,7 @@
 <script src="lang_p22.js"></script>
 <script src="lang_p23.js"></script>
 <script src="lang_p24.js"></script>
+<script src="lang_p25.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -565,6 +566,7 @@
 <script src="lang_es_p22.js"></script>
 <script src="lang_es_p23.js"></script>
 <script src="lang_es_p24.js"></script>
+<script src="lang_es_p25.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1308,7 +1310,7 @@ async function appSettingsLoad() {
 }
 async function appSettingSet(key, value) {
   const r = await api().set_app_setting(key, value);
-  if (r && !r.error) { appSettings = Object.assign(appSettings, r); if (key === 'rememberLayout') layoutRememberChanged(); if (key === 'suggestPopout') { popBtnRefresh(); popHintHide(false); } if (key === 'askMissing' && value) lsWrite(ASK_OFF_KEY, '0'); if (key === 'askConvert') { lsWrite('mdm.askConvertOff', value ? '0' : '1'); convertHintRefresh(curDisc); } if (key === 'askLpToSp') lpSpHintRefresh(curDisc); if (key === 'spatialBinaural') svRefresh(); if (key === 'spatialTvSurround' || key === 'spatialTvLyrics') tvlRefresh(); if (key === 'allowPatch' && netmd) { toast('Rescanning the recorder to apply this.'); scan(); } return true; }
+  if (r && !r.error) { appSettings = Object.assign(appSettings, r); if (key === 'rememberLayout') layoutRememberChanged(); if (key === 'suggestPopout') { popBtnRefresh(); popHintHide(false); } if (key === 'popoutOnTop') { try { api().popout_ontop(!!value); } catch (e) { /* not open */ } } if (key === 'askMissing' && value) lsWrite(ASK_OFF_KEY, '0'); if (key === 'askConvert') { lsWrite('mdm.askConvertOff', value ? '0' : '1'); convertHintRefresh(curDisc); } if (key === 'askLpToSp') lpSpHintRefresh(curDisc); if (key === 'spatialBinaural') svRefresh(); if (key === 'spatialTvSurround' || key === 'spatialTvLyrics') tvlRefresh(); if (key === 'allowPatch' && netmd) { toast('Rescanning the recorder to apply this.'); scan(); } return true; }
   toast((r && r.error) || 'The setting could not be saved'); return false;
 }
 async function tidySpatial() {
@@ -1390,6 +1392,7 @@ function openSettings() {
     ['allowPatch', 'Allow the experimental firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
     ['checkUpdates', 'Tell me when a new version is available', 'Once a day the program asks this project’s page on GitHub which version is the newest, and shows a small notice if yours is older. Nothing about you or your computer is sent, and nothing is downloaded or installed by itself. Help > Check for updates asks straight away.'],
     ['askMissing', 'Ask about missing details when a disc is inserted', 'When a disc has tracks without an artist, album, picture or lyrics, or has no name, a window offers to look them up. Switched off: nothing is asked; use the Identify tools when you want them. (Discs you chose "Don’t ask again" for stay ignored.)'],
+    ['popoutOnTop', 'Keep the pop-out window in front of other windows', 'The pop-out window stays on top, so clicking the main window or another program does not hide it behind them. Switched off: it can go behind other windows like any other.'],
     ['suggestPopout', 'Suggest the pop-out window while a track plays', 'While a track plays, the Pop out button in the player bar pulses and a small note offers to show the Visualiser, the Track time display and the lyrics in a window of their own. Switched off: no pulse and no note; the button stays in the player bar.'],
     ['askConvert', 'Suggest converting a standard disc to Hi-MD', 'When a standard (SP / LP) disc with audio is inserted in a recorder that also uses Hi-MD, a note under the Recorder card offers to convert it. Switched off: no note; Convert SP Disc to Hi-MD stays in the Disc Conversion card.'],
   ].map(([key, title, text]) => {
@@ -2041,7 +2044,7 @@ async function remotePlay(t, startAt = 0) {                                     
   await remoteCall('play', t.number - 1, startAt);
   if (albumN > 1) window.onSpatialProgress = null;
   if (remote.state === 'playing') remoteStartPolling();
-  if (sur && remote.state === 'playing' && !sessionStorage.getItem('tvSurNote')) { try { sessionStorage.setItem('tvSurNote', '1'); } catch (e) { /* not kept */ } toast('Playing as 5.1 surround on the TV. It shows the timed lyrics when the track has them (the Lyrics button in the player bar switches that), otherwise a still picture.', false, 7000); }
+  if (sur && remote.state === 'playing' && !sessionStorage.getItem('tvSurNote')) { try { sessionStorage.setItem('tvSurNote', '1'); } catch (e) { /* not kept */ } toast('Playing as ' + (snd === '5.1' ? '5.1 surround' : snd) + ' on the TV. It shows the timed lyrics when the track has them (the Lyrics button in the player bar switches that), otherwise a still picture.', false, 7000); }
   if (castTarget) { const v = await api().cast_volume(castTarget.ip); if (v.volume !== undefined) $('vol').value = v.volume; }
 }
 const playHint = t => t.hasCopy ? 'Play the copy the app saved when it added this track'
@@ -8921,8 +8924,7 @@ const popHint = el('div', { id: 'popHint', className: 'hidden', role: 'dialog' }
   el('div', { className: 'ph-text', textContent: 'See the Visualiser, the Track time display and the lyrics in a window of their own (on another screen if you like), and give this window the space back.' }),
   el('div', { className: 'ph-row' },
     el('button', { className: 'primary', textContent: 'Pop out', onclick: () => { popHintHide(true); popOpen(); } }),
-    el('button', { textContent: 'Not now', onclick: () => popHintHide(true) }),
-    el('button', { textContent: 'Don’t ask again', onclick: async () => { popHintHide(true); if (await appSettingSet('suggestPopout', false)) toast('Switched off. You can turn the suggestion back on in Settings.'); } })));
+    el('button', { textContent: 'Not now', onclick: () => popHintHide(true) })));
 document.body.append(popHint);
 function popHintHide(done) { popHint.classList.add('hidden'); if (done) popHintDone = true; }
 function popHintCheck() {
