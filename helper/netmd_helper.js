@@ -13,6 +13,34 @@ const { Worker } = require('worker_threads');
 const { parseWav } = require('./wav');
 const atrac3 = require('./atrac3');
 
+// Full-size decks (MDS-JB980 / MDS-JE780 / MDS-NT1) answer the three "operating status" reads (disc present, play state, position) in a layout
+// netmd-js does not expect ("Format and input mismatch ... expected 9, got 8"), which stopped the app before it read the disc. When that happens
+// the read is treated as "status unknown": disc assumed present, recorder assumed ready, no position. Portables never take this path.
+let statusFallbackUsed = false;
+(function patchDeckStatusReads() {
+    try {
+        const ni = mod('netmd-js/dist/netmd-interface');
+        const P = ni.NetMDInterface.prototype;
+        const soft = e => /Format and input mismatch|Not implemented|Unknown return status/i.test(String(e && e.message));
+        const wrap = (name, fallback) => {
+            const orig = P[name];
+            if (typeof orig !== 'function') return;
+            P[name] = async function (...args) {
+                try { return await orig.apply(this, args); }
+                catch (e) {
+                    if (!soft(e)) throw e;
+                    statusFallbackUsed = true;
+                    try { await this.changeDescriptorState(ni.Descriptor.operatingStatusBlock, ni.DescriptorAction.close); } catch (e2) { /* the failed read may have left it open */ }
+                    return fallback;
+                }
+            };
+        };
+        wrap('getStatus', [0, 0, 0, 0, 0x40]);                      // byte 4: 0x40 = disc present
+        wrap('getPlaybackStatus2', [0, 0, 0, 0, 0xc5, 0xff]);       // 0xc5ff = "ready"
+        wrap('getPosition', null);                                  // null = no position, as the library already does for a rejected read
+    } catch (e) { /* if the library layout differs the original behaviour stays */ }
+})();
+
 const say = obj => new Promise(resolve => process.stdout.write(JSON.stringify(obj) + '\n', resolve));
 
 async function openDevice() {
@@ -101,7 +129,7 @@ async function listDisc(iface) {
         let timer; const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 4000); });
         firmware = await Promise.race([netmd.getDescriptiveDeviceCode(factory), limit]); clearTimeout(timer);
     } catch (e) { /* only informative */ }
-    return { device: name, usbProduct, firmware, status, discTitle: content.title, writeProtected: content.writeProtected, writable: content.writable,
+    return { device: name, usbProduct, firmware, status, statusFallback: statusFallbackUsed, discTitle: content.title, writeProtected: content.writeProtected, writable: content.writable,
              used: content.used, left: content.left, total: content.total, trackCount: content.trackCount, groups, rawTitle, rawTitleW };
 }
 
