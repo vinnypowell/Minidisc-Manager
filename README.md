@@ -2,12 +2,13 @@
 
 A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.50.1 (Windows) · 0.50.1 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.50.2 (Windows) · 0.50.2 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.50.2:** J-Card printing no longer trims the album art: the slim-case front and the disc sticker show the whole picture, scaled to fit.
 - **0.50.1:** fix for the full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1): they answer the recorder status questions in a different layout, which stopped the app with "Format and input mismatch"; the app now carries on and reads the disc. While the status is unknown it cannot show whether the deck is playing.
 - **0.50.0:** saved copies for casting: what is read from the disc for a Google TV or Sonos room is kept on the PC so the next play starts quickly (on by default), with a question when you stop a cast, a reminder at start (can be switched off) and a Delete all saved copies button in Settings.
 - **0.49.3:** the skip-read-back setting is translated (French, German, Dutch, Spanish), the manual describes it, and the album art search names the disc after the album it found.

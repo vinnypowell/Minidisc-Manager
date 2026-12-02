@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.50.1 (BETA)
+MiniDisc Manager for Mac - version 0.50.2 (BETA)
 ====================================================================
 
-Fix: full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1) no longer stop with "Could not read the recorder - Format and input mismatch". These decks answer the recorder status questions (disc present, play state, position) in a different layout than the portables; the app now treats such an answer as "status unknown" and carries on to read the disc. While the status is unknown the app cannot show whether the deck is playing.
+Fix: the J-Card printing no longer trims the album art. The slim-case front and the disc sticker now show the whole picture (scaled to fit, centred) instead of cropping its edges, so lettering near the border, such as the W of Weezer, is no longer cut off.
+
+Since 0.50.1 - Fix: full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1) no longer stop with "Could not read the recorder - Format and input mismatch". These decks answer the recorder status questions (disc present, play state, position) in a different layout than the portables; the app now treats such an answer as "status unknown" and carries on to read the disc. While the status is unknown the app cannot show whether the deck is playing.
 
 Since 0.50.0 - New: saved copies for casting. What is read from the disc for a Google TV or Sonos room (spatial files, the album video) is now kept on this PC between runs, so playing the same disc again starts quickly (on by default). Because it uses disk space, the program asks when you stop a cast whether to keep or delete this disc's copy (you can choose to always keep or always delete), shows a reminder of the saved copies when it starts (this can be switched off, and the window says so), and Settings shows the space used with a Delete all saved copies button. Above 5 GB the question always comes back.
 

@@ -3235,6 +3235,10 @@ function jcCover(ctx, img, x, y, w, h) {                                    // t
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / s, sh = h / s;
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
 }
+function jcFit(ctx, img, x, y, w, h) {                                      // the whole picture is shown, never cropped: scaled to fit the box and centred in it
+  const s = Math.min(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
 function jcTheme(o) {                                                       // {bg, fg, sub}: dark, light, or the cover's average colour
   let bg = '#0f2a52';
   if (o.theme === 'light') bg = '#ffffff';
@@ -3249,7 +3253,7 @@ function drawJFront(cv, o) {                                                // t
   const T = jcPx(11), S = jcPx(5.5), F = jcPx(68), P1 = jcPx(66), H = jcPx(73), W = T + S + F + (o.extended ? P1 : 0), ctx = cv.getContext('2d'), th = jcTheme(o);
   cv.width = W; cv.height = H; ctx.textBaseline = 'top'; ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
   const fx = T + S;                                                         // the front panel starts here
-  if (o.img) jcCover(ctx, o.img, fx, 0, F, H);
+  if (o.img) jcFit(ctx, o.img, fx, 0, F, H);
   const M = jcPx(4), tw = F - 2 * M;
   if (o.showText || !o.img) {                                               // title and artist on the front (always when there is no picture)
     let fg = th.fg, sub = th.sub;
@@ -3348,7 +3352,7 @@ function drawJSticker(cv, o) {                                              // 7
   cv.width = W; cv.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.beginPath(); ctx.roundRect(0, 0, W, H, R); ctx.clip(); ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
   const M = Math.round(W * .07); let y = M;
-  if (o.img) { const s = W - 2 * M, ih = s; jcCover(ctx, o.img, M, y, s, ih); y += ih + M * .8; }
+  if (o.img) { const s = W - 2 * M, ih = s; jcFit(ctx, o.img, M, y, s, ih); y += ih + M * .8; }
   const tw = W - 2 * M; ctx.textAlign = 'center'; const tpx = Math.round(W * .085), apx = Math.round(tpx * .78);
   const tl = jcWrap(ctx, o.title, tpx, true, 2, tw), al = jcWrap(ctx, o.artist, apx, false, 2, tw);
   ctx.fillStyle = th.fg; ctx.font = jcFont(tpx, true); tl.forEach(l => { ctx.fillText(l, W / 2, y); y += Math.round(tpx * 1.18); });
