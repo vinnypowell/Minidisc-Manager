@@ -1,0 +1,232 @@
+"""Audio from a video file you already have (MKV, M2TS ...): look at its audio streams and chapters, take the chosen stream out as one FLAC per chapter
+(or one file), name the tracks from an online release, and hand the files to the normal Add tracks screen (which makes the stereo version for the recorder
+and keeps a surround original as the spatial copy on a Hi-MD disc). Uses only the bundled ffmpeg; nothing is written to a disc here."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+import webview
+
+from mdm_paths import HERE
+
+FFMPEG = os.path.join(HERE, 'runtime', 'ffmpeg' + ('.exe' if sys.platform == 'win32' else ''))
+NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+MKV_WORK = os.path.join(tempfile.gettempdir(), 'MiniDiscManager-mkv')       # cleared when the next extraction starts
+
+
+class RipError(Exception):
+    pass
+
+
+def _ff(args, capture=True):
+    if not os.path.exists(FFMPEG):
+        raise RipError('The bundled decoder is missing (%s).' % FFMPEG)
+    return subprocess.run([FFMPEG, '-hide_banner'] + args, capture_output=capture, creationflags=NOWIN, encoding='utf-8', errors='replace')
+
+
+def mkv_info(path):
+    """{seconds, chapters: [{start, end, title}], audio: [{ordinal, codec, channels, layout, label}]} read from the MKV by the bundled ffmpeg."""
+    r = _ff(['-i', path])
+    text = r.stderr or ''
+    secs = 0.0
+    m = re.search(r'Duration:\s*(\d+):(\d+):([\d.]+)', text)
+    if m:
+        secs = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    chapters = []
+    for m in re.finditer(r'Chapter #\d+:\d+: start ([\d.]+), end ([\d.]+)(?:\s*\n\s*Metadata:\s*\n\s*title\s*:\s*([^\n]*))?', text):
+        chapters.append({'start': float(m.group(1)), 'end': float(m.group(2)), 'title': (m.group(3) or '').strip()})
+    audio = []
+    for m in re.finditer(r'Stream #\d+:(\d+)(?:\((\w+)\))?[^:]*: Audio: ([^\n]*)', text):
+        d = m.group(3)
+        ch = 0
+        lay = ''
+        mm = re.search(r',\s*(mono|stereo|\d\.\d(?:\([a-z]+\))?|\d+ channels)\b', d)
+        if mm:
+            lay = mm.group(1)
+            ch = {'mono': 1, 'stereo': 2}.get(lay) or (int(lay[0]) + int(lay[2]) if re.match(r'\d\.\d', lay) else int(re.match(r'\d+', lay).group(0)))
+        audio.append({'ordinal': len(audio), 'index': int(m.group(1)), 'lang': m.group(2) or '', 'codec': d.split(',')[0].strip(), 'channels': ch, 'layout': lay,
+                      'lossless': bool(re.search(r'truehd|flac|pcm|mlp|dts-hd ma|\bMA\b|alac', d, re.I))})
+    return {'seconds': secs, 'chapters': chapters, 'audio': audio}
+
+
+def _safe(name):
+    return re.sub(r'[\\/:*?"<>|]+', '_', name).strip(' .') or 'Track'
+
+
+def extract(mkv, ordinal, spans, folder, tags, progress=None, cancel=None):
+    """One ffmpeg run decodes the audio stream once and writes one FLAC per span.
+    spans: [{start, end, title}] (seconds); tags: {artist, album, year}. Returns [{path, title, number, seconds}]."""
+    os.makedirs(folder, exist_ok=True)
+    total = sum(s['end'] - s['start'] for s in spans) or 1
+    args, outs = ['-y', '-nostdin', '-loglevel', 'error', '-progress', 'pipe:1', '-i', mkv], []
+    for i, s in enumerate(spans, 1):
+        title = s.get('title') or 'Track %02d' % i
+        path = os.path.join(folder, '%02d - %s.flac' % (i, _safe(title)))
+        meta = ['-metadata', 'title=' + title, '-metadata', 'track=%d/%d' % (i, len(spans))]
+        for k in ('artist', 'album', 'date'):
+            if tags.get(k):
+                meta += ['-metadata', '%s=%s' % (k, tags[k])]
+        if tags.get('artist'):
+            meta += ['-metadata', 'album_artist=' + tags['artist']]
+        args += ['-map', '0:a:%d' % ordinal, '-ss', '%.3f' % s['start'], '-t', '%.3f' % (s['end'] - s['start']), '-map_metadata', '-1', '-map_chapters', '-1',
+                 '-c:a', 'flac', '-compression_level', '5'] + meta + [path]
+        outs.append({'path': path, 'title': title, 'number': i, 'seconds': s['end'] - s['start']})
+    p = subprocess.Popen([FFMPEG, '-hide_banner'] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', creationflags=NOWIN)
+    err = []
+    t = threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True)
+    t.start()
+    last = 0.0
+    for line in p.stdout:
+        if cancel is not None and cancel.is_set():
+            p.kill()
+            raise RipError('Cancelled.')
+        m = re.match(r'out_time_(?:us|ms)=(\d+)', line)
+        if m and progress:
+            done = min(1.0, int(m.group(1)) / 1e6 / (spans[-1]['end'] or total))
+            if done - last >= 0.01:
+                last = done
+                progress(done, '')
+    p.wait()
+    t.join(timeout=2)
+    if p.returncode != 0:
+        raise RipError('Could not take the audio out of the MKV: %s' % ((err[0] if err else '').strip().splitlines() or ['ffmpeg failed'])[-1])
+    return outs
+
+
+def guess_artist_album(disc_name):
+    """("Trevor Horn", "Echoes Ancient and Modern") from "Trevor Horn - Echoes Ancient and Modern"; ("", name) when there is no separator."""
+    n = (disc_name or '').strip()
+    for sep in (' - ', ' – ', ' — ', '  ', ': '):
+        if sep in n:
+            a, b = n.split(sep, 1)
+            return a.strip(), b.strip()
+    return '', n
+
+
+def lookup_names(artist, album, count):
+    """Track titles from MusicBrainz / Discogs for a release with this many tracks: {artist, album, year, titles: [..]} or None."""
+    import disc_lookup
+    try:
+        found, _notes = disc_lookup.search_releases(artist, album, count)
+    except Exception:
+        return None
+    for c in found[:6]:
+        if c.get('trackCount') not in (None, count):
+            continue
+        try:
+            rel = disc_lookup.fetch_release(c.get('source') or 'musicbrainz', c['id'])
+        except Exception:
+            continue
+        if len(rel.get('tracks') or []) == count:
+            return {'artist': rel.get('artist') or artist, 'album': rel.get('title') or album, 'year': (rel.get('date') or '')[:4],
+                    'titles': [t.get('title') or '' for t in rel['tracks']], 'trackArtists': [t.get('artist') or '' for t in rel['tracks']]}
+    return None
+
+
+def best_stream(audio):
+    """The ordinal of the best surround stream: most channels first, lossless before lossy, English (or untagged) before others, earlier before later."""
+    def score(a):
+        return (min(a['channels'], 8), 1 if a.get('lossless') else 0, 1 if a.get('lang') in ('eng', 'en', '') else 0, -a['ordinal'])
+    cands = [a for a in audio if a['channels'] >= 3] or audio
+    return max(cands, key=score)['ordinal'] if cands else 0
+
+
+def guess_from_file(path):
+    """(artist, album) guessed from a file name such as "Artist - Album_t00.mkv" or "Album.mkv"."""
+    name = os.path.splitext(os.path.basename(path))[0]
+    name = re.sub(r'[_\s]*t\d{2}$', '', name).replace('_', ' ').strip()
+    return guess_artist_album(name)
+
+
+class MkvAudioMixin:
+    _mk_cancel = None
+
+    def _mk_state(self):
+        if self._mk_cancel is None:
+            self._mk_cancel = threading.Event()
+
+    def _mk_say(self, **msg):
+        if getattr(self, '_window', None):
+            try:
+                self._window.evaluate_js('window.onMkvProgress && window.onMkvProgress(%s)' % json.dumps(msg))
+            except Exception:
+                pass
+
+    def mkv_probe(self, path):
+        """What is in the file: {name, seconds, chapters: [{start, end, title}], audio: [{ordinal, codec, channels, layout, lang, lossless}], best, artist, album}."""
+        try:
+            info = mkv_info(path)
+        except RipError as exc:
+            return {'error': str(exc)}
+        if not info['audio']:
+            return {'error': 'No audio was found in this file.'}
+        art, alb = guess_from_file(path)
+        info.update({'name': os.path.basename(path), 'best': best_stream(info['audio']), 'artist': art, 'album': alb})
+        return info
+
+    def mkv_names(self, artist, album, count):
+        try:
+            return {'found': lookup_names(artist, album, int(count))}
+        except Exception as exc:
+            return {'error': str(exc)}
+
+    def mkv_pick_folder(self):
+        kind = getattr(getattr(webview, 'FileDialog', None), 'FOLDER', None) or webview.FOLDER_DIALOG
+        r = self._window.create_file_dialog(kind)
+        return {'path': (r[0] if isinstance(r, (list, tuple)) and r else r) or ''}
+
+    def mkv_space(self, folder):
+        try:
+            target = folder or MKV_WORK
+            while target and not os.path.isdir(target):
+                parent = os.path.dirname(target)
+                if parent == target:
+                    break
+                target = parent
+            return {'free': shutil.disk_usage(target or os.path.expanduser('~')).free}
+        except OSError as exc:
+            return {'error': str(exc)}
+
+    def mkv_cancel(self):
+        self._mk_state()
+        self._mk_cancel.set()
+        return {'ok': True}
+
+    def mkv_extract(self, opts):
+        """opts: {path, ordinal, perChapter, artist, album, year, titles: [names], folder (optional: keep the audio files there)}. Returns {files: [{path, title, number, seconds}], channels}."""
+        self._mk_state()
+        self._mk_cancel.clear()
+        shutil.rmtree(MKV_WORK, ignore_errors=True)
+        mine = bool(opts.get('folder'))
+        folder = os.path.join(opts['folder'], _safe(opts.get('album') or 'Audio from video')) if mine else os.path.join(MKV_WORK, time.strftime('%H%M%S'))
+        try:
+            info = mkv_info(opts['path'])
+            ordinal = int(opts.get('ordinal') or 0)
+            if ordinal >= len(info['audio']):
+                raise RipError('That audio stream is not in the file.')
+            chapters, titles = info['chapters'], opts.get('titles') or []
+            if opts.get('perChapter') and len(chapters) > 1:
+                spans = [{'start': c['start'], 'end': c['end'], 'title': (titles[i] if i < len(titles) and titles[i] else '')} for i, c in enumerate(chapters)]
+            else:
+                spans = [{'start': 0.0, 'end': info['seconds'], 'title': opts.get('album') or os.path.splitext(os.path.basename(opts['path']))[0]}]
+            for i, s in enumerate(spans):
+                if not s['title'] and i < len(chapters) and chapters[i].get('title') and not re.match(r'(?i)chapter\s*\d+', chapters[i]['title']):
+                    s['title'] = chapters[i]['title']
+            self._mk_say(fraction=0)
+            files = extract(opts['path'], ordinal, spans, os.path.join(folder, 'audio'), {'artist': opts.get('artist') or '', 'album': opts.get('album') or '', 'date': opts.get('year') or ''},
+                            lambda f, t: self._mk_say(fraction=f), self._mk_cancel)
+        except RipError as exc:
+            if not mine:
+                shutil.rmtree(folder, ignore_errors=True)
+            return {'error': str(exc)}
+        except Exception as exc:
+            if not mine:
+                shutil.rmtree(folder, ignore_errors=True)
+            return {'error': 'Could not take the audio out of the file: %s' % exc}
+        return {'files': files, 'folder': folder, 'channels': info['audio'][ordinal]['channels']}

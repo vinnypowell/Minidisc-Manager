@@ -42,6 +42,58 @@ let statusFallbackUsed = false;
     } catch (e) { /* if the library layout differs the original behaviour stays */ }
 })();
 
+// The same decks also hand back the answer to the PREVIOUS command: netmd-js asks "is there a reply yet?" straight after sending, the deck still shows the
+// last answer (for example the reply to "open descriptor", 1808, where the reply to a 1806 read is expected: "Format and input mismatch at 1: expected 6,
+// got 8"), and the program reads that old answer instead. A reply always repeats the command's own two first bytes (18 + opcode), so a reply that does not
+// is the old one: wait, then read the reply that follows it. On these decks (USB 054c:0081) a short pause before each read is added as well.
+// Portables never get a mismatching reply, so nothing changes for them. The last few exchanges are kept to add to an error message (deckTraceText).
+const deckTrace = [];
+const deckTraceText = () => deckTrace.length ? ' [recorder talk, newest last: ' + deckTrace.join(' | ') + ']' : '';
+(function patchDeckReplySync() {
+    try {
+        const ni = mod('netmd-js/dist/netmd-interface');
+        const P = ni.NetMDInterface.prototype, sleep = ms => new Promise(r => setTimeout(r, ms));
+        const hex = b => Array.from(new Uint8Array(b)).slice(0, 14).map(x => x.toString(16).padStart(2, '0')).join('');
+        const note = (q, r, tag) => { deckTrace.push((tag || '') + hex(q) + ' -> ' + hex(r)); if (deckTrace.length > 10) deckTrace.shift(); };
+        const stale = (q, r) => { const a = new Uint8Array(r); return q.length >= 2 && q[0] === 0x18 && a.length >= 2 && a[0] === 0x18 && a[1] !== q[1]; };
+        const fresh = async (self, acceptInterim, ms) => {                        // look for the next reply without the library's endless polling
+            const t0 = Date.now();
+            while (Date.now() - t0 < ms) {
+                const { len } = await self.netMd.getReplyLength();
+                if (len > 0) {
+                    const res = await self.netMd.readReply(len), d = res && res.data;
+                    if (d && d.byteLength) {
+                        const st = d.getUint8(0);
+                        if (st === 0x0f && !acceptInterim) { await sleep(100); continue; }          // "interim": the real answer follows
+                        return d.buffer.slice(1);
+                    }
+                }
+                await sleep(60);
+            }
+            return null;
+        };
+        const orig = P.sendQuery;
+        if (typeof orig !== 'function') return;
+        P.sendQuery = async function (query, test = false, acceptInterim = false) {
+            const dev = this.netMd && this.netMd.device, deck = !!(dev && dev.vendorId === 0x054c && dev.productId === 0x0081);
+            await this.sendCommand(query, test);
+            if (deck) await sleep(80);
+            let reply = await this.readReply(acceptInterim);
+            const q = new Uint8Array(query);
+            note(q, reply);
+            for (let k = 1; k <= 5 && stale(q, reply); k++) {
+                await sleep(120 * k);
+                const again = await fresh(this, acceptInterim, 2500);
+                if (!again) break;
+                reply = again;
+                note(q, reply, 'retry ' + k + ': ');
+            }
+            return reply;
+        };
+    } catch (e) { /* if the library layout differs the original behaviour stays */ }
+})();
+
+
 let ctlIn = process.stdin;                                  // where a "stop" line arrives (the background service on macOS supplies its own stream)
 let say = obj => new Promise(resolve => process.stdout.write(JSON.stringify(obj) + '\n', resolve));   // the background service (macOS) swaps this for its own output
 
@@ -664,7 +716,7 @@ if (require.main === module) (async () => {
         await say({ result });
         process.exit(0);
     } catch (e) {
-        await say({ error: String((e && e.message) || e) });
+        await say({ error: String((e && e.message) || e) + (/Format and input mismatch|Rejected/i.test(String(e && e.message)) ? deckTraceText() : '') });
         process.exit(1);
     }
 })();

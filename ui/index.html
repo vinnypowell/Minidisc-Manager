@@ -3678,6 +3678,7 @@ const helpText = () => ({
     ]],
     ['Split one long file first', 'If you have one long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split), add it on its own: the Add window then shows “This is one long recording: split it into tracks first”. Tick it and paste or type the tracks, one per line, with each track’s length (or its start time). If the file carries chapter marks, they are filled in for you. The program cuts the file on this PC into one lossless file per track (a 5.1 or 7.1 file stays 5.1 or 7.1 and gets its own spatial version), moves each cut to the quietest moment within 2 seconds of the listed time, and then adds all the tracks to the disc in one go. The original file is not changed, and nothing is written to the disc until you press Add.'],
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
+    ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
     ['Rip CD', [
       "Copies an audio CD from this PC’s drive onto the disc.",
       "• Put the CD in the drive and press “Rip CD…”.",
@@ -6344,9 +6345,72 @@ function splitFirstRow(path, info) {
   return row;
 }
 const LONG_STD = 30 * 60;                                   // seconds: a single file longer than this gets a warning on a standard disc
+// ---- Audio from a video file (MKV, M2TS): choose the audio stream, split at the chapters, name the tracks, then the normal Add window --------
+const VIDEO_RE = /\.(mkv|m2ts)$/i;
+async function openVideoAudio(file, paths, meta, opts) {
+  const base = file.split(/[\\/]/).pop(), head = () => el('h2', { textContent: 'Audio from a video file' });
+  const asIs = () => startAdd(paths, meta, Object.assign({}, opts, { noVideo: true }));                    // the old way: the first audio stream, as one track
+  openFloat(head(), el('div', { className: 'notice', textContent: 'Looking inside ' + base + '…' }));
+  const info = await api().mkv_probe(file);
+  if (info.error) { openFloat(head(), el('div', { className: 'notice warn', textContent: info.error }), el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }), el('button', { textContent: 'Add it as it is', onclick: asIs }))); return; }
+  const hms = s => { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const gb = b => (b / 1073741824).toFixed(1) + ' GB';
+  const nCh = info.chapters.length;
+  const audioSel = el('select', { style: 'width:100%' }, ...info.audio.map(a => el('option', { value: a.ordinal, textContent: a.codec + ' ' + (a.layout || a.channels + ' ch') + (a.lang ? ' · ' + a.lang : '') + (a.lossless ? ' · lossless' : ' · lossy') + (a.channels < 3 ? ' · not surround' : '') })));
+  audioSel.value = info.best;
+  const perChap = el('input', { type: 'checkbox', checked: nCh > 1, disabled: nCh < 2, style: 'width:auto' });
+  const artist = el('input', { value: info.artist || '', placeholder: 'Artist', maxLength: 120 }), album = el('input', { value: info.album || '', placeholder: 'Album', maxLength: 120 });
+  let year = '', names = [], saveTo = '';
+  const list = el('div', { className: 'filelist' }), src = el('div', { className: 'sub', style: 'margin:4px 0' });
+  const where = el('div', { className: 'sub', style: 'flex:1;min-width:0;overflow-wrap:anywhere' }), space = el('div', { className: 'sub' });
+  const drawWhere = async () => { where.textContent = saveTo || 'The Temp folder (cleared the next time you use this)'; const sp = await api().mkv_space(saveTo); space.textContent = sp.free !== undefined ? 'Free space there: ' + gb(sp.free) + '.' : ''; };
+  const drawNames = () => {
+    list.replaceChildren();
+    if (!perChap.checked || nCh < 2) { list.append(el('div', { className: 'sub', textContent: 'One track for the whole file, named after the album.' })); return; }
+    for (let i = 0; i < nCh; i++) {
+      const inp = el('input', { value: names[i] || '', placeholder: 'Track ' + (i + 1) + (info.chapters[i].title ? ' (' + info.chapters[i].title + ')' : ''), maxLength: 120, oninput: () => { names[i] = inp.value; } });
+      list.append(el('div', { className: 'file', style: 'grid-template-columns:auto 1fr auto' }, el('span', { className: 'chip', textContent: String(i + 1).padStart(2, '0') }), inp, el('span', { className: 'meta', textContent: len(Math.round(info.chapters[i].end - info.chapters[i].start)) })));
+    }
+  };
+  perChap.onchange = drawNames;
+  const lookup = el('button', { textContent: 'Look up track names', disabled: nCh < 2, title: 'Find this album online and fill in the track names, if it has as many tracks as the file has chapters', onclick: async () => {
+    lookup.disabled = true; src.textContent = 'Looking for the album online…';
+    const r = await api().mkv_names(artist.value.trim(), album.value.trim(), nCh);
+    lookup.disabled = false;
+    if (r.error || !r.found) { src.textContent = r.error || 'No album with ' + nCh + ' tracks was found. Type the names in, or leave them blank.'; return; }
+    names = r.found.titles.slice(); year = r.found.year || ''; if (r.found.artist) artist.value = r.found.artist; if (r.found.album) album.value = r.found.album;
+    perChap.checked = true; drawNames(); src.textContent = 'Names filled in from the online release (' + names.length + ' tracks). Check them, then press Split and add.';
+  } });
+  const go = el('button', { className: 'primary', textContent: nCh > 1 ? 'Split and add' : 'Extract and add', onclick: () => runVideoAudio({ path: file, ordinal: Number(audioSel.value), perChapter: perChap.checked && nCh > 1, artist: artist.value.trim(), album: album.value.trim(), year,
+    titles: names.slice(0, nCh), folder: saveTo }, paths, meta, opts) });
+  openSheet(head(), el('div', { className: 'sub', textContent: base + ' · ' + hms(info.seconds) + ' · ' + nCh + (nCh === 1 ? ' chapter' : ' chapters') + '. Choose which audio to use; the program takes it out of the file, splits it at the chapter marks and adds the tracks, keeping a surround version as the spatial copy on a Hi-MD disc.' }),
+    el('div', { className: 'eyebrow', textContent: 'Audio stream (the best surround one is chosen)' }), audioSel,
+    el('label', { className: 'check', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, perChap, 'One track per chapter (split the file at its chapter marks)'),
+    el('div', { className: 'eyebrow', textContent: 'Album artist' }), artist, el('div', { className: 'eyebrow', textContent: 'Album' }), album,
+    el('div', { className: 'row', style: 'justify-content:flex-start' }, lookup), src, list,
+    el('div', { className: 'eyebrow', textContent: 'Where the audio files are kept while they are added' }), el('div', { style: 'display:flex;gap:8px;align-items:center' }, where,
+      el('button', { textContent: 'Choose folder…', onclick: async () => { const r = await api().mkv_pick_folder(); if (r.path) { saveTo = r.path; drawWhere(); } } }), el('button', { textContent: 'Use Temp', onclick: () => { saveTo = ''; drawWhere(); } })), space,
+    el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this; a folder you choose is left alone.' }),
+    el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), el('button', { textContent: 'Add it as it is', title: 'Skip this: add the first audio stream of the file as one track', onclick: asIs }), go));
+  floatSheet(true);
+  drawNames(); drawWhere();
+}
+async function runVideoAudio(p, paths, meta, opts) {
+  const prog = liveProgress('Taking the audio out of the file…', 6), cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().mkv_cancel(); } });
+  openFloat(el('h2', { textContent: 'Taking the audio out' }), prog.what, prog.bar, prog.stallBox, el('div', { className: 'row' }, cancel));
+  window.onMkvProgress = m => prog.set('Taking the audio out of the file ' + Math.round(100 * (m.fraction || 0)) + '%', m.fraction || 0);
+  const r = await api().mkv_extract(p);
+  prog.stop(); window.onMkvProgress = null;
+  if (r.error) { openFloat(el('h2', { textContent: 'Could not take the audio out' }), el('div', { className: 'notice warn', textContent: r.error }), el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }))); return; }
+  closeSheet();
+  const meta2 = Object.assign({}, meta || {}); r.files.forEach(f => { meta2[f.path] = { title: f.title, artist: p.artist }; });
+  startAdd(paths.filter(x => x !== p.path).concat(r.files.map(f => f.path)), meta2, Object.assign({}, opts, { noVideo: true }));
+}
+// ---- end of audio from a video file
 async function startAdd(paths, meta, opts) {                                  // opts.noArt: podcasts and audiobooks have no album art to look up
   if (uploading) return;
   if (!paths || !paths.length) return;
+  if (!(opts && opts.noVideo)) { const vids = paths.filter(x => VIDEO_RE.test(x)); if (vids.length === 1) { openVideoAudio(vids[0], paths, meta, opts); return; } }          // one MKV / M2TS file: streams, chapters and names first
   const prog = liveProgress('Reading the files and the disc to see what fits. Nothing is written yet.', 4);
   openFloat(el('h2', { textContent: 'Checking the files…' }), prog.what, prog.bar, prog.stallBox);          // a moving bar and the time so far: a long file takes a while to read
   const r = await api().plan_upload(paths);
