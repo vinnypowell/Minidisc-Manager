@@ -1,7 +1,9 @@
-MiniDisc Manager for Mac - version 0.50.2 (BETA)
+MiniDisc Manager for Mac - version 0.50.3 (BETA)
 ====================================================================
 
-Fix: the J-Card printing no longer trims the album art. The slim-case front and the disc sticker now show the whole picture (scaled to fit, centred) instead of cropping its edges, so lettering near the border, such as the W of Weezer, is no longer cut off.
+Fix: if the ATRAC3+ encoder gets stuck on a stretch of audio (seen once, on a real track: it stopped making progress and the write never finished), the program now notices after about 25 seconds, stops it and encodes that track again from a copy a fraction of a decibel quieter, so the write carries on by itself. Fix: playing a surround album on a Google TV, the track change could pause and restart the next track; the program now waits a few seconds before treating a track as finished when the album is one continuous stream.
+
+Since 0.50.2 - Fix: the J-Card printing no longer trims the album art. The slim-case front and the disc sticker now show the whole picture (scaled to fit, centred) instead of cropping its edges, so lettering near the border, such as the W of Weezer, is no longer cut off.
 
 Since 0.50.1 - Fix: full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1) no longer stop with "Could not read the recorder - Format and input mismatch". These decks answer the recorder status questions (disc present, play state, position) in a different layout than the portables; the app now treats such an answer as "status unknown" and carries on to read the disc. While the status is unknown the app cannot show whether the deck is playing.
 

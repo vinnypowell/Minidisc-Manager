@@ -1963,7 +1963,13 @@ function remoteDraw() {
 function remoteApply(r) {
   const lastPos = remoteNow(), wasPlaying = remote.state === 'playing', cur = trackMap.get(nowNum);
   if (r.error) { remoteStopPolling(); remote.state = 'ready'; setStatus(r.error); toast(r.error, true); markNow(); return; }
-  const res = r.result; remote.state = res.state;
+  const res = r.result;
+  if (castTarget && wasPlaying && res.state === 'ready' && cur && lastPos >= cur.seconds - 5 && albumChain(cur).length) {          // a TV playing one continuous album stream can report "idle" for a moment as it crosses into the next track: wait a few seconds before calling this track finished (starting the next one again made it pause and restart)
+    if (!remote.endSeen) remote.endSeen = performance.now();
+    if (performance.now() - remote.endSeen < 6000) { remoteDraw(); return; }
+  }
+  remote.endSeen = 0;
+  remote.state = res.state;
   if (!castTarget && res.track !== null && res.track + 1 !== nowNum && trackMap.has(res.track + 1)) {   // a NetMD recorder moved on to the next track by itself
     const t = trackMap.get(res.track + 1); nowNum = t.number;
     $('npTitle').textContent = t.number + '. ' + (t.title === '(untitled)' ? 'Untitled' : t.title); $('ttot').textContent = len(t.seconds);

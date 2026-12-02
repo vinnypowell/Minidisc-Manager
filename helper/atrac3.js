@@ -52,7 +52,7 @@ const framesForPlus = seconds => Math.ceil(seconds * 44100 / AT3P_SAMPLES_PER_FR
 
 // Encodes a WAV file (16-bit 44.1 kHz stereo) and resolves with {frames: Buffer of whole frames, frameSize, header}.
 // onProgress(fraction 0..1), if given: the encoder writes its file as it goes, so the share of the expected size written so far is how far it has got.
-function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onProgress = null) {
+function rawEncodeAtrac3PlusOnce(runtimeDir, wavPath, frameBytes = 2048, onProgress = null) {
     const exe = path.join(runtimeDir, 'atracdenc3p', 'atracdenc.exe'), dll = path.join(runtimeDir, 'atracdenc3p', 'sndfile.dll');
     if (!fs.existsSync(exe) || !fs.existsSync(dll)) return Promise.reject(new Error('The ATRAC3+ encoder is missing (' + exe + ').'));
     const sha = f => require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex').toUpperCase();
@@ -61,9 +61,16 @@ function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onProgress 
     let expect = 0;
     try { expect = framesForPlus(Math.max(0, fs.statSync(wavPath).size - 44) / 176400) * frameBytes + 96; } catch (e) { /* no estimate: no progress */ }
     return new Promise((resolve, reject) => {
-        const timer = onProgress && expect ? setInterval(() => { try { onProgress(Math.min(0.99, fs.statSync(out).size / expect)); } catch (e) { /* not there yet */ } }, 700) : null;
-        require('child_process').execFile(exe, ['-e', 'atrac3plus', '-i', wavPath, '-o', out, '--advanced', 'framesize=' + frameBytes], { windowsHide: true, maxBuffer: 1 << 26 }, (err, stdout, stderr) => {
-            if (timer) clearInterval(timer);
+        let child = null, lastSize = -1, lastGrow = Date.now(), stalled = false;
+        const timer = setInterval(() => {                                       // progress, and a watchdog: the encoder (atracdenc 0.2.3) can loop forever on certain audio, writing nothing more
+            let size = 0; try { size = fs.statSync(out).size; } catch (e) { /* not there yet */ }
+            if (size !== lastSize) { lastSize = size; lastGrow = Date.now(); }
+            else if (child && Date.now() - lastGrow > AT3P_STALL_MS) { stalled = true; try { child.kill(); } catch (e) { /* gone already */ } }
+            if (onProgress && expect) onProgress(Math.min(0.99, size / expect));
+        }, 700);
+        child = require('child_process').execFile(exe, ['-e', 'atrac3plus', '-i', wavPath, '-o', out, '--advanced', 'framesize=' + frameBytes], { windowsHide: true, maxBuffer: 1 << 26 }, (err, stdout, stderr) => {
+            clearInterval(timer);
+            if (stalled) { try { fs.unlinkSync(out); } catch (e) { /* nothing was written */ } const e = new Error('The ATRAC3+ encoder stopped making progress on this audio.'); e.stalled = true; return reject(e); }
             let data = null;
             try { data = fs.readFileSync(out); } catch (e) { /* reported below */ }
             try { fs.unlinkSync(out); } catch (e) { /* nothing was written */ }
@@ -84,6 +91,28 @@ function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onProgress 
             }
         });
     });
+}
+
+const AT3P_STALL_MS = 25000;
+// atracdenc 0.2.3 has been seen to loop forever on one particular stretch of a real track (a Blu-ray rip, 2026-12-02: 100% CPU, output file stuck for 13 minutes;
+// the same file lowered by 0.2 dB, or shifted by one sample, encoded in 29 s). So a stalled encode is stopped and tried again from a copy at a slightly lower level
+// (0.2 dB, then 0.5 dB, then 1 dB): inaudible, and the headroom check below would normally have lowered a hot track by more than that anyway.
+async function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onProgress = null) {
+    const gains = [1, 0.97716, 0.94406, 0.89125];
+    let lastErr = null;
+    for (let i = 0; i < gains.length; i++) {
+        let src = wavPath, tmp = null;
+        try {
+            if (gains[i] !== 1) src = tmp = await scaledCopy(runtimeDir, wavPath, gains[i]);
+            return await rawEncodeAtrac3PlusOnce(runtimeDir, src, frameBytes, onProgress);
+        } catch (e) {
+            lastErr = e;
+            if (!e.stalled) throw e;
+        } finally {
+            if (tmp) { try { fs.unlinkSync(tmp); } catch (e2) { /* gone */ } }
+        }
+    }
+    throw lastErr;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
