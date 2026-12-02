@@ -6299,6 +6299,25 @@ function splitFirstRow(path, info) {
   return row;
 }
 const LONG_STD = 30 * 60;                                   // seconds: a single file longer than this gets a warning on a standard disc
+// Looking up track names for a list of chapters: the release with the same number of tracks if there is one; otherwise the chapter lengths are matched to the
+// tracks of the closest releases (a deluxe or bonus-track edition), and the release can be chosen by hand. kind: the name prefix of the page's lookup methods (the lengths may or may not be known).
+async function lookupNames(kind, artist, album, count, durations, host, say, apply) {
+  host.replaceChildren(); say('Looking for the album online…');
+  const call = (n, ...a) => api()[kind + '_' + n](...a);
+  const done = f => { apply(f); say(f.exact ? 'Names filled in from the online release (' + f.titles.length + ' tracks). Check them.' : 'Matched ' + f.matched + ' of ' + count + ' tracks by ' + (durations ? 'length' : 'position') + ' from “' + f.album + '” (' + f.tracks + ' tracks); any that did not match are blank: check or type them.'); };
+  const r = await call('names', artist, album, count, durations);
+  if (r.found) { done(r.found); return; }
+  const c = await call('candidates', artist, album, count);
+  if (c.error || !(c.releases || []).length) { say(c.error || 'No release was found. Check the artist and album, or type the names in.'); return; }
+  say('No release matched all ' + count + ' tracks. Choose the right release from the list, or type the names in.');
+  const sel = el('select', { style: 'width:100%' }, ...c.releases.map((x, i) => el('option', { value: i, textContent: x.title + ' — ' + x.artist + (x.date ? ' (' + x.date + ')' : '') + (x.trackCount ? ' · ' + x.trackCount + ' tracks' : '') + (x.country ? ' · ' + x.country : '') })));
+  const use = el('button', { textContent: 'Use this release', onclick: async () => {
+    use.disabled = true; const x = c.releases[Number(sel.value)];
+    const f = await call('release_names', x.source, x.id, count, durations);
+    use.disabled = false; if (f.found) done(f.found); else say(f.error || 'Could not read that release.');
+  } });
+  host.append(el('div', { className: 'eyebrow', textContent: 'Choose the release by hand' }), sel, el('div', { className: 'row', style: 'justify-content:flex-start' }, use));
+}
 // ---- Audio from a video file (MKV, M2TS): choose the audio stream, split at the chapters, name the tracks, then the normal Add window --------
 const VIDEO_RE = /\.(mkv|m2ts)$/i;
 async function openVideoAudio(file, paths, meta, opts) {
@@ -6327,13 +6346,10 @@ async function openVideoAudio(file, paths, meta, opts) {
     }
   };
   perChap.onchange = drawNames;
-  const lookup = el('button', { textContent: 'Look up track names', disabled: nCh < 2, title: 'Find this album online and fill in the track names, if it has as many tracks as the file has chapters', onclick: async () => {
-    lookup.disabled = true; src.textContent = 'Looking for the album online…';
-    const r = await api().mkv_names(artist.value.trim(), album.value.trim(), nCh);
-    lookup.disabled = false;
-    if (r.error || !r.found) { src.textContent = r.error || 'No album with ' + nCh + ' tracks was found. Type the names in, or leave them blank.'; return; }
-    names = r.found.titles.slice(); year = r.found.year || ''; if (r.found.artist) artist.value = r.found.artist; if (r.found.album) album.value = r.found.album;
-    perChap.checked = true; drawNames(); src.textContent = 'Names filled in from the online release (' + names.length + ' tracks). Check them, then press Split and add.';
+  const pickHost = el('div');
+  const applyNames = f => { names = f.titles.slice(); year = f.year || ''; if (f.artist) artist.value = f.artist; if (f.album) album.value = f.album; perChap.checked = true; drawNames(); };
+  const lookup = el('button', { textContent: 'Look up track names', disabled: nCh < 2, title: 'Find this album online and fill in the track names (the release with as many tracks as the file has chapters, or the closest one by track length)', onclick: async () => {
+    lookup.disabled = true; await lookupNames('mkv', artist.value.trim(), album.value.trim(), nCh, info.chapters.map(c => c.end - c.start), pickHost, t => { src.textContent = t; }, applyNames); lookup.disabled = false;
   } });
   const go = el('button', { className: 'primary', textContent: nCh > 1 ? 'Split and add' : 'Extract and add', onclick: () => runVideoAudio({ path: file, ordinal: Number(audioSel.value), perChapter: perChap.checked && nCh > 1, artist: artist.value.trim(), album: album.value.trim(), year,
     titles: names.slice(0, nCh), folder: saveTo }, paths, meta, opts) });
@@ -6341,7 +6357,7 @@ async function openVideoAudio(file, paths, meta, opts) {
     el('div', { className: 'eyebrow', textContent: 'Audio stream (the best surround one is chosen)' }), audioSel,
     el('label', { className: 'check', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, perChap, 'One track per chapter (split the file at its chapter marks)'),
     el('div', { className: 'eyebrow', textContent: 'Album artist' }), artist, el('div', { className: 'eyebrow', textContent: 'Album' }), album,
-    el('div', { className: 'row', style: 'justify-content:flex-start' }, lookup), src, list,
+    el('div', { className: 'row', style: 'justify-content:flex-start' }, lookup), src, pickHost, list,
     el('div', { className: 'eyebrow', textContent: 'Where the audio files are kept while they are added' }), el('div', { style: 'display:flex;gap:8px;align-items:center' }, where,
       el('button', { textContent: 'Choose folder…', onclick: async () => { const r = await api().mkv_pick_folder(); if (r.path) { saveTo = r.path; drawWhere(); } } }), el('button', { textContent: 'Use Temp', onclick: () => { saveTo = ''; drawWhere(); } })), space,
     el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this; a folder you choose is left alone.' }),

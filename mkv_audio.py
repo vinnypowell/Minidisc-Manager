@@ -109,12 +109,70 @@ def guess_artist_album(disc_name):
     return '', n
 
 
-def lookup_names(artist, album, count):
-    """Track titles from MusicBrainz / Discogs for a release with this many tracks: {artist, album, year, titles: [..]} or None."""
+def _align(chapters, tracks):
+    """Matches the chapters (lengths in seconds, in order) to a release's tracks (in order) by length, skipping chapters or tracks that have no partner
+    (a bonus track, a hidden track, an intro that is its own chapter). Returns a list with, for each chapter, the matching track number (0-based) or None."""
+    n, m = len(chapters), len(tracks)
+    def ok(c, t):
+        return t > 0 and abs(c - t) <= max(6.0, 0.05 * c)
+    best = [[0] * (m + 1) for _ in range(n + 1)]
+    for a in range(n - 1, -1, -1):
+        for b in range(m - 1, -1, -1):
+            best[a][b] = max(best[a + 1][b], best[a][b + 1], (1 + best[a + 1][b + 1]) if ok(chapters[a], tracks[b]) else 0)
+    out, a, b = [None] * n, 0, 0
+    while a < n and b < m:
+        if ok(chapters[a], tracks[b]) and best[a][b] == 1 + best[a + 1][b + 1]:
+            out[a] = b
+            a += 1
+            b += 1
+        elif best[a][b] == best[a + 1][b]:
+            a += 1
+        else:
+            b += 1
+    return out
+
+
+def names_from_release(rel, count, durations=None):
+    """{artist, album, year, titles: [one per chapter, '' where nothing matched], matched, tracks, exact} from a release the lookup or the user chose."""
+    tracks = rel.get('tracks') or []
+    info = {'artist': rel.get('artist') or '', 'album': rel.get('title') or '', 'year': (rel.get('date') or '')[:4], 'tracks': len(tracks)}
+    if len(tracks) == count:
+        info.update({'titles': [t.get('title') or '' for t in tracks], 'matched': count, 'exact': True})
+        return info
+    titles, matched = [''] * count, 0
+    if durations and len(durations) == count and any(t.get('seconds') for t in tracks):
+        for i, k in enumerate(_align(durations, [t.get('seconds') or 0 for t in tracks])):
+            if k is not None:
+                titles[i], matched = tracks[k].get('title') or '', matched + 1
+    else:                                                                    # no lengths to go by: by position, as far as the release goes
+        for i in range(min(count, len(tracks))):
+            titles[i], matched = tracks[i].get('title') or '', matched + 1
+    info.update({'titles': titles, 'matched': matched, 'exact': False})
+    return info
+
+
+def _search(artist, album, count):
+    """The releases found for an artist and album (those with `count` tracks first). MusicBrainz limits how fast it answers, so an empty answer is tried once more."""
     import disc_lookup
-    try:
-        found, _notes = disc_lookup.search_releases(artist, album, count)
-    except Exception:
+    for attempt in (0, 1):
+        try:
+            found, _notes = disc_lookup.search_releases(artist, album, count)
+            if found:
+                return found
+        except Exception:
+            pass
+        if attempt == 0:
+            time.sleep(1.5)
+    return []
+
+
+def lookup_names(artist, album, count, durations=None):
+    """Track titles from MusicBrainz / Discogs. First a release with exactly this many tracks. If there is none (a deluxe or bonus-track edition, a video
+    with extra chapters), the releases of that artist and album with any number of tracks are compared by track length when the chapter lengths are known:
+    {artist, album, year, titles, matched, tracks, exact} or None."""
+    import disc_lookup
+    found = _search(artist, album, count)
+    if not found:
         return None
     for c in found[:6]:
         if c.get('trackCount') not in (None, count):
@@ -124,9 +182,33 @@ def lookup_names(artist, album, count):
         except Exception:
             continue
         if len(rel.get('tracks') or []) == count:
-            return {'artist': rel.get('artist') or artist, 'album': rel.get('title') or album, 'year': (rel.get('date') or '')[:4],
-                    'titles': [t.get('title') or '' for t in rel['tracks']], 'trackArtists': [t.get('artist') or '' for t in rel['tracks']]}
-    return None
+            r = names_from_release(rel, count)
+            r['trackArtists'] = [t.get('artist') or '' for t in rel['tracks']]
+            return r
+    if not durations:
+        return None
+    best = None
+    for c in found[:8]:
+        try:
+            rel = disc_lookup.fetch_release(c.get('source') or 'musicbrainz', c['id'])
+        except Exception:
+            continue
+        r = names_from_release(rel, count, durations)
+        if best is None or r['matched'] > best['matched']:
+            best = r
+    return best if best and best['matched'] >= max(2, int(0.3 * count)) else None
+
+
+def candidates(artist, album, count):
+    """Releases to choose from by hand: [{source, id, title, artist, date, trackCount, country}], those with this many tracks first."""
+    found = _search(artist, album, count)
+    return [{'source': c.get('source') or 'musicbrainz', 'id': c['id'], 'title': c.get('title') or '', 'artist': c.get('artist') or '', 'date': c.get('date') or '',
+             'trackCount': c.get('trackCount'), 'country': c.get('country') or ''} for c in found[:15] if c.get('id')]
+
+
+def release_names(source, rid, count, durations=None):
+    import disc_lookup
+    return names_from_release(disc_lookup.fetch_release(source, rid), count, durations)
 
 
 def best_stream(audio):
@@ -170,9 +252,21 @@ class MkvAudioMixin:
         info.update({'name': os.path.basename(path), 'best': best_stream(info['audio']), 'artist': art, 'album': alb})
         return info
 
-    def mkv_names(self, artist, album, count):
+    def mkv_names(self, artist, album, count, durations=None):
         try:
-            return {'found': lookup_names(artist, album, int(count))}
+            return {'found': lookup_names(artist, album, int(count), durations)}
+        except Exception as exc:
+            return {'error': str(exc)}
+
+    def mkv_candidates(self, artist, album, count):
+        try:
+            return {'releases': candidates(artist, album, int(count))}
+        except Exception as exc:
+            return {'error': str(exc)}
+
+    def mkv_release_names(self, source, rid, count, durations=None):
+        try:
+            return {'found': release_names(source, rid, int(count), durations)}
         except Exception as exc:
             return {'error': str(exc)}
 

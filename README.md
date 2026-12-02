@@ -2,12 +2,13 @@
 
 A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.50.4 (Windows) · 0.50.4 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.50.5 (Windows) · 0.50.5 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.50.5:** looking up track names for a video file now also works for editions with a different number of tracks: the chapter lengths are matched to the track lengths of the closest releases, chapters with no match are left blank, and a list of releases lets you choose one by hand.
 - **0.50.4:** audio from a video file: adding one MKV or M2TS file now opens a window to choose its audio stream, cut it at its chapters into tracks and look up the track names, then adds them (a surround stream keeps its spatial copy on a Hi-MD disc); and a fix for the Sony full-size NetMD decks (MDS-JB980, JE780, NT1), which hand back the previous command's answer.
 - **0.50.3:** a stuck ATRAC3+ encode no longer stops a write: after about 25 seconds the encoder is restarted on a slightly quieter copy of that track; and the track change of a surround album on a Google TV no longer pauses and restarts the next track.
 - **0.50.2:** J-Card printing no longer trims the album art: the slim-case front and the disc sticker show the whole picture, scaled to fit.
