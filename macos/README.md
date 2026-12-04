@@ -2,6 +2,8 @@
 
 Version 0.51.0 (beta) · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 
+**Mac users: connect only one recorder at a time.** With two connected, the Mac version may read or write a different recorder from the one selected.
+
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
 The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.50.0-beta-mac-arm64.dmg`).
 
