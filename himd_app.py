@@ -45,6 +45,7 @@ import disc_tools
 import edit_tracks
 import netmd_disc
 import netmd_edit
+import diag_log
 import save_pc
 import site_record
 import podcasts
@@ -70,7 +71,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.50.5'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.50.6'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -181,6 +182,15 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 pass
 
     def scan(self):
+        n = diag_log.begin('scan')
+        out = None
+        try:
+            out = self._scan()
+            return out
+        finally:
+            diag_log.end(n, 'failed' if out is None else out.get('error') or ', '.join('%s [%s]' % (d['name'], d['usb']) for d in out['devices']) or 'no recorder')
+
+    def _scan(self):
         with self._lock:
             try:
                 self._release_devices()
@@ -223,6 +233,15 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         return '%s (Hi-MD disc)' % MODELS.get(d.idProduct, 'Hi-MD device')
 
     def load(self, index):
+        n = diag_log.begin('load %s' % index)
+        out = None
+        try:
+            out = self._load(index)
+            return out
+        finally:
+            diag_log.end(n, 'failed' if out is None else out.get('error') or 'done')
+
+    def _load(self, index):
         with self._lock:
             try:
                 usb_dev = self._devices[int(index)]
@@ -471,6 +490,10 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         env = dict(os.environ)
         if helper == NETMD_HELPER and cmd in catalogue.NETMD_WRITES:
             self._netmd_wrote = True                  # the catalogue then treats the next load of this standard disc as the same disc, changed
+        what = '%s %s%s' % ('NetMD' if helper == NETMD_HELPER else 'Hi-MD', cmd, ' ' + str(args['action']) if args.get('action') else '')
+        number = diag_log.begin(what)
+        if helper == NETMD_HELPER and cmd in ('list', 'remote', 'halt') and not idle_timeout:
+            idle_timeout = 90                      # a last resort: the helper has its own, shorter limits
         proc = subprocess.Popen([NODE_EXE, helper or HELPER, cmd, json.dumps(args)], stdout=subprocess.PIPE,
                                 stdin=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True,
                                 encoding='utf-8', errors='replace',
@@ -497,6 +520,9 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             except ValueError:
                 other.append(line.strip())
                 continue
+            if msg.get('event') == 'diag':             # detailed logging from the NetMD helper
+                diag_log.note('#%d %s' % (number, msg.get('text')))
+                continue
             if 'event' in msg:
                 if msg.get('event') == 'timing':          # per-track NetMD transfer times, for finding where adding tracks spends its time
                     self.log('NetMD timing: "%s" (%ss of audio, %s KB): PC work before %.1fs, recorder ready %.1fs, sending %.1fs, finishing (table of contents) %.1fs, total %.1fs' % (
@@ -508,6 +534,10 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             elif 'error' in msg:
                 error = msg['error']
         proc.wait()
+        diag_log.end(number, 'stuck, ended by the app' if stuck and result is None else 'error: %s' % error if error else
+                     'done' if result is not None else 'no result (exit %s) %s' % (proc.returncode, ' '.join(other[-5:])))
+        if stuck and result is None and cmd in ('list', 'remote', 'halt'):
+            return {'error': 'The recorder stopped answering, so the app stopped waiting. Unplug the USB cable, plug it back in and press rescan.'}
         if stuck and result is None:
             return {'error': 'The recorder stopped answering after %d seconds, so the operation was ended. The disc may be left half changed: '
                              'unplug and replug the USB cable (and reseat the disc), then check the track list before doing anything else.' % idle_timeout}
@@ -538,13 +568,17 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         try:
             os.makedirs(USER_DIR, exist_ok=True)
             path = os.path.join(USER_DIR, 'app.log')
-            if os.path.exists(path) and os.path.getsize(path) > 2 * 1024 * 1024:     # keep the log small: one older copy
+            if os.path.exists(path) and os.path.getsize(path) > 5 * 1024 * 1024:     # keep the log small: one older copy
                 os.replace(path, path + '.old')
             with open(path, 'a', encoding='utf-8') as f:
-                f.write('%s %s\n' % (datetime.datetime.now().strftime('%H:%M:%S.%f')[:-3], str(text)[:500]))
+                f.write('%s %s\n' % (datetime.datetime.now().strftime('%m-%d %H:%M:%S.%f')[:-3], str(text)[:2000]))
         except OSError:
             pass
         return {'ok': True}
+
+    def diag_beat(self):
+        diag_log.beat()
+        return True
 
     def app_info(self):
         """The version, and whether this is the packaged program (installed or unzipped) rather than the source folder."""
@@ -655,9 +689,11 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
     PRINTS = (
         ('20_Disc_MD_Rack_No_Branding', '3D print: No branding (20 discs)', 'Plain 20-disc rack with no lettering. Prints in one colour.'),
         ('20_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering (20 discs)', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
+        ('20_Disc_MD_Rack_HMSA_Opus_7.1', '3D print: HMSA Opus 7.1 lettering (20 discs)', 'MiniDisc logo and the HMSA Opus 7.1 chip on the low front wall, as a second-colour part.'),
         ('20_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering (20 discs)', 'MiniDisc logo and the words MiniDisc Manager on the low front wall, as a second-colour part.'),
         ('10_Disc_MD_Rack_No_Branding', '3D print: No branding (10 discs)', 'Plain 10-disc rack with no lettering. Prints in one colour.'),
         ('10_Disc_MD_Rack_HMSA_Opus', '3D print: HMSA Opus 5.1 lettering (10 discs)', 'MiniDisc logo and the HMSA Opus 5.1 chip on the low front wall, as a second-colour part.'),
+        ('10_Disc_MD_Rack_HMSA_Opus_7.1', '3D print: HMSA Opus 7.1 lettering (10 discs)', 'MiniDisc logo and the HMSA Opus 7.1 chip on the low front wall, as a second-colour part.'),
         ('10_Disc_MD_Rack_Minidisc_Manager', '3D print: MiniDisc Manager lettering (10 discs)', 'MiniDisc logo and the words MiniDisc Manager, scaled to fit the shorter wall, on the low front wall as a second-colour part.'),
     )
 
@@ -856,6 +892,7 @@ class WindowMemory:
 
 def main():
     api = Api()
+    diag_log.start(api.log, APP_VERSION)
     shutil.rmtree(PLAY_DIR, ignore_errors=True)
     shutil.rmtree(BC_DIR, ignore_errors=True)
     os.makedirs(WEBVIEW_DIR, exist_ok=True)

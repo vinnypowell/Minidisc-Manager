@@ -2208,6 +2208,19 @@ document.addEventListener('keydown', e => {
 window.addEventListener('pywebviewready', () => { try { const z = Number(viewGet('mdm.zoom')); if (z && z !== 1) applyZoom(z, false); } catch (e) { /* not kept */ } });
 window.addEventListener('error', e => dbg('script error: ' + e.message + ' @' + e.lineno));
 window.addEventListener('unhandledrejection', e => dbg('promise rejected: ' + (e.reason && e.reason.message || e.reason)));
+// Detailed logging (0.50.6 only): button presses, script errors, stalls of this window and a sign of life every 5 seconds -> app.log.
+window.addEventListener('error', e => dbg('page error: ' + e.message + ' (line ' + e.lineno + ')'));
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('button, select, input[type=checkbox], a, tr');
+  if (b) dbg('click: ' + b.tagName.toLowerCase() + (b.id ? ' #' + b.id : '') + ' "' + String(b.textContent || b.title || '').trim().replace(/\s+/g, ' ').slice(0, 60) + '"');
+}, true);
+let diagLast = Date.now(), diagBeat = 0;
+setInterval(() => {
+  const now = Date.now();
+  if (now - diagLast > 5000 && !document.hidden) dbg('the window stalled for ' + Math.round((now - diagLast) / 1000) + ' s');
+  diagLast = now;
+  if (now - diagBeat >= 5000) { diagBeat = now; try { api().diag_beat(); } catch (e) { /* page not ready */ } }
+}, 1000);
 window.onPlayInterrupted = msg => { dbg('INTERRUPTED by the app: ' + msg); broken = true; audio.pause(); setStatus(msg); markNow(); };
 audio.addEventListener('play', markNow); audio.addEventListener('pause', markNow);
 let waitTimer = 0;

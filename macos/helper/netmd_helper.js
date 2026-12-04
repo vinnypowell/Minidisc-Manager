@@ -14,6 +14,47 @@ const { Worker } = require('worker_threads');
 const { parseWav } = require('./wav');
 const atrac3 = require('./atrac3');
 
+// Detailed logging (added in 0.50.6 for one build, to find where a full-size deck stops): every command and every exchange with the recorder is sent to
+// the app as a "diag" event, which it writes to app.log.
+const DIAG = true, DIAG_LIMIT = 1500;
+let diagCount = 0, lastTalk = Date.now();
+function diag(text) {
+    if (!DIAG) return;
+    if (++diagCount > DIAG_LIMIT && !/FAILED|waiting|did not answer/.test(text)) return;
+    try { say({ event: 'diag', text: String(text).slice(0, 1500) }); } catch (e) { /* logging must never break a command */ }
+}
+const hexOf = (b, n = 24) => { const a = new Uint8Array(b); return Array.from(a.slice(0, n)).map(x => x.toString(16).padStart(2, '0')).join('') + (a.length > n ? '..(' + a.length + ' bytes)' : ''); };
+const isDeckId = dev => !!(dev && dev.vendorId === 0x054c && dev.productId === 0x0081);
+
+// netmd-js waits for a reply with a pause that doubles every time and has no end: one reply a deck does not give (or gives late) leaves the app waiting
+// for ever. For USB 054c:0081 the reply is looked for every quarter second at most, and the wait ends with an error after a time limit.
+(function patchDeckReplyWait() {
+    try {
+        const nm = mod('netmd-js/dist/netmd');
+        const P = nm.NetMD.prototype, orig = P._readReply, sleep = ms => new Promise(r => setTimeout(r, ms));
+        if (typeof orig !== 'function') return;
+        P._readReply = async function (useFactoryCommand, overrideLength = -1) {
+            if (overrideLength !== -1 || !isDeckId(this.device)) return orig.call(this, useFactoryCommand, overrideLength);
+            const limit = this.mdmReplyLimit || 180000, t0 = Date.now();
+            let { len } = await this.getReplyLength(), pause = 10, told = 0;
+            while (len === 0) {
+                const waited = Date.now() - t0;
+                if (waited > limit) {
+                    diag('did not answer within ' + Math.round(limit / 1000) + ' s');
+                    throw new Error('The recorder did not answer within ' + Math.round(limit / 1000) + ' seconds, so the app stopped waiting. Unplug the USB cable, plug it back in and press rescan.');
+                }
+                if (waited > (told + 1) * 5000) { told++; diag('still waiting for a reply after ' + Math.round(waited / 1000) + ' s'); }
+                await sleep(pause);
+                pause = Math.min(pause * 2, 250);
+                ({ len } = await this.getReplyLength());
+            }
+            const result = await this.device.controlTransferIn({ requestType: 'vendor', recipient: 'interface', request: useFactoryCommand ? 0xff : 0x81, value: 0, index: 0 }, len);
+            await this.getReplyLength();
+            return result;
+        };
+    } catch (e) { /* if the library layout differs the original behaviour stays */ }
+})();
+
 // Full-size decks (MDS-JB980 / MDS-JE780 / MDS-NT1) answer the three "operating status" reads (disc present, play state, position) in a layout
 // netmd-js does not expect ("Format and input mismatch ... expected 9, got 8"), which stopped the app before it read the disc. When that happens
 // the read is treated as "status unknown": disc assumed present, recorder assumed ready, no position. Portables never take this path.
@@ -31,6 +72,7 @@ let statusFallbackUsed = false;
                 catch (e) {
                     if (!soft(e)) throw e;
                     statusFallbackUsed = true;
+                    diag(name + ' not understood, carrying on without it: ' + e.message);
                     try { await this.changeDescriptorState(ni.Descriptor.operatingStatusBlock, ni.DescriptorAction.close); } catch (e2) { /* the failed read may have left it open */ }
                     return fallback;
                 }
@@ -75,20 +117,32 @@ const deckTraceText = () => deckTrace.length ? ' [recorder talk, newest last: ' 
         const orig = P.sendQuery;
         if (typeof orig !== 'function') return;
         P.sendQuery = async function (query, test = false, acceptInterim = false) {
-            const dev = this.netMd && this.netMd.device, deck = !!(dev && dev.vendorId === 0x054c && dev.productId === 0x0081);
-            await this.sendCommand(query, test);
-            if (deck) await sleep(80);
-            let reply = await this.readReply(acceptInterim);
-            const q = new Uint8Array(query);
-            note(q, reply);
-            for (let k = 1; k <= 5 && stale(q, reply); k++) {
-                await sleep(120 * k);
-                const again = await fresh(this, acceptInterim, 2500);
-                if (!again) break;
-                reply = again;
-                note(q, reply, 'retry ' + k + ': ');
+            const dev = this.netMd && this.netMd.device, deck = isDeckId(dev);
+            const q = new Uint8Array(query), t0 = Date.now();
+            lastTalk = t0;
+            if (deck) this.netMd.mdmReplyLimit = [0x06, 0x08, 0x09].includes(q[1]) ? 20000 : 180000;      // questions are answered quickly; changes to the disc may take long
+            try {
+                await this.sendCommand(query, test);
+                if (deck) await sleep(80);
+                let reply = await this.readReply(acceptInterim);
+                note(q, reply);
+                for (let k = 1; k <= 5 && stale(q, reply); k++) {
+                    diag(hexOf(q) + ' -> old answer ' + hexOf(reply) + ', reading again (' + k + ')');
+                    await sleep(120 * k);
+                    const again = await fresh(this, acceptInterim, 2500);
+                    if (!again) break;
+                    reply = again;
+                    note(q, reply, 'retry ' + k + ': ');
+                }
+                diag(hexOf(q) + ' -> ' + hexOf(reply) + ' (' + (Date.now() - t0) + ' ms)');
+                return reply;
+            } catch (e) {
+                diag(hexOf(q) + ' FAILED after ' + (Date.now() - t0) + ' ms: ' + ((e && e.message) || e));
+                throw e;
+            } finally {
+                lastTalk = Date.now();
+                if (deck) this.netMd.mdmReplyLimit = 0;
             }
-            return reply;
         };
     } catch (e) { /* if the library layout differs the original behaviour stays */ }
 })();
@@ -102,6 +156,9 @@ async function openDevice() {
     const webusb = new WebUSB({ allowedDevices: ids, deviceTimeout: 10000000 });
     const iface = await netmd.openNewDevice(webusb);
     if (!iface) throw new Error('No NetMD recorder found. Put a standard MiniDisc in the recorder and reconnect it.');
+    const d = iface.netMd && iface.netMd.device;
+    if (d) diag('opened USB ' + d.vendorId.toString(16).padStart(4, '0') + ':' + d.productId.toString(16).padStart(4, '0') + ' ' + JSON.stringify(d.productName || ''));
+    lastTalk = Date.now();
     return iface;
 }
 
@@ -178,7 +235,9 @@ async function listDisc(iface) {
     let rawTitle = null, rawTitleW = null;                    // the disc title as stored, with the group ranges in it ("0;Disc//1-3;Group//")
     try { rawTitle = await iface._getDiscTitle(false); rawTitleW = await iface._getDiscTitle(true); } catch (e) { /* only used when cloning */ }
     let firmware = null;                                       // e.g. Hn1.100: the firmware the recorder reports (read-only question)
-    try {
+    // Not asked of the full-size decks: they never gave an answer, and it is a service-mode question left hanging on the recorder.
+    const d = iface.netMd && iface.netMd.device;
+    if (!(isDeckId(d) && !/Walkman/i.test(d.productName || ''))) try {
         const factory = await iface.factory();
         let timer; const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 4000); });
         firmware = await Promise.race([netmd.getDescriptiveDeviceCode(factory), limit]); clearTimeout(timer);
@@ -707,6 +766,37 @@ const commands = {
         return { title: t };
     },
 };
+
+// Every command is logged. The three that only look at or steer the recorder also end with an error if the recorder says nothing for 45 seconds
+// (a USB transfer that never returns). Commands that write to the disc are left to finish.
+const STALL_MS = 45000, STALL_GUARDED = new Set(['list', 'remote', 'halt']);
+for (const name of Object.keys(commands)) {
+    const run = commands[name];
+    commands[name] = async function (args) {
+        const t0 = Date.now();
+        diagCount = 0; lastTalk = t0;
+        diag('command ' + name + (args && args.action ? ' ' + args.action : '') + ' started');
+        let timer = null;
+        try {
+            let work = run.call(commands, args);
+            if (STALL_GUARDED.has(name)) {
+                work = Promise.race([work, new Promise((_, reject) => {
+                    timer = setInterval(() => {
+                        if (Date.now() - lastTalk > STALL_MS) reject(new Error('The recorder stopped answering, so the app stopped waiting. Unplug the USB cable, plug it back in and press rescan.'));
+                    }, 1000);
+                })]);
+            }
+            const result = await work;
+            diag('command ' + name + ' finished in ' + (Date.now() - t0) + ' ms');
+            return result;
+        } catch (e) {
+            diag('command ' + name + ' FAILED after ' + (Date.now() - t0) + ' ms: ' + String((e && e.stack) || e));
+            throw e;
+        } finally {
+            if (timer) clearInterval(timer);
+        }
+    };
+}
 
 if (require.main === module) (async () => {
     const [cmd, argJson] = process.argv.slice(2);
