@@ -503,7 +503,11 @@ class SpatialMixin:
         pf = self._sp_pf
         t0 = time.time()
         try:
-            pulled, err = self._spatial_pull(track, raw=True)
+            self._sp_tl.for_cast = True
+            try:
+                pulled, err = self._spatial_pull(track, raw=True)
+            finally:
+                self._sp_tl.for_cast = False
             with self._ra_lock:                                # the disc part is over: nothing may wait for this thread any more
                 if self._active is st:
                     self._active = None
@@ -543,13 +547,29 @@ class SpatialMixin:
             if self._sp_pf is pf:
                 self._sp_pf = None
 
+    _sp_tl = threading.local()            # .for_cast: the helper started on this thread reads for a TV, and Stop may end it
+    _sp_cast_procs = frozenset()
+
+    def _stop_cast_reads(self):
+        """Stop was pressed: a spatial file still being copied for the TV is no longer wanted, so its read ends between blocks and the recorder is free."""
+        for proc in list(self._sp_cast_procs):
+            try:
+                proc.stdin.write('stop\n')
+                proc.stdin.flush()
+            except (OSError, ValueError, AttributeError):
+                pass                                      # it has just finished
+
     def spatial_surround_source(self, track):
         """For a TV: the track's spatial audio as a plain file plus the ffmpeg filter that mixes it down to 5.1 (heights folded into the floor channels; the TV's
         soundbar gets Dolby Digital Plus 5.1). Uses the file play_spatial already pulled. Returns {'path', 'filter', 'mode'} or None."""
         sp = track.get('spatial')
         if not sp:
             return None
-        pulled, err = self._spatial_pull(track)
+        self._sp_tl.for_cast = True
+        try:
+            pulled, err = self._spatial_pull(track)
+        finally:
+            self._sp_tl.for_cast = False
         if err:
             self.log('spatial surround: %s' % err)
             return None

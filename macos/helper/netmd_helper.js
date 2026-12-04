@@ -14,9 +14,8 @@ const { Worker } = require('worker_threads');
 const { parseWav } = require('./wav');
 const atrac3 = require('./atrac3');
 
-// Detailed logging (added in 0.50.6 for one build, to find where a full-size deck stops): every command and every exchange with the recorder is sent to
-// the app as a "diag" event, which it writes to app.log.
-const DIAG = true, DIAG_LIMIT = 1500;
+// Detailed logging, off unless a fault is being tracked down: every command and every exchange with the recorder is sent to the app as a "diag" event.
+const DIAG = false, DIAG_LIMIT = 1500;
 let diagCount = 0, lastTalk = Date.now();
 function diag(text) {
     if (!DIAG) return;

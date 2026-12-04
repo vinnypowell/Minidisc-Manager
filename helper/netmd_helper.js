@@ -11,11 +11,11 @@ const netmd = mod('netmd-js');
 const fs = require('fs');
 const { Worker } = require('worker_threads');
 const { parseWav } = require('./wav');
+const { pickingWebUSB } = require('./usb_pick');
 const atrac3 = require('./atrac3');
 
-// Detailed logging (added in 0.50.6 for one build, to find where a full-size deck stops): every command and every exchange with the recorder is sent to
-// the app as a "diag" event, which it writes to app.log.
-const DIAG = true, DIAG_LIMIT = 1500;
+// Detailed logging, off unless a fault is being tracked down: every command and every exchange with the recorder is sent to the app as a "diag" event.
+const DIAG = false, DIAG_LIMIT = 1500;
 let diagCount = 0, lastTalk = Date.now();
 function diag(text) {
     if (!DIAG) return;
@@ -150,8 +150,9 @@ const say = obj => new Promise(resolve => process.stdout.write(JSON.stringify(ob
 
 async function openDevice() {
     const ids = netmd.DevicesIds.map(d => ({ vendorId: d.vendorId, productId: d.deviceId }));
-    const webusb = new WebUSB({ allowedDevices: ids, deviceTimeout: 10000000 });
+    const webusb = pickingWebUSB(WebUSB, { allowedDevices: ids, deviceTimeout: 10000000 });
     const iface = await netmd.openNewDevice(webusb);
+    if (!iface && webusb.whyNot()) throw new Error(webusb.whyNot());   // the library swallows the reason
     if (!iface) throw new Error('No NetMD recorder found. Put a standard MiniDisc in the recorder and reconnect it.');
     const d = iface.netMd && iface.netMd.device;
     if (d) diag('opened USB ' + d.vendorId.toString(16).padStart(4, '0') + ':' + d.productId.toString(16).padStart(4, '0') + ' ' + JSON.stringify(d.productName || ''));
@@ -480,7 +481,8 @@ const commands = {
     // PCM, so the recorder encodes it as SP again (one more generation; a mono track becomes stereo). LP2 / LP4: the ATRAC3 frames are
     // sent exactly as they were, nothing is decoded or encoded. rawTitle / rawTitleW: the source disc's titles as stored (they carry
     // the group ranges), written at the end so the disc name and the groups come across too.
-    async upload_clone({ tracks, rawTitle = null, rawTitleW = null }) {
+    // append: true adds the tracks after those already on the disc (copying between two recorders) and leaves the disc's titles alone.
+    async upload_clone({ tracks, rawTitle = null, rawTitleW = null, append = false }) {
         for (const t of tracks) {
             if (t.codec === 'SP' ? t.kind !== 'aea' : !(FORMATS[t.codec.toLowerCase()] && t.kind === 'atrac3wav')) throw new Error('Track "' + t.title + '" is not in a format that can be written back.');
             if (!fs.existsSync(t.file)) throw new Error('The saved audio for "' + t.title + '" is missing.');
@@ -489,7 +491,7 @@ const commands = {
         const iface = await openDevice();
         const disc = await listDisc(iface);
         if (disc.writeProtected) throw new Error('The disc is write-protected.');
-        if (disc.trackCount !== 0) throw new Error('The disc is not empty.');
+        if (!append && disc.trackCount !== 0) throw new Error('The disc is not empty.');
         const need = tracks.reduce((n, t) => n + unitsFor(t), 0);
         if (need * 1.01 + 2 * UNITS_PER_SECOND > disc.left) throw new Error('The saved tracks do not fit on this disc.');
         await makeIdle(iface);
@@ -529,8 +531,8 @@ const commands = {
                 if (temp) { try { fs.unlinkSync(temp); } catch (e) { /* already gone */ } }
             }
         }
-        if (rawTitle) await iface.setDiscTitle(rawTitle);
-        if (rawTitleW) await iface.setDiscTitle(rawTitleW, true);
+        if (rawTitle && !append) await iface.setDiscTitle(rawTitle);
+        if (rawTitleW && !append) await iface.setDiscTitle(rawTitleW, true);
         return { added: tracks.length };
     },
 

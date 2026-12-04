@@ -29,6 +29,7 @@ import backup_data
 import catalogue
 import cd_audio
 import clone_disc
+import disc_copy
 import disc_package
 import convert_disc
 import app_settings
@@ -71,11 +72,11 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.50.6'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.51.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
-EXPLOIT_PIDS = {0x0184}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
-                              # patch, opt-in; the helper checks the exact firmware (Hn / Hr 1.x) before using it
+EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
+                                 # firmware patch, opt-in; the helper checks the exact firmware (Hn / Hr 1.x) before using it
 
 MODELS = {
     0x017F: 'MZ-NH1', 0x0181: 'MZ-NH3D', 0x0183: 'MZ-NH900', 0x0185: 'MZ-NH700', 0x0187: 'MZ-NH600',
@@ -140,7 +141,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -156,6 +157,8 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         self._token = secrets.token_urlsafe(8)
         self._disc_key = None
         self._netmd_from = 0           # self._devices[i] for i >= this is a NetMD recorder (a standard disc is inside)
+        self._target = ''              # USB position of the recorder the page has loaded; the helpers open that one only
+        self._saw_two = False          # two recorders have been connected at once since the program started
         self._loaded_netmd = False     # the recorder the page has loaded holds a standard disc
         self._netmd_sig = None
         self._preview_dir = None    # the short 'what was read' previews of the last Identify run
@@ -167,6 +170,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         self._yoto_init()              # Yoto sign-in and state (yoto_disc.py)
         self._edit_init()              # split / combine editor state (edit_tracks.py)
         self._clone_init()             # disc clone state (clone_disc.py)
+        self._disc_copy_init()         # clears anything a copy between recorders left behind (disc_copy.py)
         self._save_init()              # save-to-PC state (save_pc.py)
         self._site_init()              # the streaming-site recorder windows (site_record.py)
         self._ly_init()                # lyrics of tracks (lyrics.py)
@@ -201,10 +205,19 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 self._devices = []
                 self._netmd_from = 0
                 return {'error': 'USB scan failed: %s' % exc, 'devices': []}
-            return {'devices': [
-                {'index': i, 'name': self._device_name(i), 'mode': 'netmd' if self._is_netmd(i) else 'himd',
-                 'usb': '%04X:%04X' % (d.idVendor, d.idProduct)}
-                for i, d in enumerate(self._devices)]}
+            listed = [{'index': i, 'name': self._device_name(i), 'mode': 'netmd' if self._is_netmd(i) else 'himd',
+                       'usb': '%04X:%04X' % (d.idVendor, d.idProduct)}
+                      for i, d in enumerate(self._devices)]
+            ports = [himd_dev.usb_port(d) for d in self._devices]
+            names = [e['name'] for e in listed]
+            for e, port in zip(listed, ports):
+                if names.count(e['name']) > 1:                       # two of the same model: say which socket
+                    e['name'] += ' · USB port %s' % port.split(':', 1)[1]
+            if len(listed) > 1:
+                self._saw_two = True
+            selected = ports.index(self._target) if self._target in ports else None
+            # lost: the recorder in use is missing and the others must not be taken for it while a job is running
+            return {'devices': listed, 'selected': selected, 'lost': bool(self._target and selected is None and self._saw_two)}
 
     def _is_netmd(self, index):
         return int(index) >= self._netmd_from
@@ -232,6 +245,22 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             return '%s (standard disc)' % name
         return '%s (Hi-MD disc)' % MODELS.get(d.idProduct, 'Hi-MD device')
 
+    @staticmethod
+    def _no_driver(usb_dev):
+        """True when the recorder is listed by Windows but has no driver that lets a program open it."""
+        try:
+            usb_dev.get_active_configuration()
+        except NotImplementedError:
+            return True
+        except usb.core.USBError:
+            return False                                   # something else is wrong: the load below says what
+        finally:
+            try:
+                usb.util.dispose_resources(usb_dev)
+            except (usb.core.USBError, ValueError, NotImplementedError):
+                pass
+        return False
+
     def load(self, index):
         n = diag_log.begin('load %s' % index)
         out = None
@@ -247,6 +276,10 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 usb_dev = self._devices[int(index)]
             except (IndexError, ValueError):
                 return {'error': 'That recorder is no longer connected. Press rescan.'}
+            self._target = himd_dev.usb_port(usb_dev)            # from here on the helpers open this recorder only
+            if sys.platform == 'win32' and self._no_driver(usb_dev):
+                return {'error': 'Windows has not been given the WinUSB driver for this recorder (USB %04X:%04X) in this mode, so the program cannot talk to it. '
+                                 'The driver guide shows how to set it up with Zadig; it takes about two minutes.' % (usb_dev.idVendor, usb_dev.idProduct)}
             self._loaded_netmd = self._is_netmd(index)
             if self._loaded_netmd:
                 return self._load_netmd(usb_dev)
@@ -351,11 +384,17 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 except Exception as exc:
                     sp_orphans = 0
                     self.log('spatial on load failed: %s' % exc)
+                leftovers = None
+                if not tracks:                                         # emptied on the recorder: the files this program added are still there
+                    try:
+                        leftovers = self._leftovers_find(fs)
+                    except Exception as exc:
+                        self.log('leftover check failed: %s' % exc)
                 out['discState'] = 'ok'
                 self._catalogue_note(self._disc_key, disc.disc_title(), tracks, out.get('model', ''))
                 self._hd_disc_title = disc.disc_title() or ''                    # what the album lookup compares with before it names the disc
                 out['disc'] = {'title': disc.disc_title(), 'total': total, 'free': free,
-                               'tracks': tracks, 'seconds': sum(t['seconds'] for t in tracks),
+                               'tracks': tracks, 'seconds': sum(t['seconds'] for t in tracks), 'leftovers': leftovers,
                                'blockSize': 16384, 'cover': cover, 'label': label, 'tracklist': tracklist, 'hasTracklist': has_list, 'groupArt': {'pc': self._ga_state()['pc'], 'disc': self._ga_disc}, 'lyricsStale': lyrics_stale,
                                'audioBytes': getattr(disc, 'audio_bytes', None), 'extras': extras, 'spatialOrphans': sp_orphans,
                                'key': ('himd-' + self._disc_key) if self._disc_key else None}       # stable disc id: the page keeps equalizer settings per disc
@@ -488,6 +527,9 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             except usb.core.USBError:
                 pass
         env = dict(os.environ)
+        env.pop('MDM_USB', None)
+        if self._target:
+            env['MDM_USB'] = self._target
         if helper == NETMD_HELPER and cmd in catalogue.NETMD_WRITES:
             self._netmd_wrote = True                  # the catalogue then treats the next load of this standard disc as the same disc, changed
         what = '%s %s%s' % ('NetMD' if helper == NETMD_HELPER else 'Hi-MD', cmd, ' ' + str(args['action']) if args.get('action') else '')
@@ -499,6 +541,8 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                                 encoding='utf-8', errors='replace',
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self._proc = proc
+        if getattr(self._sp_tl, 'for_cast', False):
+            self._sp_cast_procs = self._sp_cast_procs | {proc}
         result, error, other = None, None, []
         last, stuck = [time.time()], []
         if idle_timeout:
@@ -534,6 +578,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             elif 'error' in msg:
                 error = msg['error']
         proc.wait()
+        self._sp_cast_procs = self._sp_cast_procs - {proc}
         diag_log.end(number, 'stuck, ended by the app' if stuck and result is None else 'error: %s' % error if error else
                      'done' if result is not None else 'no result (exit %s) %s' % (proc.returncode, ' '.join(other[-5:])))
         if stuck and result is None and cmd in ('list', 'remote', 'halt'):
@@ -904,7 +949,7 @@ def main():
     try:
         page = os.stat(os.path.join(HERE, 'ui', 'index.html'))
         stamp = '%s|%d|%d' % (APP_VERSION, page.st_size, int(page.st_mtime))
-        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_pkg.js', 'lang_help2.js'):                            # the language files are part of the page too
+        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js'):                            # the language files are part of the page too
             ex = os.stat(os.path.join(HERE, 'ui', extra))
             stamp += '|%d|%d' % (ex.st_size, int(ex.st_mtime))
     except OSError:

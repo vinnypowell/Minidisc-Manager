@@ -7,6 +7,7 @@ const RT = process.env.HIMD_RUNTIME || path.join(__dirname, '..', 'runtime');
 const mod = name => require(path.join(RT, 'node_modules', name));
 
 const { WebUSB } = mod('usb');
+const { pickingWebUSB } = require('./usb_pick');
 const himdjs = mod('himd-js');
 
 // Resolves once the line has been flushed, so process.exit() right after cannot cut it off.
@@ -33,7 +34,7 @@ function installOverlay(driver) {
 
 async function openDisc({ simulate = false } = {}) {
     const ids = himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => ({ vendorId: d.vendorId, productId: d.deviceId }));
-    const webusb = new WebUSB({ allowedDevices: ids, deviceTimeout: 10000000 });
+    const webusb = pickingWebUSB(WebUSB, { allowedDevices: ids, deviceTimeout: 10000000 });
     const device = await webusb.requestDevice({ filters: ids });
     await device.open();
     const fsDriver = new himdjs.UMSCHiMDFilesystem(device);
@@ -450,10 +451,11 @@ async function backupIndex(himd, dir) {
     }
 }
 
-async function removeRootFile(target, { simulate = false, backupDir = null } = {}) {
+async function removeRootFile(target, { simulate = false, backupDir = null, onlyIfEmpty = false } = {}) {
     const ctx = await openDisc({ simulate });
     try {
         const { fsDriver } = ctx;
+        if (onlyIfEmpty && ctx.himd.getTrackCount() !== 0) throw new Error('This disc has tracks on it, so nothing was removed. Press rescan.');
         const before = await snapshotFiles(fsDriver);
         if (!before.files.some(f => f.path.toUpperCase() === target)) return { removed: false };
         if (backupDir && !simulate) {
@@ -635,6 +637,14 @@ const commands = {
     async cover_remove({ simulate = false, backupDir = null }) {
         return removeRootFile(COVER, { simulate, backupDir });
     },
+    // WRITES TO THE DISC (unless simulate): removes one of this program's own files left on a disc that no longer has any tracks. Refused while the
+    // disc has tracks (a rehearsal may be run on any disc), so a wrong or changed disc cannot lose anything.
+    async leftover_remove({ name, simulate = false, backupDir = null }) {
+        name = String(name || '').toUpperCase();
+        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV)$/.test(name)) throw new Error('That is not one of the program’s files.');
+        return removeRootFile('/' + name, { simulate, backupDir, onlyIfEmpty: !simulate });
+    },
+
     // Read-only: save raw copies of the index files into {dir}.
     async backup({ dir }) {
         const ctx = await openDisc();
@@ -972,7 +982,7 @@ const commands = {
     // mounted again to check that it is a valid, empty Hi-MD disc.
     async format() {
         const ids = himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => ({ vendorId: d.vendorId, productId: d.deviceId }));
-        const webusb = new WebUSB({ allowedDevices: ids, deviceTimeout: 10000000 });
+        const webusb = pickingWebUSB(WebUSB, { allowedDevices: ids, deviceTimeout: 10000000 });
         const device = await webusb.requestDevice({ filters: ids });
         await device.open();
         const fsDriver = new himdjs.UMSCHiMDFilesystem(device);

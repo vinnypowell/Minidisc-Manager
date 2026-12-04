@@ -639,6 +639,7 @@ class CastMixin:
                     self._cast_seq += 1                                            # a track or album still being read/built for the TV is out of date: it stops at its next check
                     self._lv_stop()
                     self._album_on = None
+                    self._stop_cast_reads()
                 if action == 'seek' and self._album_on and self._album and self._album['name'] == self._album_on:
                     seconds = float(seconds) + self._album['offs'].get(int(track_index) + 1, 0.0)        # the TV counts the whole album; the page counts the track
                 base = getattr(self, '_lv_base', 0.0)
@@ -757,6 +758,7 @@ class CastMixin:
             elif action == 'stop':
                 self._cast_seq += 1                                                # a track still being read for the room is out of date
                 self._sq = None
+                self._stop_cast_reads()
                 sp.stop()
             elif action == 'seek':
                 sp.seek(seconds)
@@ -781,6 +783,7 @@ class CastMixin:
         self._cast_seq += 1
         self._lv_stop()
         self._album_on = None
+        self._stop_cast_reads()
         if not last:
             return False
         try:

@@ -314,6 +314,39 @@ class DiscToolsMixin:
             return {'error': 'Only Hi-MD discs can hold a picture.'}
         with self._lock:
             return self._run_helper('cover_remove', {'backupDir': os.path.join(BACKUP_DIR, 'cover_' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))})
+    # -- files left on a disc whose tracks were erased on the recorder -----------------------------------------------
+    _leftovers = ()
+    _LEFTOVER_NAMES = {'COVER.JPG': 'the disc picture', 'LABEL.JPG': 'the disc label', 'GROUPART.JSN': 'group pictures', 'JCARD.PDF': 'the J-card',
+                       'LYRICS.TXT': 'lyrics', 'TRACKS.CSV': 'the track list'}
+
+    def _leftovers_find(self, fs):
+        """For a Hi-MD disc with no tracks: {'bytes', 'files'} of this program's files still on it, or None. A picture or label on its own is not
+        counted (a blank disc may have been given one on purpose); spatial files, lyrics or a track list that still names tracks show the disc was emptied."""
+        self._leftovers = ()
+        found = [(e['short'].upper(), e['size']) for e in fs.listdir('/') if not e['dir']]
+        found = [(n, size) for n, size in found if n in self._LEFTOVER_NAMES or re.match(r'^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN)$', n)]
+        emptied = any(n.startswith('SP') or n == 'LYRICS.TXT' for n, _ in found)
+        if not emptied and any(n == 'TRACKS.CSV' for n, _ in found):
+            emptied = len(bytes(fs.read_file('/TRACKS.CSV')).strip().splitlines()) > 1
+        if not emptied:
+            return None
+        self._leftovers = tuple(n for n, _ in found)
+        return {'bytes': sum(size for _, size in found), 'files': len(found)}
+
+    def leftovers_remove(self, index):
+        """WRITES TO THE DISC. Removes the files found by the last load of this empty disc."""
+        if self._is_netmd(index) or self._tracks or not self._leftovers:
+            return {'error': 'There is nothing left over to remove on this disc. Press rescan.'}
+        removed = 0
+        for name in self._leftovers:
+            with self._lock:
+                res = self._run_helper('leftover_remove', {'name': name, 'backupDir': os.path.join(BACKUP_DIR, 'leftovers_latest')})
+            if 'error' in res:
+                return {'error': res['error'], 'removed': removed}
+            removed += 1
+        self._leftovers = ()
+        return {'ok': True, 'removed': removed}
+
     # -- formatting ------------------------------------------------------------------
     @staticmethod
     def _himd_capable(usb_dev):

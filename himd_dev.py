@@ -35,6 +35,12 @@ def _mass_storage(dev):
     return False
 
 
+def usb_port(dev):
+    """Where the recorder is plugged in, as "bus:port.port". Stays the same when it switches between Hi-MD and NetMD mode; tells two identical models apart.
+    The Node helpers build the same text (helper/usb_pick.js)."""
+    return '%s:%s' % (dev.bus, '.'.join(str(p) for p in (dev.port_numbers or ())))
+
+
 def find_devices():
     """Return open-able Hi-MD devices: list of (usb_device, label)."""
     found = []
@@ -68,7 +74,10 @@ NETMD_IDS = {
 
 def find_netmd_devices():
     """Return the NetMD recorders that are connected (not opened)."""
-    return [d for d in usb.core.find(find_all=True, backend=_backend()) if (d.idVendor, d.idProduct) in NETMD_IDS]
+    # 054C:0187 is on both lists (MZ-NH600 with a Hi-MD disc, MZ-NH600D in netmd-js): a unit showing a mass storage interface is a Hi-MD one,
+    # already returned by find_devices, and must not be listed a second time.
+    return [d for d in usb.core.find(find_all=True, backend=_backend())
+            if (d.idVendor, d.idProduct) in NETMD_IDS and not (d.idVendor == SONY and _mass_storage(d))]
 
 
 class Device:

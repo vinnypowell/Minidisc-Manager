@@ -561,6 +561,7 @@
 <script src="lang_p25.js"></script>
 <script src="lang_p26.js"></script>
 <script src="lang_p27.js"></script>
+<script src="lang_p28.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -571,6 +572,7 @@
 <script src="lang_es_p25.js"></script>
 <script src="lang_es_p26.js"></script>
 <script src="lang_es_p27.js"></script>
+<script src="lang_es_p28.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1205,6 +1207,7 @@ async function load(noSync) {
     return;
   }
   const d = r.disc, used = d.total - d.free;
+  offerLeftovers(d);
   if (!curDisc || curDisc.key !== d.key) { setLookupNote(''); if (curDisc && nowNum) stopPlayer(); }      // a different disc: the old lookup message no longer applies, and what was playing from the old disc stops (the player bar must not keep its track)
   curDisc = d; jcardLinkRefresh(d); eqDiscChanged(d); lyrOffDiscLoad(d); try { chDiscLoad(d); } catch (e) { /* page still starting */ } protectNoteRefresh(d); pendingNamesRefresh(d);
   $('grpNewRow').style.display = netmd ? 'none' : 'flex';
@@ -2208,19 +2211,27 @@ document.addEventListener('keydown', e => {
 window.addEventListener('pywebviewready', () => { try { const z = Number(viewGet('mdm.zoom')); if (z && z !== 1) applyZoom(z, false); } catch (e) { /* not kept */ } });
 window.addEventListener('error', e => dbg('script error: ' + e.message + ' @' + e.lineno));
 window.addEventListener('unhandledrejection', e => dbg('promise rejected: ' + (e.reason && e.reason.message || e.reason)));
-// Detailed logging (0.50.6 only): button presses, script errors, stalls of this window and a sign of life every 5 seconds -> app.log.
-window.addEventListener('error', e => dbg('page error: ' + e.message + ' (line ' + e.lineno + ')'));
-document.addEventListener('click', e => {
-  const b = e.target && e.target.closest && e.target.closest('button, select, input[type=checkbox], a, tr');
-  if (b) dbg('click: ' + b.tagName.toLowerCase() + (b.id ? ' #' + b.id : '') + ' "' + String(b.textContent || b.title || '').trim().replace(/\s+/g, ' ').slice(0, 60) + '"');
-}, true);
-let diagLast = Date.now(), diagBeat = 0;
-setInterval(() => {
-  const now = Date.now();
-  if (now - diagLast > 5000 && !document.hidden) dbg('the window stalled for ' + Math.round((now - diagLast) / 1000) + ' s');
-  diagLast = now;
-  if (now - diagBeat >= 5000) { diagBeat = now; try { api().diag_beat(); } catch (e) { /* page not ready */ } }
-}, 1000);
+// A Hi-MD disc emptied on the recorder keeps the files this program added (spatial audio, lyrics, pictures, track list): offer to remove them, once per disc.
+const leftoversAsked = new Set();
+function offerLeftovers(d) {
+  if (!d || !d.leftovers || leftoversAsked.has(d.key)) return;
+  setTimeout(() => {
+    if (curDisc !== d || uploading || convertRunning || $('modal').classList.contains('show')) return;      // another window or job comes first; asked at the next load
+    leftoversAsked.add(d.key);
+    const go = el('button', { className: 'primary', textContent: 'Remove them' });
+    go.onclick = async () => {
+      uploading = true; go.disabled = true; go.textContent = 'Removing…';
+      let r; try { r = await api().leftovers_remove(current); } catch (e) { r = { error: String(e) }; }
+      uploading = false; closeSheet();
+      if (r.error) toast(r.error, true); else toast('The leftover files were removed.');
+      scan();
+    };
+    openSheet(el('h2', { textContent: 'Files left over on this disc' }),
+      el('div', { className: 'notice', textContent: 'This disc has no tracks, but files that this program added for earlier tracks are still on it: ' + fmtSize(d.leftovers.bytes) + '. Erasing tracks on the recorder does not remove them. Removing them frees that space.' }),
+      el('div', { className: 'row' }, el('button', { textContent: 'Keep them', onclick: closeSheet }), go));
+    floatSheet(true);
+  }, 2000);
+}
 window.onPlayInterrupted = msg => { dbg('INTERRUPTED by the app: ' + msg); broken = true; audio.pause(); setStatus(msg); markNow(); };
 audio.addEventListener('play', markNow); audio.addEventListener('pause', markNow);
 let waitTimer = 0;

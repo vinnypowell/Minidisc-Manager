@@ -164,7 +164,7 @@ class DiscToolsMixin:
     def _reconnect(self, index, tries=10):
         """Opens the recorder again after the helper used it. A secure session renames the disc's files and the
         recorder can be busy, or show up as a new USB device, for a few seconds afterwards: wait and look again."""
-        want = self._devices[index].idProduct if index < len(self._devices) else None
+        want = himd_dev.usb_port(self._devices[index]) if index < len(self._devices) else self._target
         last = None
         for attempt in range(tries):
             if attempt:
@@ -172,13 +172,13 @@ class DiscToolsMixin:
             try:
                 self._release_devices()                # a second open handle would be refused (Errno 13)
                 found = himd_dev.find_devices()
-                dev_obj = next((d for d in found if want is None or d.idProduct == want), None)
+                dev_obj = next((d for d in found if himd_dev.usb_port(d) == want), None)      # the same socket, never another recorder
                 if dev_obj is None:
                     raise himd_dev.HiMDError('The recorder is not showing up on USB yet.')
                 dev = himd_dev.Device(dev_obj)
                 dev.capacity()
                 dev.wait_ready()
-                self._devices = found
+                self._devices[index] = dev_obj           # only this entry: the other recorders keep their places in the list
                 return dev
             except (usb.core.USBError, himd_dev.HiMDError) as exc:
                 last = exc
@@ -314,6 +314,39 @@ class DiscToolsMixin:
             return {'error': 'Only Hi-MD discs can hold a picture.'}
         with self._lock:
             return self._run_helper('cover_remove', {'backupDir': os.path.join(BACKUP_DIR, 'cover_' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))})
+    # -- files left on a disc whose tracks were erased on the recorder -----------------------------------------------
+    _leftovers = ()
+    _LEFTOVER_NAMES = {'COVER.JPG': 'the disc picture', 'LABEL.JPG': 'the disc label', 'GROUPART.JSN': 'group pictures', 'JCARD.PDF': 'the J-card',
+                       'LYRICS.TXT': 'lyrics', 'TRACKS.CSV': 'the track list'}
+
+    def _leftovers_find(self, fs):
+        """For a Hi-MD disc with no tracks: {'bytes', 'files'} of this program's files still on it, or None. A picture or label on its own is not
+        counted (a blank disc may have been given one on purpose); spatial files, lyrics or a track list that still names tracks show the disc was emptied."""
+        self._leftovers = ()
+        found = [(e['short'].upper(), e['size']) for e in fs.listdir('/') if not e['dir']]
+        found = [(n, size) for n, size in found if n in self._LEFTOVER_NAMES or re.match(r'^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN)$', n)]
+        emptied = any(n.startswith('SP') or n == 'LYRICS.TXT' for n, _ in found)
+        if not emptied and any(n == 'TRACKS.CSV' for n, _ in found):
+            emptied = len(bytes(fs.read_file('/TRACKS.CSV')).strip().splitlines()) > 1
+        if not emptied:
+            return None
+        self._leftovers = tuple(n for n, _ in found)
+        return {'bytes': sum(size for _, size in found), 'files': len(found)}
+
+    def leftovers_remove(self, index):
+        """WRITES TO THE DISC. Removes the files found by the last load of this empty disc."""
+        if self._is_netmd(index) or self._tracks or not self._leftovers:
+            return {'error': 'There is nothing left over to remove on this disc. Press rescan.'}
+        removed = 0
+        for name in self._leftovers:
+            with self._lock:
+                res = self._run_helper('leftover_remove', {'name': name, 'backupDir': os.path.join(BACKUP_DIR, 'leftovers_latest')})
+            if 'error' in res:
+                return {'error': res['error'], 'removed': removed}
+            removed += 1
+        self._leftovers = ()
+        return {'ok': True, 'removed': removed}
+
     # -- formatting ------------------------------------------------------------------
     @staticmethod
     def _himd_capable(usb_dev):
@@ -331,6 +364,8 @@ class DiscToolsMixin:
             usb_dev = self._devices[index]
         except (IndexError, ValueError):
             return {'error': 'That recorder is no longer connected. Press rescan.'}
+        if self._target and himd_dev.usb_port(usb_dev) != self._target:
+            return {'error': 'The recorder selected for formatting is not the one that was loaded. Nothing was erased. Press rescan.'}
         netmd = self._is_netmd(index)
         if mode not in (('standard', 'himd') if netmd else ('reformat',)):
             return {'error': 'That format is not available for this disc.'}
@@ -364,7 +399,7 @@ class DiscToolsMixin:
             while time.time() < deadline and not back:
                 time.sleep(2)
                 try:
-                    back = bool(himd_dev.find_devices())
+                    back = any(himd_dev.usb_port(d) == self._target for d in himd_dev.find_devices())      # this recorder, not another Hi-MD one
                 except Exception:
                     back = False
             if not back:

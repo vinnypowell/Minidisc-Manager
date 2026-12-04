@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 
-DETAILED = True
+DETAILED = False      # switch on only to track down a fault
 SLOW_AFTER = 20            # seconds before a running operation is reported
 SLOW_AGAIN = 60            # and how often after that
 PAGE_SILENT = 90           # seconds without a sign of life from the window (a hidden window may be slowed to once a minute)

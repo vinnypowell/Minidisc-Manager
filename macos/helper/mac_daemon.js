@@ -39,8 +39,8 @@ const ROOT_FILE_REMOVE = ['cover_remove', 'groupart_remove', 'label_remove', 'jc
 // "backup" only reads the disc (it saves the index files into a staged folder, copied to the caller afterwards). "upload_frames" writes ATRAC audio that
 // was saved before in its raw form (Clone, Split and the like); the file must be readable by the user's account.
 // "spatial_put" / "spatial_remove" store or remove one spatial-audio file (SPnnnnnn.HMS or SPATIAL.JSN) in the root folder; the name is checked here too.
-const ALLOWED = new Set(['list', 'dump', 'plan', 'inspect', 'upload', 'upload_frames', 'delete', 'format', 'backup', 'spatial_put', 'spatial_remove', 'spatial_get', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
-const WRITE_COMMANDS = new Set(['upload', 'upload_frames', 'delete', 'format', 'spatial_put', 'spatial_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
+const ALLOWED = new Set(['list', 'dump', 'plan', 'inspect', 'upload', 'upload_frames', 'delete', 'format', 'backup', 'spatial_put', 'spatial_remove', 'spatial_get', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
+const WRITE_COMMANDS = new Set(['upload', 'upload_frames', 'delete', 'format', 'spatial_put', 'spatial_remove', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
 const SPATIAL_NAME = /^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN)$/i;
 const STAGE = process.env.MDM_STAGE || '/Library/Caches/MiniDiscManager';
 const DISKUTIL = '/usr/sbin/diskutil';
@@ -150,6 +150,11 @@ function prepareArgs(cmd, a) {
         }
         case 'format':                                  // nothing the client sends is passed on
             return { args: {}, stage: null };
+        case 'leftover_remove': {                       // one of the program's own files on a disc with no tracks (the helper checks that, and the name again)
+            if (typeof a.name !== 'string' || !/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV)$/i.test(a.name)) throw new Error('That is not one of the program files.');
+            const stage = stageSub('backup');
+            return { args: { name: a.name, simulate: !!a.simulate, backupDir: stage }, stage };
+        }
         case 'spatial_put': case 'spatial_remove': {
             if (typeof a.name !== 'string' || !SPATIAL_NAME.test(a.name)) throw new Error('That is not a spatial audio file name.');
             const stage = stageSub('backup');
@@ -584,7 +589,7 @@ async function runJob(sock, msg) {
             const known = new Set(himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => d.deviceId));
             const list = usbm.getDeviceList().map(d => d.deviceDescriptor).filter(d => d.idVendor === 0x054c && known.has(d.idProduct)).map(d => ({ vendorId: d.idVendor, productId: d.idProduct }));
             const netmdjs = require(path.join(RT, 'node_modules', 'netmd-js'));
-            const net = usbm.getDeviceList().map(d => d.deviceDescriptor).filter(d => netmdjs.DevicesIds.some(n => n.vendorId === d.idVendor && n.deviceId === d.idProduct)).map(d => ({ vendorId: d.idVendor, productId: d.idProduct }));
+            const net = usbm.getDeviceList().map(d => d.deviceDescriptor).filter(d => netmdjs.DevicesIds.some(n => n.vendorId === d.idVendor && n.deviceId === d.idProduct) && !(d.idVendor === 0x054c && d.idProduct === 0x0187))   /* 0187 is already listed as a Hi-MD recorder */.map(d => ({ vendorId: d.idVendor, productId: d.idProduct }));
             await out({ result: { devices: list, netmd: net } });
             return;
         }

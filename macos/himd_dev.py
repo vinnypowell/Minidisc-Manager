@@ -72,7 +72,9 @@ NETMD_IDS = {
 
 def find_netmd_devices():
     """Return the NetMD recorders that are connected (not opened)."""
-    return [d for d in usb.core.find(find_all=True, backend=_backend()) if (d.idVendor, d.idProduct) in NETMD_IDS]
+    # 054C:0187 is on both lists: a unit showing a mass storage interface is a Hi-MD one, already returned by find_devices.
+    return [d for d in usb.core.find(find_all=True, backend=_backend())
+            if (d.idVendor, d.idProduct) in NETMD_IDS and not (d.idVendor == SONY and _mass_storage(d))]
 
 
 class Device:

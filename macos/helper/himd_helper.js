@@ -453,10 +453,11 @@ async function backupIndex(himd, dir) {
     }
 }
 
-async function removeRootFile(target, { simulate = false, backupDir = null } = {}) {
+async function removeRootFile(target, { simulate = false, backupDir = null, onlyIfEmpty = false } = {}) {
     const ctx = await openDisc({ simulate });
     try {
         const { fsDriver } = ctx;
+        if (onlyIfEmpty && ctx.himd.getTrackCount() !== 0) throw new Error('This disc has tracks on it, so nothing was removed. Press rescan.');
         const before = await snapshotFiles(fsDriver);
         if (!before.files.some(f => f.path.toUpperCase() === target)) return { removed: false };
         if (backupDir && !simulate) {
@@ -638,6 +639,14 @@ const commands = {
     async cover_remove({ simulate = false, backupDir = null }) {
         return removeRootFile(COVER, { simulate, backupDir });
     },
+    // WRITES TO THE DISC (unless simulate): removes one of this program's own files left on a disc that no longer has any tracks. Refused while the
+    // disc has tracks (a rehearsal may be run on any disc), so a wrong or changed disc cannot lose anything.
+    async leftover_remove({ name, simulate = false, backupDir = null }) {
+        name = String(name || '').toUpperCase();
+        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV)$/.test(name)) throw new Error('That is not one of the program’s files.');
+        return removeRootFile('/' + name, { simulate, backupDir, onlyIfEmpty: !simulate });
+    },
+
     // Read-only: save raw copies of the index files into {dir}.
     async backup({ dir }) {
         const ctx = await openDisc();
