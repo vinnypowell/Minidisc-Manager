@@ -147,7 +147,7 @@ class IdentifyMixin:
                             if 'error' not in res or self._edit_cancel:
                                 break
                     else:
-                        why = ('This recorder can only send audio back with the experimental download: tick the box to allow it.' if self._exploit_possible(index)
+                        why = ('This recorder can only send audio back with the patch download: tick the box to allow it.' if self._exploit_possible(index)
                                else 'This recorder cannot send audio back, so this track cannot be listened to.')
                         results.append({'number': t['number'], 'seconds': t['seconds'], 'error': why})
                         continue

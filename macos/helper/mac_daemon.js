@@ -254,13 +254,21 @@ const { WebUSB } = require(path.join(usbDir, 'webusb', 'index.js'));
 const { WebUSBDevice } = require(path.join(usbDir, 'webusb', 'webusb-device.js'));
 const { Interface } = require(path.join(usbDir, 'usb', 'interface.js'));
 
-const detached = [];                            // interfaces whose macOS driver we took away
+// Recorders are told apart by where they are plugged in, "bus:port.port" (the same text the app's himd_dev.usb_port makes).
+const portOf = d => d.busNumber + ':' + (d.portNumbers || []).join('.');
+const detached = new Map();                     // port -> interfaces whose macOS driver we took away
 const origClaim = Interface.prototype.claim;
 Interface.prototype.claim = function () {
     let lastError = null;
     for (let attempt = 1; attempt <= 8; attempt++) {
         try {
-            if (this.isKernelDriverActive()) { this.detachKernelDriver(); if (!detached.includes(this)) detached.push(this); log('detached the macOS driver'); sleepSync(500); }
+            if (this.isKernelDriverActive()) {
+                this.detachKernelDriver();
+                const port = portOf(this.device), list = detached.get(port) || [];
+                if (!list.includes(this)) list.push(this);
+                detached.set(port, list);
+                log('detached the macOS driver (' + port + ')'); sleepSync(500);
+            }
         } catch (e) { log('could not detach the macOS driver: ' + e.message); }
         try {
             const r = origClaim.call(this);
@@ -328,47 +336,84 @@ WebUSBDevice.prototype.transferIn = async function (ep, length) {
     return { status: 'ok', data: new DataView(all.buffer, all.byteOffset, all.byteLength) };
 };
 
-let held = null;                                // the open recorder (a WebUSBDevice), reused by every request
-let heldMode = 'himd';                          // 'himd' (a Hi-MD disc, USB disk) or 'netmd' (a standard disc, NetMD): the recorder re-appears under another USB ID when the disc type changes
+// ---- the recorders being held --------------------------------------------------------------------------------------------------------
+// Each recorder that has been used is held on its own, so changing between two never hands one back to macOS (which re-enumerates it, the risky
+// step). A request names the recorder it wants by port; that one is opened and no other is touched. A request without a port (an older app, or a
+// command by hand) is served only while exactly one recorder could be meant.
+const holds = new Map();                        // port -> { device (a WebUSBDevice), mode: 'himd' (a Hi-MD disc, USB disk) | 'netmd' (a standard disc), since }
+const attachedAt = new Map();                   // port -> when a recorder last appeared there
+const serviceStart = Date.now();
+let wantPort = '';                              // the recorder the request being run asks for ('' = not said)
 let wantMode = 'himd';                          // what the request being run needs
-let mscSynced = false;                          // true once the bulk-only transport has been reset since the recorder was taken over
-let heldSince = 0;
+let mscSynced = false;
 const origRequest = WebUSB.prototype.requestDevice;
+const usbList = () => require(path.join(RT, 'node_modules', 'usb')).usb.getDeviceList();
+
+function forget(port) {                         // the connection is dead (unplugged, or the recorder re-enumerated itself)
+    holds.delete(port);
+    detached.delete(port);
+}
+
+// The one USB device a request means. Looks only at descriptors: the other recorder is not opened.
+function pickDevice(filters) {
+    const fits = usbList().filter(d => filters.some(f => f.vendorId === d.deviceDescriptor.idVendor && (f.productId === undefined || f.productId === d.deviceDescriptor.idProduct)));
+    if (wantPort) {
+        const one = fits.find(d => portOf(d) === wantPort);
+        if (!one) throw new Error('The selected recorder is not on its USB port any more (or is in the other disc mode). Nothing was sent to any other recorder. Press rescan.');
+        return one;
+    }
+    if (fits.length === 1) return fits[0];
+    if (!fits.length) throw new Error('No recorder found.');
+    throw new Error('More than one recorder is connected. Update the app and select one, or leave only one plugged in.');
+}
+
 WebUSB.prototype.requestDevice = async function (options) {
-    if (held && heldMode === wantMode) return held;
-    if (held) { log('the recorder is now in another mode (' + heldMode + ' -> ' + wantMode + '): the old connection is dropped'); held = null; mscSynced = false; detached.splice(0); }
-    if (wantMode === 'netmd') { held = await origRequest.call(this, options); heldMode = 'netmd'; heldSince = Date.now(); return held; }      // a standard disc has no disk for macOS to mount: nothing to unmount, nothing to wait for
-    const wait = lastAttach + SETTLE_MS - Date.now();
-    if (wait > 0) { log('the recorder appeared ' + Math.round((SETTLE_MS - wait) / 1000) + ' s ago: waiting ' + Math.round(wait / 1000) + ' s for macOS to finish with it before taking it over'); await new Promise(r => setTimeout(r, wait)); }
-    unmountRecorder();
-    held = await origRequest.call(this, options);
-    heldMode = 'himd';
-    heldSince = Date.now();
-    return held;
+    const legacy = pickDevice(options.filters || []);
+    const port = portOf(legacy);
+    const have = holds.get(port);
+    if (have && have.mode === wantMode) return have.device;
+    if (have) { log('recorder ' + port + ' is now in another mode (' + have.mode + ' -> ' + wantMode + '): the old connection is dropped'); forget(port); }
+    if (wantMode !== 'netmd') {                 // a standard disc has no disk for macOS to mount: nothing to unmount, nothing to wait for
+        const wait = (attachedAt.get(port) || serviceStart) + SETTLE_MS - Date.now();
+        if (wait > 0) { log('recorder ' + port + ' appeared ' + Math.round((SETTLE_MS - wait) / 1000) + ' s ago: waiting ' + Math.round(wait / 1000) + ' s for macOS to finish with it before taking it over'); await new Promise(r => setTimeout(r, wait)); }
+        unmountRecorder();
+    }
+    const device = await WebUSBDevice.createInstance(legacy);
+    legacy.timeout = (this.options && this.options.deviceTimeout) || legacy.timeout;
+    holds.set(port, { device, mode: wantMode, since: Date.now() });
+    return device;
 };
 
 let idleTimer = null;
-async function teardown(why) {
-    clearTimeout(idleTimer);
-    const d = held;
-    held = null;
+async function teardown(why, only) {            // only: one port; without it every held recorder is given back
+    if (!only) { clearTimeout(idleTimer); dropRaw(); }
     mscSynced = false;
-    if (!d) return;
-    log('giving the recorder back to macOS (' + why + ')');
-    try { await origRelease.call(d, 0); } catch (e) { log('release: ' + e.message); }
-    for (const i of detached.splice(0)) { try { i.attachKernelDriver(); } catch (e) { log('could not reattach the macOS driver: ' + e.message + ' (unplug and replug the recorder)'); } }
-    try { await origClose.call(d); } catch (e) { /* closed anyway */ }
-    lastAttach = Date.now();                     // giving the recorder back makes macOS re-enumerate it
+    for (const port of only ? [only] : [...holds.keys()]) {
+        const slot = holds.get(port);
+        if (!slot) continue;
+        holds.delete(port);
+        log('giving recorder ' + port + ' back to macOS (' + why + ')');
+        try { await origRelease.call(slot.device, 0); } catch (e) { log('release: ' + e.message); }
+        for (const i of detached.get(port) || []) { try { i.attachKernelDriver(); } catch (e) { log('could not reattach the macOS driver: ' + e.message + ' (unplug and replug the recorder)'); } }
+        detached.delete(port);
+        try { await origClose.call(slot.device); } catch (e) { /* closed anyway */ }
+        attachedAt.set(port, Date.now());       // giving the recorder back makes macOS re-enumerate it
+    }
 }
+// The held recorder a failed request used: the one it named, or the only one there is.
+const failedPort = () => wantPort || (holds.size === 1 ? [...holds.keys()][0] : '');
 
 // Note when a recorder appears on the bus (hotplug), for the settle wait above.
 try {
     const { usb: usbCore } = require(path.join(RT, 'node_modules', 'usb'));
     usbCore.on('attach', d => {
-        try { if (d.deviceDescriptor.idVendor === 0x054c) { lastAttach = Date.now(); log('a Sony USB device appeared (0x' + d.deviceDescriptor.idProduct.toString(16) + ')'); } } catch (e) { /* ignore */ }
+        try { if (d.deviceDescriptor.idVendor === 0x054c) { attachedAt.set(portOf(d), Date.now()); log('a Sony USB device appeared (0x' + d.deviceDescriptor.idProduct.toString(16) + ' at ' + portOf(d) + ')'); } } catch (e) { /* ignore */ }
     });
     usbCore.on('detach', d => {                  // unplugged (or re-enumerated by the recorder itself): the open connection is dead, so the next request must open a fresh one
-        try { if (d.deviceDescriptor.idVendor === 0x054c && held) { log('a Sony USB device went away (0x' + d.deviceDescriptor.idProduct.toString(16) + '): dropping the open connection'); held = null; mscSynced = false; detached.splice(0); } } catch (e) { /* ignore */ }
+        try {
+            const port = portOf(d);
+            if (d.deviceDescriptor.idVendor === 0x054c && holds.has(port)) { log('a Sony USB device went away (0x' + d.deviceDescriptor.idProduct.toString(16) + ' at ' + port + '): dropping its connection'); forget(port); mscSynced = false; }
+        } catch (e) { /* ignore */ }
     });
 } catch (e) { log('could not watch for recorders appearing: ' + e.message); }
 
@@ -458,19 +503,31 @@ async function scsiReset() {
     return { reset: true };
 }
 
+// A raw read stays only until the next request (the app has copied it by then) or until the recorder is given back: no audio is left on the Mac.
+function dropRaw() {
+    const base = path.join(STAGE, String(UID));
+    let names = [];
+    try { names = fs.readdirSync(base); } catch (e) { return; }
+    for (const n of names) if (/^raw-\d+$/.test(n)) { try { fs.rmSync(path.join(base, n), { recursive: true, force: true }); } catch (e) { log('removing a raw read: ' + e.message); } }
+}
+
 // ---- running requests -----------------------------------------------------------------------------------------------------------------
 const helper = require('./himd_helper.js');       // not run as a program: only exports the commands
 const netmdHelper = require('./netmd_helper.js'); // the same for standard discs (NetMD)
 // Standard MiniDisc commands (a request with "h":"netmd"). Only these run, with checked arguments; nothing that writes a path chosen by the client
 // (no track download, no copies, no firmware patch) and no switch to Hi-MD mode. Changes need the writes switch like every other change.
-const NETMD_ALLOWED = new Set(['list', 'plan', 'upload', 'delete', 'move', 'format', 'rename', 'halt', 'remote', 'fetch_stream', 'fetch', 'exploit_probe']);      // remote: the recorder plays the disc itself (writes nothing)
-const NETMD_WRITES = new Set(['upload', 'delete', 'move', 'format', 'rename']);
+const NETMD_ALLOWED = new Set(['list', 'plan', 'upload', 'delete', 'move', 'format', 'rename', 'halt', 'remote', 'fetch_stream', 'fetch', 'exploit_probe', 'upload_clone']);      // remote: the recorder plays the disc itself (writes nothing)
+const NETMD_WRITES = new Set(['upload', 'upload_clone', 'delete', 'move', 'format', 'rename']);
 function prepareNetmdArgs(cmd, a) {
     if (NETMD_WRITES.has(cmd) && !writesOn()) throw new Error(WRITES_OFF_TEXT);
     const idx = (v, what) => { if (!Number.isInteger(v) || v < 0 || v > 2000) throw new Error('Bad ' + what + '.'); return v; };
     switch (cmd) {
         case 'list': case 'halt': case 'exploit_probe': return {};
-        case 'fetch': {             // saves one track decoded to a WAV in the staging folder (never a path chosen by the client; no "raw" copies yet)
+        case 'fetch': {             // saves one track in the staging folder (never a path chosen by the client): decoded to a WAV, or with "raw" the recorder's own data
+            if (a.raw) {            // raw (for copying between recorders): the helper adds .aea / .atrac3.wav to a name in a new staged folder, removed again by dropRaw
+                const dir = stageSub('raw');
+                return { index: idx(a.index, 'track number'), out: path.join(dir, 'track'), exploit: !!a.exploit, raw: true, __stage: dir };
+            }
             const p = prepareDump({ index: idx(a.index, 'track number') });
             return { index: a.index, out: p.staged, exploit: !!a.exploit, raw: false, __staged: p.staged };
         }
@@ -488,6 +545,16 @@ function prepareNetmdArgs(cmd, a) {
             const format = String(a.format === undefined ? 'sp' : a.format);
             if (!['sp', 'lp2', 'lp4'].includes(format)) throw new Error('Unknown format: ' + format);
             return { files: userFiles(a.files), format, copyDir: null };
+        }
+        case 'upload_clone': {      // adds tracks read raw off another recorder AFTER those on the disc (only that: no titles of the disc are taken from the client)
+            if (a.append !== true) throw new Error('Only adding to the end of a disc is supported here.');
+            if (!Array.isArray(a.tracks) || !a.tracks.length || a.tracks.length > 300) throw new Error('A list of tracks is needed.');
+            const tracks = a.tracks.map(t => {
+                if (!t || typeof t !== 'object' || !['SP', 'LP2', 'LP4'].includes(t.codec) || t.kind !== (t.codec === 'SP' ? 'aea' : 'atrac3wav')) throw new Error('Unknown track details.');
+                if (!Number.isFinite(t.seconds) || t.seconds < 0 || t.seconds > 100000) throw new Error('Bad length.');
+                return { title: String(t.title || '').slice(0, 300), codec: t.codec, kind: t.kind, seconds: t.seconds, file: userFile(t.file) };
+            });
+            return { tracks, append: true };
         }
         case 'delete':
             if (!Array.isArray(a.indexes) || a.indexes.length < 1 || a.indexes.length > 300) throw new Error('A list of tracks is needed.');
@@ -514,19 +581,22 @@ async function runNetmd(sock, msg, out) {
     if (!NETMD_ALLOWED.has(cmd)) { await out({ error: 'The background service does not run "' + cmd + '" for standard discs.' }); return; }
     let args;
     try { args = prepareNetmdArgs(cmd, msg.args && typeof msg.args === 'object' ? msg.args : {}); } catch (e) { await out({ error: String(e.message || e) }); return; }
-    if (NETMD_WRITES.has(cmd)) log('WRITE netmd ' + cmd + ' ' + JSON.stringify(args.indexes || (args.files || []).map(f => path.basename(String(typeof f === 'string' ? f : f.path))) || args).slice(0, 200));
+    if (NETMD_WRITES.has(cmd)) log('WRITE netmd ' + cmd + ' ' + JSON.stringify(args.indexes || (args.tracks && args.tracks.map(t => t.codec + ' ' + t.title)) || (args.files || []).map(f => path.basename(String(typeof f === 'string' ? f : f.path))) || args).slice(0, 200));
     const ctl = new PassThrough();
     current = { sock, ctl, cmd: 'netmd ' + cmd };
     if (args.__staged) { await out({ event: 'staged', path: args.__staged }); delete args.__staged; }
+    const stage = args.__stage || null;
+    delete args.__stage;
     netmdHelper.setSay(out);
     netmdHelper.setCtl(ctl);
     let failed = false;
     try {
         const result = await netmdHelper.commands[cmd](args);
+        finishStage(stage);                   // a raw read: now readable by the user, who copies it out
         await out({ result });
         if (cmd === 'format' && args.mode === 'himd') {        // the recorder now disconnects and comes back as a Hi-MD recorder: the old connection is dead
             log('the recorder was switched to Hi-MD mode: dropping the old connection');
-            held = null; mscSynced = false; detached.splice(0);
+            forget(failedPort()); mscSynced = false;
         }
     } catch (e) {
         const text = String(e && e.message || e);
@@ -537,27 +607,42 @@ async function runNetmd(sock, msg, out) {
         ctl.destroy();
         if (NETMD_WRITES.has(cmd)) lastWriteDone = Date.now();
     }
-    if (failed) await teardown('the command failed');
+    if (failed && failedPort()) await teardown('the command failed', failedPort());
 }
 let current = null;                               // { sock, ctl } while a command runs
 let queue = Promise.resolve();
 
-const LIGHT = new Set(['ping', 'status', 'writes', 'guard', 'devices']);      // answered immediately, outside the queue, without disturbing a read in progress
+const LIGHT = new Set(['ping', 'status', 'writes', 'guard', 'devices', 'discard']);      // answered immediately, outside the queue, without disturbing a read in progress
 
 async function runJob(sock, msg) {
     const out = obj => new Promise(resolve => { if (sock.destroyed) resolve(); else sock.write(JSON.stringify(obj) + '\n', () => resolve()); });
     const cmd = String(msg.cmd || '');
     const light = LIGHT.has(cmd);
-    if (!light) clearTimeout(idleTimer);
+    if (!light) { clearTimeout(idleTimer); dropRaw(); }
     if (!light) {                                   // the recorder needs a short rest after a burst of writes: the next request waits until it has had it
         const rest = lastWriteDone + REST_MS - Date.now();
         if (rest > 0) await new Promise(r => setTimeout(r, rest));
     }
-    if (!light) wantMode = msg.h === 'netmd' ? 'netmd' : 'himd';
+    if (!light) {
+        wantMode = msg.h === 'netmd' ? 'netmd' : 'himd';
+        wantPort = typeof msg.usb === 'string' && /^[0-9]{1,3}:[0-9.]{0,40}$/.test(msg.usb) ? msg.usb : '';
+    }
     try {
         if (!light && msg.h === 'netmd') { await runNetmd(sock, msg, out); return; }
         if (cmd === 'ping') { await out({ result: { ok: true } }); return; }
-        if (cmd === 'status') { await out({ result: { held: !!held, settleSeconds: held ? 0 : Math.max(0, Math.ceil((lastAttach + SETTLE_MS - Date.now()) / 1000)), heldSeconds: held ? Math.round((Date.now() - heldSince) / 1000) : 0, allowed: [...ALLOWED], mountGuard: guardState(), writes: writesOn(), writesAlways: writesAlways(), writesSecondsLeft: writesOn() && !writesAlways() ? Math.round((writesUntil - Date.now()) / 1000) : 0 } }); return; }
+        if (cmd === 'discard') {       // the app has finished with what it read: no audio stays in the staging folder (left alone while a read is running)
+            let removed = 0;
+            if (!current) {
+                const dir = path.join(STAGE, String(UID));
+                let names = [];
+                try { names = fs.readdirSync(dir); } catch (e) { /* nothing staged yet */ }
+                for (const n of names) if (/^track-[0-9-]+\.part$/.test(n)) { try { fs.unlinkSync(path.join(dir, n)); removed++; } catch (e) { log('discard: ' + e.message); } }
+                dropRaw();
+            }
+            await out({ result: { removed, busy: !!current } });
+            return;
+        }
+        if (cmd === 'status') { const first = [...holds.values()][0], newest = Math.max(serviceStart, ...attachedAt.values()); await out({ result: { held: !!first, holding: [...holds.keys()], settleSeconds: first ? 0 : Math.max(0, Math.ceil((newest + SETTLE_MS - Date.now()) / 1000)), heldSeconds: first ? Math.round((Date.now() - first.since) / 1000) : 0, allowed: [...ALLOWED], mountGuard: guardState(), writes: writesOn(), writesAlways: writesAlways(), writesSecondsLeft: writesOn() && !writesAlways() ? Math.round((writesUntil - Date.now()) / 1000) : 0 } }); return; }
         if (cmd === 'guard') {          // {"enabled": true|false}: keep macOS from mounting the recorder's disc (on by default)
             const want = msg.args && typeof msg.args === 'object' ? msg.args.enabled : undefined;
             if (want === false) { try { fs.writeFileSync(GUARD_OFF, 'off\n'); } catch (e) { /* state below tells */ } stopGuard(); }
@@ -587,9 +672,10 @@ async function runJob(sock, msg) {
             const usbm = require(path.join(RT, 'node_modules', 'usb'));
             const himdjs = require(path.join(RT, 'node_modules', 'himd-js'));
             const known = new Set(himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => d.deviceId));
-            const list = usbm.getDeviceList().map(d => d.deviceDescriptor).filter(d => d.idVendor === 0x054c && known.has(d.idProduct)).map(d => ({ vendorId: d.idVendor, productId: d.idProduct }));
+            const entry = d => ({ vendorId: d.deviceDescriptor.idVendor, productId: d.deviceDescriptor.idProduct, port: portOf(d) });
+            const list = usbm.getDeviceList().filter(d => d.deviceDescriptor.idVendor === 0x054c && known.has(d.deviceDescriptor.idProduct)).map(entry);
             const netmdjs = require(path.join(RT, 'node_modules', 'netmd-js'));
-            const net = usbm.getDeviceList().map(d => d.deviceDescriptor).filter(d => netmdjs.DevicesIds.some(n => n.vendorId === d.idVendor && n.deviceId === d.idProduct) && !(d.idVendor === 0x054c && d.idProduct === 0x0187))   /* 0187 is already listed as a Hi-MD recorder */.map(d => ({ vendorId: d.idVendor, productId: d.idProduct }));
+            const net = usbm.getDeviceList().filter(d => netmdjs.DevicesIds.some(n => n.vendorId === d.deviceDescriptor.idVendor && n.deviceId === d.deviceDescriptor.idProduct) && !(d.deviceDescriptor.idVendor === 0x054c && d.deviceDescriptor.idProduct === 0x0187)).map(entry);   // 0187 is already listed as a Hi-MD recorder
             await out({ result: { devices: list, netmd: net } });
             return;
         }
@@ -607,7 +693,7 @@ async function runJob(sock, msg) {
             }
             if (failure) {
                 log('SCSI failure (' + cmd + (opcode ? ' cdb=' + msg.args.cdb.slice(0, 24) : '') + '): ' + String(failure && failure.message || failure));
-                await out({ error: String(failure && failure.message || failure) }); await teardown('a SCSI command failed');
+                await out({ error: String(failure && failure.message || failure) }); if (failedPort()) await teardown('a SCSI command failed', failedPort());
             } else await out({ result });
             return;
         }
@@ -651,9 +737,9 @@ async function runJob(sock, msg) {
             ctl.destroy();
             if (WRITE_COMMANDS.has(cmd) && !args.simulate) lastWriteDone = Date.now();
         }
-        if (failed) await teardown('the command failed');      // start the next request from a clean state
+        if (failed && failedPort()) await teardown('the command failed', failedPort());      // start the next request from a clean state
     } finally {
-        if (!light && held) idleTimer = setTimeout(() => teardown('idle'), IDLE_MS);
+        if (!light && holds.size) idleTimer = setTimeout(() => teardown('idle'), IDLE_MS);
     }
 }
 

@@ -167,7 +167,7 @@
   .tracks-head { cursor: default; }
   .tracks-head .fold-title { flex: 1 1 auto; }
   .card.collapsed .tracks-head > :not(h2) { display: none; }
-  .tools-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 24px; align-content: start; container-type: inline-size; }
+  .tools-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-content: start; container-type: inline-size; }
   .tool-cols { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 24px; align-items: start; }
   .tool-col { display: contents; }
   /* Disc Management reads in rows of two: Arrange | Remove, Auto split & name | Identify, Clone | Copy out (one column when the card is narrow).
@@ -563,6 +563,7 @@
 <script src="lang_p26.js"></script>
 <script src="lang_p27.js"></script>
 <script src="lang_p28.js"></script>
+<script src="lang_p29.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -574,6 +575,7 @@
 <script src="lang_es_p26.js"></script>
 <script src="lang_es_p27.js"></script>
 <script src="lang_es_p28.js"></script>
+<script src="lang_es_p29.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1393,7 +1395,7 @@ function openSettings() {
     ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before.'],
     ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
     ['sonosQueue', 'Play on without a pause between tracks on a Sonos room', 'While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.'],
-    ['allowPatch', 'Allow the experimental firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
+    ['allowPatch', 'Use the temporary firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
     ['checkUpdates', 'Tell me when a new version is available', 'Once a day the program asks this project’s page on GitHub which version is the newest, and shows a small notice if yours is older. Nothing about you or your computer is sent, and nothing is downloaded or installed by itself. Help > Check for updates asks straight away.'],
     ['askMissing', 'Ask about missing details when a disc is inserted', 'When a disc has tracks without an artist, album, picture or lyrics, or has no name, a window offers to look them up. Switched off: nothing is asked; use the Identify tools when you want them. (Discs you chose "Don’t ask again" for stay ignored.)'],
     ['skipWriteCheck', 'Skip the read-back check after writing (faster)', 'Normally a spatial file, and the tracks of a Clone or of a Split that keeps the original, are read back from the disc and compared with what was sent, which takes about as long as the write itself. Switched on: that read-back is skipped. The disc’s structure and track list are still checked, and a Split that deletes the original, Convert and Replace always read back. Leave it off if you want every write proven.'],
@@ -1561,7 +1563,7 @@ async function runAutoIdentify(chosen, m) {
   const idle = () => { uploading = false; stop.style.display = 'none'; close.disabled = false; close.textContent = 'Close'; };
   if (chosen.includes('listen')) {                                   // the tracks have no titles: listen to them first, then everything else can use the names
     const allNums = [...trackMap.keys()].sort((a, b) => a - b);
-    if (netmd && !(await askPatch())) setters.listen.done('–', 'skipped: this recorder can only send its audio with the experimental download');
+    if (netmd && !(await askPatch())) setters.listen.done('–', 'skipped: this recorder can only send its audio with the patch download');
     else {
       setters.listen.busy('starting…');
       let named = 0;
@@ -3550,8 +3552,8 @@ $('save').addEventListener('click', async () => {
   if (!nums.length) { toast('There are no tracks to save.', true); return; }
   const plan = await api().save_plan(current, nums);
   const ok = plan.tracks.filter(t => t.ok), bad = plan.tracks.filter(t => !t.ok);
-  const xp = plan.tracks.filter(t => !t.ok && t.exploit);          // tracks only the experimental download can read (MZ-NH700)
-  let useExploit = false;
+  const xp = plan.tracks.filter(t => !t.ok && t.exploit);          // tracks only the patch download can read (MZ-NH700)
+  const useExploit = xp.length > 0;                  // listed only when the Settings switch allows the patch
   const chosen = () => ok.concat(useExploit ? xp : []);
   const get = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
@@ -3599,10 +3601,8 @@ $('save').addEventListener('click', async () => {
     if (r.folder) { folder = r.folder; where.textContent = folder; refresh(); }
   };
   if (xp.length) {
-    const cb = el('input', { type: 'checkbox', onchange: () => { useExploit = cb.checked; refresh(); } });
-    parts.push(el('label', { className: 'notice warn', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, cb,
-      el('span', {}, el('b', { textContent: 'Also read the ' + xp.length + (xp.length === 1 ? ' track' : ' tracks') + ' without a saved copy (experimental).' }), el('br'),
-        'This recorder cannot send audio back by itself, so the app loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc, but it is new code on your recorder. Each track is read in about real time, and you should unplug and replug the recorder afterwards.')));
+    parts.push(el('div', { className: 'notice warn' }, el('b', { textContent: 'Tracks without a saved copy are read from the recorder too.' }), el('br'),
+      el('span', { textContent: 'This recorder cannot send audio back by itself, so the app loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc. Unplug and replug the recorder afterwards.' })));
   }
   parts.push(el('div', { className: 'notice', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, choose, where));
   parts.push(skipNote);
@@ -3775,7 +3775,7 @@ const helpText = () => ({
       '• Turn the mouse wheel over the waveform to zoom in (Shift + wheel moves along), and play from just before a point to check it by ear.',
       'The new tracks are written together, read back and checked, and placed right after the original. The original stays on the disc until you choose to delete it.',
       'On a standard (SP / LP) disc it works differently, because such a disc has no command to cut a track:',
-      '• The app reads the track back to this PC: directly on an MZ-RH1; on an MZ-NH700 with the optional experimental download, one track at a time; or from the copy this app saved when it added the track.',
+      '• The app reads the track back to this PC: directly on an MZ-RH1; on an MZ-NH700 with the patch download, one track at a time; or from the copy this app saved when it added the track.',
       '• You cut it in the same editor, and the new tracks are written to the disc and moved next to the original.',
       '• The recorder encodes the sound again, so there is one more generation of quality loss (small, but not zero), and writing takes about as long as the audio plays.',
       '• There must be room for the new tracks while the original is still on the disc (see the next entry if there is not).',
@@ -3876,7 +3876,7 @@ const helpText = () => ({
     ['Listen to the tracks: standard (SP / LP) discs', [
       'Reading a standard disc back to the PC depends on the recorder:',
       '• MZ-RH1: sends each track back to the PC, so it works directly.',
-      '• MZ-NH700 (or a similar Hi-MD recorder in standard-disc mode): needs the optional “experimental download”. You tick a box to allow it, the app loads a small temporary firmware patch that lasts only until you unplug the recorder, and reads the tracks in about real time. Unplug and replug the recorder afterwards. This is the same download Save to PC offers.',
+      '• MZ-NH700 (or a similar Hi-MD recorder in standard-disc mode): uses the “patch download”. The app loads a small temporary firmware patch that lasts only until you unplug the recorder, and reads the tracks in about real time. Unplug and replug the recorder afterwards. This is the same download Save to PC offers.',
       '• Other standard-disc recorders cannot send audio back at all, so their tracks cannot be listened to.',
       'Reading takes about as long as each track lasts; a track the app has already saved is used straight away.',
       'A standard disc cannot store an artist or album, so by default the artist is put in front of the title (“Artist - Title”). You can also tick a box to name the disc “Artist - Album”.',
@@ -4028,7 +4028,7 @@ const helpText = () => ({
     ["Hi-MD or standard disc", [
       "• Hi-MD: copied exactly as stored, with no re-encoding and no quality loss. A full disc takes a good half hour end to end. The destination must be a Hi-MD disc.",
       "• Standard (SP / LP): LP2 and LP4 tracks are copied exactly. SP is written by sending the decoded audio, so the recorder encodes it again (one more generation, rarely audible). Writing SP takes about as long as the audio plays, so a full 80-minute disc takes around an hour.",
-      "• A recorder that cannot send audio back by itself (such as the MZ-NH700) needs “Allow the experimental download” ticked; unplug and replug it afterwards. If the recorder is in Hi-MD mode, unplug it and plug it back in with the standard disc inside before checking.",
+      "• A recorder that cannot send audio back by itself (such as the MZ-NH700) is read with a temporary firmware patch (see Settings); unplug and replug it afterwards. If the recorder is in Hi-MD mode, unplug it and plug it back in with the standard disc inside before checking.",
     ]],
     ["If you cannot finish now", [
       "• “Later” closes the sheet. The copy waits on this PC, and the app offers to write it when you next load a suitable disc.",
@@ -4160,7 +4160,7 @@ const helpText = () => ({
       'Hi-SP, Hi-LP and 352 kbps are made from the SP / LP sound, so there is one more generation of very small quality loss. If the program still has the original file of a track from when it added it, that is used instead.',
     ]],
     ['The three steps', [
-      '1. Every track is copied to this PC as FLAC, with its title, artist, album, groups and the disc name, and each copy is checked against the disc’s playing time. If any track cannot be read back, nothing is touched. On an MZ-NH700 this uses the experimental download (tick the box on the sheet) and the cable has to be unplugged and plugged in again afterwards.',
+      '1. Every track is copied to this PC as FLAC, with its title, artist, album, groups and the disc name, and each copy is checked against the disc’s playing time. If any track cannot be read back, nothing is touched. On an MZ-NH700 this uses the patch download and the cable has to be unplugged and plugged in again afterwards.',
       '2. The disc is erased and set up as Hi-MD. The recorder switches mode and reconnects, about a minute. Nothing is erased until every track is safe on this PC.',
       '3. The tracks are written back, the groups and disc name are put back, the disc is read again to check the track count and lengths, and only then is the PC copy deleted. A note appears if a length does not match.',
     ]],
@@ -4185,7 +4185,7 @@ const helpText = () => ({
       '• Until the second disc is written, the tracks for it exist only on this PC (a copy of each LP original is also in Saved copies). “Discard…” on the note deletes them, after a warning.',
     ]],
     ['The two steps', [
-      '1. Every ticked track is copied to this PC as FLAC and checked against the disc’s playing time. Nothing on the disc changes until all are safe. On an MZ-NH700 this needs the experimental download (tick the box) and an unplug and replug afterwards.',
+      '1. Every ticked track is copied to this PC as FLAC and checked against the disc’s playing time. Nothing on the disc changes until all are safe. On an MZ-NH700 this needs the patch download and an unplug and replug afterwards.',
       '2. Each track in turn: a copy of the LP audio goes to Saved copies; the SP version is written (next to the original, or, when the disc is too full, after the original is deleted); the disc’s track list is read back and checked; the SP track is put in the original’s place; the LP original is removed. The recorder makes SP from the decoded sound, so there is one more generation of small quality loss. It does not make an LP track sound better.',
     ]],
     ['If something goes wrong', [
@@ -4637,13 +4637,8 @@ const netmdReadable = n => { const t = trackMap.get(n); return !!t && (t.hasCopy
 const freshRead = () => !!(netmd && $('freshRead').checked);        // standard disc: read from the disc, ignoring the app's saved copy (not remembered between runs)
 $('freshRead').addEventListener('change', () => { $('freshRead2').checked = $('freshRead').checked; updateDel(); });
 $('freshRead2').addEventListener('change', () => { $('freshRead').checked = $('freshRead2').checked; updateDel(); });       // the same switch, repeated in the Fade & level tab
-const allowedPatch = () => { try { return localStorage.getItem('mdm.allowPatch') === '1'; } catch (e) { return false; } };
-async function askPatch() {                                     // the NH700's experimental download: ask once, then remember (the same choice as in the Identify sheet)
-  if (!(netmd && canExploitDev && !canFetchDev) || allowedPatch()) return true;
-  if (!await askOk('This recorder cannot send a standard disc’s audio back by itself, so the app needs the experimental download: a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc, but it is new code on your recorder. Each track is read in about real time, and you should unplug and replug the recorder afterwards.\n\nAllow it? (Your answer is remembered on this PC; you can change it in the Identify window.)')) return false;
-  try { localStorage.setItem('mdm.allowPatch', '1'); } catch (e) { /* not kept */ }
-  return true;
-}
+const allowedPatch = () => appSettings.allowPatch !== false;                    // Settings > "Use the temporary firmware patch": on unless switched off
+async function askPatch() { return !(netmd && canExploitDev && !canFetchDev) || allowedPatch(); }   // nothing is asked: the setting decides
 function updateDel() {
   const boxes = [...document.querySelectorAll('#rows tr[data-num] input[type=checkbox]:not(:disabled)')], ticked = boxes.filter(b => b.checked).length;       // the heading's tick box: all, none or some
   $('selAll').checked = boxes.length > 1 && ticked === boxes.length; $('selAll').indeterminate = ticked > 0 && (ticked < boxes.length || boxes.length === 1);      // with only one tickable track, ticking it must not look like "all tracks" $('selAll').disabled = !boxes.length;
@@ -5587,7 +5582,7 @@ async function openLpSp() {
     openFloat(el('h2', { textContent: 'Convert LP2/4 Disc to SP' }), el('div', { className: 'notice warn', textContent: plan.error }), closeRow); return;
   }
   const rows = plan.tracks.map(t => ({ t, cb: el('input', { type: 'checkbox', disabled: !t.how }), note: el('span', { className: 'meta' }) }));
-  const exploitCb = el('input', { type: 'checkbox', checked: false });
+  const exploitCb = el('input', { type: 'checkbox', checked: true });      // not shown: the Settings switch decides
   const spanCb = el('input', { type: 'checkbox', checked: false });
   const summary = el('div', { className: 'notice' }), go = el('button', { className: 'primary', textContent: 'Convert' });
   const mins = x => (x / 60).toFixed(x >= 600 ? 0 : 1) + ' min';
@@ -5642,7 +5637,7 @@ async function openLpSp() {
   if (!rows.some(r => r.cb.checked)) rows.forEach(r => { r.cb.checked = !!r.t.how; spanCb.checked = true; });          // nothing fits on one disc: start with two
   else if (rows.some(r => r.t.how && !r.cb.checked)) { /* some do not fit: the second-disc option below handles them */ }
   exploitCb.onchange = recompute; spanCb.onchange = recompute;
-  const how = h => h === 'copy' ? 'a saved copy is on this PC' : h === 'direct' ? 'read back from the recorder' : h === 'patch' ? 'needs the experimental download' : 'cannot be read back from this recorder';
+  const how = h => h === 'copy' ? 'a saved copy is on this PC' : h === 'direct' ? 'read back from the recorder' : h === 'patch' ? 'needs the patch download' : 'cannot be read back from this recorder';
   const list = el('div', { className: 'filelist' }, ...rows.map(r => el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start;cursor:pointer' }, r.cb,
     el('span', {}, el('b', { textContent: r.t.number + '. ' + r.t.title }), el('div', { className: 'meta', style: 'white-space:normal' }, r.t.codec + ' · ' + len(r.t.seconds) + ' · ' + how(r.t.how), r.note)))));
   const parts = [el('h2', { textContent: 'Convert LP2/4 Disc to SP' }),
@@ -5652,8 +5647,7 @@ async function openLpSp() {
       el('span', {}, el('b', { textContent: 'Spread over two discs' }), el('br'), 'LP2 / LP4 fits twice or four times as much music on a disc as SP. When the SP tracks do not all fit, the ones that do stay on this disc and the rest are saved on this PC (and removed from this disc) until you insert a second disc, which they are then written to.')),
     summary];
   if (plan.mono.length) parts.push(el('div', { className: 'notice', textContent: 'Mono LP track' + (plan.mono.length > 1 ? 's ' : ' ') + plan.mono.join(', ') + ' cannot be converted by this app.' }));
-  if (plan.needsExploit) parts.push(el('label', { className: 'notice warn', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, exploitCb,
-    el('span', { textContent: 'Allow the experimental download for the tracks marked “needs the experimental download” (this recorder cannot send audio back by itself). It is slow, and you will be asked to unplug and replug the recorder afterwards.' })));
+  if (plan.needsExploit) parts.push(el('div', { className: 'notice warn', textContent: 'The tracks marked “needs the patch download” are read with a temporary firmware patch (this recorder cannot send audio back by itself). It is slow, and you will be asked to unplug and replug the recorder afterwards.' }));
   parts.push(el('div', { className: 'notice', textContent: 'SP is made by the recorder from the decoded sound, so there is one more generation of small quality loss; converting does not make an LP track sound better. A checked copy of every track is made on this PC first, and a copy of each LP original is kept in Saved copies. Do not unplug the recorder until it finishes. Writing takes about as long as each track plays.' }));
   go.onclick = () => { const k = split.keep.slice(), s = split.spill.slice(); closeSheet(); runLpSp(k, s, plan.needsExploit && exploitCb.checked); };
   parts.push(el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
@@ -5788,9 +5782,9 @@ async function openConvert() {
   }
   let exploit = null;
   if (plan.needsExploit) {
-    exploit = el('input', { type: 'checkbox' });
-    parts.push(el('label', { className: 'notice warn', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, exploit,
-      el('span', {}, el('b', { textContent: 'Some tracks need the experimental download to be read.' }), el('br'),
+    exploit = el('input', { type: 'checkbox', checked: true });          // not shown: the Settings switch decides
+    parts.push(el('div', { className: 'notice warn' },
+      el('span', {}, el('b', { textContent: 'Some tracks need the patch download to be read.' }), el('br'),
         'This recorder cannot send audio back by itself, so the program loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc. Each track is read in about real time, and you will be asked to unplug and replug the recorder afterwards.')));
   }
   if (!plan.pcFits) parts.push(el('div', { className: 'notice warn', textContent: 'There is not much free space on this PC for the saved copy. Free some up first.' }));
@@ -5938,9 +5932,9 @@ async function openDiscCopy() {
   const info = el('div', { className: 'notice' });
   const go = el('button', { className: 'primary', textContent: 'Copy', disabled: true });
   let seq = 0, plan = null;
-  const allow = el('input', { type: 'checkbox' });
-  const allowRow = el('label', { className: 'notice warn', style: 'display:none;gap:8px;align-items:flex-start;cursor:pointer' }, allow,
-    el('span', {}, el('b', { textContent: 'Allow the experimental download (needed on this recorder).' }), el('br'),
+  const allow = el('input', { type: 'checkbox', checked: true });          // not shown: the Settings switch decides
+  const allowRow = el('div', { className: 'notice warn', style: 'display:none' },
+    el('span', {}, el('b', { textContent: 'This recorder is read with a temporary firmware patch.' }), el('br'),
       'It loads a small temporary patch into the recorder’s memory so it can send audio back. Nothing is written to the disc you copy from. Unplug and replug that recorder afterwards.'));
   const refresh = async () => {
     const mine = ++seq; go.disabled = true; info.className = 'notice';
@@ -5950,7 +5944,7 @@ async function openDiscCopy() {
     if (mine !== seq) return;
     if (r.error) { info.className = 'notice warn'; info.textContent = r.error; return; }
     plan = r;
-    allowRow.style.display = r.needsExploit ? 'flex' : 'none';
+    allowRow.style.display = r.needsExploit ? '' : 'none';
     const room = x => r.netmd ? len(Math.round(x / r.perSecond)) + ' of SP time' : mb(x);
     const say = x => el('div', { textContent: x });                              // one sentence per line, so each can be translated
     info.replaceChildren(say(r.tracks + (r.tracks === 1 ? ' track' : ' tracks') + ' (' + len(r.seconds) + ') will be added to “' + (r.title || 'Untitled disc') + '”, which has ' + r.there + (r.there === 1 ? ' track' : ' tracks') + ' and ' + room(r.free) + ' free. About ' + room(r.need) + ' is needed.'),
@@ -6032,7 +6026,7 @@ async function openClone() {
   const p0 = await api().clone_plan(current);
   if (p0.error) { openSheet(el('h2', { textContent: pkgMode ? 'Export disc package' : 'Clone a disc' }), el('div', { className: 'notice warn', textContent: p0.error }), el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }))); return; }
   cloneType = p0.netmd ? 'netmd' : 'himd';
-  let allow = !p0.needsExploit;
+  let allow = true;
   const all = [...trackMap.values()].sort((a, b) => a.number - b.number);
   const ticked = new Set(all.map(t => t.number));
   const chosen = () => ticked.size === all.length ? null : [...ticked].sort((a, b) => a - b);          // null: every track
@@ -6067,9 +6061,8 @@ async function openClone() {
   if (p0.netmd) {
     parts.push(el('div', { className: 'notice', textContent: 'The tracks are copied to this PC as the recorder sends them. Then you swap in an empty standard disc and the app writes them in the same order, with the same disc name and groups, and checks the new disc’s track list (count, titles, formats and lengths) before it deletes the PC copy. Reading runs about 6 to 9 times faster than playing; writing SP runs at about the speed of playing, so a full 80-minute disc takes around an hour to write.' }));
     if (p0.needsExploit) {
-      const cb = el('input', { type: 'checkbox', onchange: () => { allow = cb.checked; refresh(); } });
-      parts.push(el('label', { className: 'notice warn', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, cb,
-        el('span', {}, el('b', { textContent: 'Allow the experimental download (needed on this recorder).' }), el('br'),
+      parts.push(el('div', { className: 'notice warn' },
+        el('span', {}, el('b', { textContent: 'This recorder is read with a temporary firmware patch.' }), el('br'),
           'This recorder cannot send audio back by itself, so the app loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc. Unplug and replug the recorder afterwards.')));
     }
   } else {
@@ -8690,16 +8683,14 @@ function openNaming(mode, autoStart) {                     // mode: album, paste
   const freshRow = netmd ? el('label', { className: 'notice', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, freshBox,
     el('span', {}, el('b', { textContent: 'Read from the disc again, even if the app has a saved copy.' }), el('br'),
       'A saved copy is matched by title and length, so a track that was changed but kept both could be listened to from its old copy. Tick this to listen to what is on the disc now. It takes as long as each track lasts.')) : '';
-  const patchBox = el('input', { type: 'checkbox' });
-  try { patchBox.checked = localStorage.getItem('mdm.allowPatch') === '1'; } catch (e) { /* no storage: it starts unticked */ }      // your choice is remembered on this PC
-  patchBox.onchange = () => { try { localStorage.setItem('mdm.allowPatch', patchBox.checked ? '1' : '0'); } catch (e) { /* not kept */ } };
-  const patchRow = needPatch ? el('label', { className: 'notice', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, patchBox,
-    el('span', {}, el('b', { textContent: 'Allow the experimental download (needed on this recorder).' }), el('br'),
-      'This recorder cannot send audio back by itself, so the app loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc, but it is new code on your recorder. Each track is read in about real time, and you should unplug and replug the recorder afterwards. Your choice is remembered on this PC; untick it here to turn it off again.')) : '';
+  const patchBox = el('input', { type: 'checkbox', checked: allowedPatch() });          // not shown: the Settings switch decides
+  const patchRow = needPatch ? el('div', { className: 'notice' },
+    el('span', {}, el('b', { textContent: 'This recorder is read with a temporary firmware patch.' }), el('br'),
+      'This recorder cannot send audio back by itself, so the app loads a small temporary firmware patch (from the open-source netmd-exploits library). It changes the recorder’s memory only until it is unplugged and writes nothing to the disc. Unplug and replug the recorder afterwards.')) : '';
   listenBtn.onclick = async () => {
     const k = await api().acoustid_status();
     if (!k.hasKey) { keyRow.style.display = 'flex'; status.textContent = 'Listening needs a free AcoustID key (one-off).'; keyBox.focus(); return; }
-    if (needPatch && !patchBox.checked && !(ts.every(t => t.hasCopy) && !freshBox.checked)) { status.textContent = 'Tick the box above to allow the experimental download first: this recorder cannot send the audio back without it.'; return; }
+    if (needPatch && !patchBox.checked && !(ts.every(t => t.hasCopy) && !freshBox.checked)) { status.textContent = 'Tick the box above to allow the patch download first: this recorder cannot send the audio back without it.'; return; }
     uploading = true; listenBtn.disabled = true; searchBtn.disabled = true; go.disabled = true;
     let trackStart = 0, trackNo = -1;                                          // for the time left: when the current track's read began
     const timeLeft = m => {
@@ -8787,7 +8778,7 @@ function openNaming(mode, autoStart) {                     // mode: album, paste
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center' }, sArtist, sAlbum, searchBtn), found];
   const listenPart = [
     ...(netmd && ts.some(t => !t.deletable) ? [el('div', { className: 'notice warn', textContent: 'This disc is write-protected. You can listen and see the suggestions, but to save the names, slide the tab on the disc to make it writable first.' })] : []),
-    ...(netmd ? [el('div', { className: 'notice', textContent: 'Standard discs store only track titles (no artist or album), so the artist is added to the title instead; see the options below. An MZ-RH1 sends each SP track back to the PC to be listened to, and an MZ-NH700 can too with the experimental download; either takes about as long as the track lasts. Tracks the app has already saved are used straight away.' }), freshRow, patchRow] : []),
+    ...(netmd ? [el('div', { className: 'notice', textContent: 'Standard discs store only track titles (no artist or album), so the artist is added to the title instead; see the options below. An MZ-RH1 sends each SP track back to the PC to be listened to, and an MZ-NH700 can too with the patch download; either takes about as long as the track lasts. Tracks the app has already saved are used straight away.' }), freshRow, patchRow] : []),
     el('div', { className: 'sub', textContent: 'The app reads each ticked track from the disc (about a minute per track), makes a fingerprint of its first two minutes and looks it up on AcoustID, which suggests the title, artist and album. Only the fingerprint is sent, never the audio. It works best on tracks that came from a digital source; recordings from vinyl are sometimes not recognised. Nothing changes on the disc until you press Apply names.' }),
     el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, listenBtn, el('button', { textContent: 'Stop', onclick: () => api().edit_cancel() }),
       ), keyRow];

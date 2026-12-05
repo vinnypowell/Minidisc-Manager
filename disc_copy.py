@@ -263,7 +263,7 @@ class DiscCopyMixin:
         can = self._can_fetch(index)
         patch = (not can) and self._exploit_possible(index)
         if not (can or patch):
-            return {'error': 'This recorder cannot send audio back to the PC, so it cannot be the one you copy from. Use an MZ-RH1, or an MZ-NH700 / NH800 with the experimental patch allowed in Settings.'}
+            return {'error': 'This recorder cannot send audio back to the PC, so it cannot be the one you copy from. Use an MZ-RH1, or an MZ-NH700 / NH800 with the firmware patch allowed in Settings.'}
         if any(t['codec'].split(' ')[0] not in ('SP', 'LP2', 'LP4') or (t['codec'] != 'SP' and t['codec'].startswith('LP') and t['codec'].endswith('mono')) for t in tracks):
             return {'error': 'One of those tracks is in a format that cannot be copied.'}
         res = self._disc_copy_list(dest)
@@ -288,7 +288,7 @@ class DiscCopyMixin:
         tell = self._clone_tell
         exploit = not self._can_fetch(index)
         if exploit and not state['allowExploit']:
-            return {'error': 'This recorder can only be read with the experimental patch. Tick the box to allow it. Nothing was written.'}
+            return {'error': 'This recorder can only be read with the firmware patch. Tick the box to allow it. Nothing was written.'}
         with self._lock:
             res = self._run_helper('list', {}, helper=NETMD_HELPER)
         if 'error' in res:

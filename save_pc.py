@@ -41,7 +41,7 @@ class SavePcMixin:
                 elif self._can_fetch(index):
                     item['how'] = 'sent back by the recorder'
                 elif self._exploit_possible(index):
-                    item.update(ok=False, exploit=True, how='experimental download',
+                    item.update(ok=False, exploit=True, how='patch download',
                                 reason='no saved copy, and this recorder cannot send audio back by itself')
                 else:
                     item.update(ok=False, reason='This recorder cannot send audio back, and the app has no saved copy of this track.')
@@ -110,7 +110,7 @@ class SavePcMixin:
     def save_tracks(self, index, numbers, folder, fmt='flac', keep_atrac=False, mp3_quality='v0', use_exploit=False, cover=''):
         """Saves the tracks to `folder` as FLAC, WAV or MP3. An MP3 track already on a Hi-MD disc is saved as it is when MP3 is
         chosen (never re-encoded). With keep_atrac, Hi-MD ATRAC tracks keep their original ATRAC data as .oma. With use_exploit, tracks
-        on a standard disc that have no saved copy are read from a recorder that cannot send audio back (MZ-NH700) with the experimental
+        on a standard disc that have no saved copy are read from a recorder that cannot send audio back (MZ-NH700) with the
         firmware-patch download. With `cover` (a data: address of the disc's picture) FLAC and MP3 files carry it inside and the folder gets a cover.jpg. Reads the disc only. Returns what was saved and what could not be."""
         fmt = fmt if fmt in ('flac', 'wav', 'mp3') else 'flac'
         if not folder or not os.path.isdir(folder):

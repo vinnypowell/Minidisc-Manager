@@ -243,7 +243,7 @@ I18N.add([
   ["Convert and save the rest for a second disc", "Convertir et garder le reste pour un deuxième disque", "Umwandeln und den Rest für eine zweite Disc aufheben", "Converteren en de rest bewaren voor een tweede disc"],
   ["a saved copy is on this PC", "une copie enregistrée se trouve sur ce PC", "eine gespeicherte Kopie liegt auf diesem PC", "een opgeslagen kopie staat op deze pc"],
   ["read back from the recorder", "relue depuis l’enregistreur", "vom Recorder zurückgelesen", "teruggelezen van de recorder"],
-  ["needs the experimental download", "nécessite le téléchargement expérimental", "benötigt den experimentellen Download", "heeft de experimentele download nodig"],
+  ["needs the patch download", "nécessite le téléchargement par patch", "benötigt den Patch-Download", "heeft de patchdownload nodig"],
   ["cannot be read back from this recorder", "ne peut pas être relue depuis cet enregistreur", "kann von diesem Recorder nicht zurückgelesen werden", "kan niet van deze recorder worden teruggelezen"],
   ["Copying the tracks to this PC…", "Copie des pistes sur ce PC…", "Die Titel werden auf diesen PC kopiert…", "De nummers naar deze pc kopiëren…"],
   ["Step 1 of 2. The disc is not changed yet.", "Étape 1 sur 2. Le disque n’est pas encore modifié.", "Schritt 1 von 2. Die Disc wird noch nicht verändert.", "Stap 1 van 2. De disc is nog niet gewijzigd."],

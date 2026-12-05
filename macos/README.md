@@ -1,11 +1,11 @@
 # MiniDisc Manager for macOS (beta)
 
-Version 0.51.0 (beta) · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.52.0 (beta) · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 
-**Mac users: connect only one recorder at a time.** With two connected, the Mac version may read or write a different recorder from the one selected.
+**Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.50.0-beta-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.52.0-beta-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

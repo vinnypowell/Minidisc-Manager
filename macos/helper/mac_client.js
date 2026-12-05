@@ -19,7 +19,7 @@ let done = false;
 let stagedDir = null;
 sock.setEncoding('utf8');
 sock.on('connect', () => {
-    sock.write(JSON.stringify({ t: 'run', cmd, args, h: process.env.MDM_HELPER || undefined }) + '\n');
+    sock.write(JSON.stringify({ t: 'run', cmd, args, h: process.env.MDM_HELPER || undefined, usb: process.env.MDM_USB || undefined }) + '\n');   // usb: the selected recorder's port
     process.stdin.on('data', d => { if (String(d).includes('stop')) sock.write(JSON.stringify({ t: 'stop' }) + '\n'); });
     process.stdin.on('error', () => { });
     process.stdin.resume();

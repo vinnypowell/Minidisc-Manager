@@ -85,7 +85,7 @@ class ConvertMixin:
         if not plan['pcFits']:
             return {'error': 'There is not enough free space on this PC to hold a copy of the disc.'}
         if plan['needsExploit'] and not use_exploit:
-            return {'error': 'Some tracks can only be read with the experimental download. Tick the box to allow it.', 'needExploit': True}
+            return {'error': 'Some tracks can only be read with the patch download. Tick the box to allow it.', 'needExploit': True}
         index = int(index)
         stage = os.path.join(CONVERT_DIR, 'stage')
         shutil.rmtree(CONVERT_DIR, ignore_errors=True)

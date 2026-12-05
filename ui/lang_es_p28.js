@@ -26,7 +26,7 @@ I18N.add([
   ["They do not fit.", "No caben."],
   ["This PC does not have enough free space to pass them through.", "Este PC no tiene espacio libre suficiente para pasarlas."],
   ["SP tracks are encoded again by the other recorder (one more generation, rarely audible).", "La otra grabadora vuelve a codificar las pistas SP (una generación más, rara vez audible)."],
-  ["Allow the experimental download (needed on this recorder).", "Permitir la descarga experimental (necesaria en esta grabadora)."],
+  ["Allow the patch download (needed on this recorder).", "Permitir la descarga con parche (necesaria en esta grabadora)."],
   ["It loads a small temporary patch into the recorder’s memory so it can send audio back. Nothing is written to the disc you copy from. Unplug and replug that recorder afterwards.", "Se carga un pequeño parche temporal en la memoria de la grabadora para que pueda enviar el audio. No se escribe nada en el disco de origen. Después, desconéctala y vuelve a conectarla."],
   ["Copying to {name}", "Copiando a {name}"],
   ["Do not unplug either recorder or close the program until this finishes.", "No desconectes ninguna grabadora ni cierres el programa hasta que termine."],

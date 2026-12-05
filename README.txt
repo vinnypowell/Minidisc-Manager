@@ -305,8 +305,8 @@ Converting LP2 / LP4 tracks to SP (Convert LP to SP..., "Convert LP2/4 Disc to S
   it off); the same Convert LP to SP button is in the Disc Conversion card (title: Convert LP2/4 Disc to SP). Pre-recorded and write-protected discs are not offered.
 - The window lists the LP tracks with tick boxes. SP takes 2 times (LP2) or 4 times (LP4) the room, so not every track of a full disc fits:
   the ticks start on as many tracks as fit, in disc order, and a line shows how much SP time the disc has and what would be left.
-- Step 1: every ticked track is copied to this PC as FLAC (from the program's saved copy, straight from an MZ-RH1, or with the opt-in
-  experimental download on an MZ-NH700, which then needs the cable unplugged and plugged in again), and each copy is checked against the
+- Step 1: every ticked track is copied to this PC as FLAC (from the program's saved copy, straight from an MZ-RH1, or with the
+  firmware-patch download on an MZ-NH700, which then needs the cable unplugged and plugged in again), and each copy is checked against the
   disc's playing time. Nothing on the disc changes until all are safe. Step 2: each track, one at a time, a copy of the LP audio goes to
   Saved copies, the SP version is written (next to the original, or, when the disc is too full, after the original was deleted), the disc's
   track list is read back and checked, the SP track is put in the original's place and the LP original is removed. Titles, artists and
@@ -326,7 +326,7 @@ Two recorders, and copying between them (Recording > Recorder to recorder)
   told apart by their USB port, so plug a recorder back into the same port if you replug it in the middle of a job.
 - Copy between recorders... : choose From and To, tick tracks, press Copy. They are added after the tracks already on the other disc; nothing is erased.
   Both discs must be the same kind. Hi-MD audio and spatial files arrive exactly as stored. On standard discs LP2 and LP4 are exact and SP is encoded again.
-- A standard disc can only be copied FROM a recorder that can send audio back: an MZ-RH1, or an MZ-NH600 / NH700 / NH800 with the experimental download allowed
+- A standard disc can only be copied FROM a recorder that can send audio back: an MZ-RH1, or an MZ-NH600 / NH700 / NH800 with the firmware patch allowed in Settings
   (unplug and replug that recorder afterwards). The standard-disc check compares titles, formats and lengths; Hi-MD copies are read back byte for byte unless
   "skip the write check" is switched on in Settings.
 - Tried with an MZ-NH700 and an MZ-NH600. Not tried: two recorders of the same model, other models, LP2 / LP4 copies.
@@ -358,8 +358,7 @@ Cloning a disc (Clone disc...)
   about 2.5 minutes to read and 5 minutes to write and check).
 - Standard disc to standard disc (SP, LP2, LP4). Reading: each chosen track is read from the disc as the recorder sends it (SP as
   ATRAC1 .aea, LP2 / LP4 as ATRAC3 frames in a .wav) and kept in the PC copy; an MZ-RH1 reads the official way, an MZ-NH700 (and
-  other Hn / Hr 1.x Hi-MD recorders) needs the opt-in "experimental download" (a checkbox on the Clone sheet, same firmware patch as
-  Save to PC; unplug and replug the recorder afterwards). Each track is decoded once to check that its length matches the disc.
+  other Hn / Hr 1.x Hi-MD recorders) uses the "patch download" (applied by itself unless switched off in Settings; unplug and replug the recorder afterwards). Each track is decoded once to check that its length matches the disc.
   Writing: onto an EMPTY standard disc, in any recorder that is in standard-disc (NetMD) mode, so plug the recorder in with the
   disc already inside; it can be a different recorder from the one that read. LP2 / LP4 tracks go back as exactly the same
   ATRAC3 frames, with no loss. SP tracks cannot be written as SP data: the audio is decoded and sent as PCM and the destination
@@ -463,7 +462,7 @@ Editing details, moving by dragging, and the catalogue (Hi-MD discs)
   serial number, so it is recognised by its track count and lengths: a rename updates its entry, tracks this program adds, deletes or
   moves make the changed disc replace its old entry, and a different set of tracks is a new entry. Blank discs are not kept.
   Nothing on a disc changes. Floating windows (the catalogue, the split editor, ...) have an X at the top right as well as a Close button.
-- Kept reads: on an MZ-NH700 a track read back with the experimental download (for Identify or Split) is also kept as a saved copy, so Combine, Split and Identify can use it without reading the disc again; this is how Combine becomes available there for tracks the program did not write itself (identify or open Split on each track once, then tick them and Combine). 'Read from the disc, not the saved copy' replaces such a copy with a fresh read.
+- Kept reads: on an MZ-NH700 a track read back with the patch download (for Identify or Split) is also kept as a saved copy, so Combine, Split and Identify can use it without reading the disc again; this is how Combine becomes available there for tracks the program did not write itself (identify or open Split on each track once, then tick them and Combine). 'Read from the disc, not the saved copy' replaces such a copy with a fresh read.
 - Saved copies...: when the program adds a track to a standard disc it keeps a FLAC copy in %LOCALAPPDATA%\MiniDiscManager\copies, so
   Identify, split and combine need not read it back. A copy goes when you delete the track here, rename follows it, and formatting
   a disc removes the copies of the tracks it erased. The Saved copies... button lists the leftovers (tracks that are no longer on the disc
@@ -474,8 +473,8 @@ Splitting and combining on a standard disc (SP / LP2 / LP4)
   contents, which the PC protocol cannot do), so the app does it on the PC: it reads the track back, you cut it in the same split editor
   (or tick two or more tracks of one recording mode and press Combine), and the new tracks are written to the disc and moved next to
   the original. Trimming dead air with the Keep ticks works the same way.
-- Reading back: an MZ-RH1 sends tracks back directly; an MZ-NH700 (or similar Hi-MD recorder in standard-disc mode) needs the opt-in
-  experimental download (the app asks once) and reads one track per run, so a combine there needs tracks the app saved copies of; a
+- Reading back: an MZ-RH1 sends tracks back directly; an MZ-NH700 (or similar Hi-MD recorder in standard-disc mode) uses the
+  patch download and reads one track per run, so a combine there needs tracks the app saved copies of; a
   track the app added earlier is read from its saved copy.
 - Quality: the recorder encodes the sound again (SP is encoded by the recorder itself; LP2 / LP4 are encoded on the PC), so each new
   track is one generation further from the original: small, but not zero. Nothing can be read back byte for byte from a standard disc,
@@ -496,7 +495,7 @@ Auto split & name (standard discs)
   checks the disc's track list and puts them where the original was. If writing fails after the delete, the cut parts are kept as WAV files in
   %LOCALAPPDATA%\MiniDiscManager\rescue\<date-time> (with ABOUT.txt); drag them onto the disc with Add tracks from PC. The copy of the original
   stays in Saved copies until you remove it. When the new tracks fit next to the original, the original is never deleted.
-- Time: about the length of the track to read it (MZ-NH700: experimental download) and again to write it.
+- Time: about the length of the track to read it (MZ-NH700: patch download) and again to write it.
 Fade & level (Hi-MD discs: PCM and ATRAC tracks)
 - Tick one or more tracks of the same kind and press Fade & level.... Choose a fade in and / or out (0 to 30 s each) and a volume
   setting: "as loud as it can be without distorting" (each track's peak at -1 dB), or "even out the ticked tracks" (all brought to
@@ -549,8 +548,8 @@ Identify by listening (Hi-MD discs; its own group, Identify)
   a key you paste in is used in preference to the built-in one. Tracks from
   vinyl or tape are sometimes not recognised.
 - Standard (SP / LP) discs: works on an MZ-RH1, which sends each track back to the PC, and on an MZ-NH700 (or similar Hi-MD recorder
-  in standard-disc mode) with the opt-in experimental download (a tick box; the same temporary firmware patch Save to PC offers;
-  unplug and replug the recorder afterwards). Reading takes about as long as each track lasts (the progress line shows about how long is left); several tracks can be ticked in one run, with a pause between reads; a track the app already saved is used at once. A saved copy is matched by title, length and recording mode (SP / LP2 / LP4), so a track re-recorded in another mode is read again; one changed without altering any of the three is not noticed, and the tick box 'Read from the disc again' listens to the disc instead. The same switch, 'Read from the disc, not the saved copy' (standard discs, under the Split / Combine buttons), makes Split and Combine read the tracks from the disc too; on an MZ-NH700 that needs the experimental download and one track per run, so Combine is greyed while it is ticked. A standard disc has no artist or album field, so the artist is put in front of the title
+  in standard-disc mode) with the patch download (the same temporary firmware patch Save to PC uses;
+  unplug and replug the recorder afterwards). Reading takes about as long as each track lasts (the progress line shows about how long is left); several tracks can be ticked in one run, with a pause between reads; a track the app already saved is used at once. A saved copy is matched by title, length and recording mode (SP / LP2 / LP4), so a track re-recorded in another mode is read again; one changed without altering any of the three is not noticed, and the tick box 'Read from the disc again' listens to the disc instead. The same switch, 'Read from the disc, not the saved copy' (standard discs, under the Split / Combine buttons), makes Split and Combine read the tracks from the disc too; on an MZ-NH700 that uses the patch download and one track per run, so Combine is greyed while it is ticked. A standard disc has no artist or album field, so the artist is put in front of the title
   ("Artist - Title", tick box, on by default) and a second tick box names the disc "Artist - Album". Other standard-disc
   recorders cannot send audio back. A Hi-MD disc works in any Hi-MD recorder, including the MZ-NH700.
 - Checks you can rely on: the length of the audio read is compared with the disc's list for that track (a mismatch is reported as a
@@ -770,6 +769,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.52.0: New on the Mac: TWO RECORDERS. With two connected, only the one chosen in the box at the top right is read and written, and Recording > Recorder to recorder copies ticked tracks from the disc in one to the end of the disc in the other (this was in the Windows version since 0.51.0). Changed (Windows and Mac): the temporary firmware patch that lets an MZ-NH600 / NH700 / NH800 send a standard disc's audio back is now used by itself wherever it is needed, with no box to tick; switch it off in Settings ("Use the temporary firmware patch") if you do not want it. You are still told when to unplug and replug the recorder. Fix: the Disc Management, Disc Conversion and Disc Extras cards use one column for their headings and tabs (a user saw them squeezed on a Mac). Mac: tracks the background service reads are deleted after a copy and when the program closes.
 - 0.51.0: NEW: TWO RECORDERS. With two recorders connected, the one chosen in the box at the top right is the only one the program reads and writes (it used to write to whichever it found first). NEW: Recording > Recorder to recorder copies the ticked tracks from the disc in one recorder to the end of the disc in the other (Hi-MD to Hi-MD exactly as stored, spatial files included; standard disc to standard disc, where SP is encoded again by the receiving recorder). Nothing is erased, and the temporary files on the PC are deleted afterwards. A recorder without the WinUSB driver now gets a plain message and the driver guide. Fix: pressing Stop while a spatial album plays on a TV now also ends the read of the next track, so the disc can be changed straight away. New: if a Hi-MD disc has no tracks left (erased on the recorder) but still holds files the program added, such as spatial audio, lyrics or the track list, the program shows how much room they take and offers to remove them. The extra logging of 0.50.6 is switched off again. The MZ-NH600 is no longer listed twice, and with a standard disc it can use the experimental download like the MZ-NH700.
 - 0.50.6: Full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1): aimed at the program freezing soon after a disc loads. The program could wait for ever for an answer the deck never gave; it now looks for the answer every quarter second and gives up with a message after a time limit. It also no longer asks these decks for a firmware version, which they did not answer. Not yet confirmed on a deck. Detailed logging, in this version: the log file (app.log) now records each recorder operation and the messages exchanged with the recorder, button presses and errors, and what the program is doing when something takes too long. The log stays on your computer; it can contain track titles and file paths. Also: the 3D Prints menu now has eight files, adding HMSA Opus 7.1 lettering for the 10-disc and 20-disc racks.
 - 0.50.5: Improved: looking up track names for a video file now also works for editions with a different number of tracks (a deluxe or bonus-track version): when no release has exactly as many tracks as the file has chapters, the chapter lengths are matched to the track lengths of the closest releases and any chapter with no match is left blank; if nothing fits, a list of releases lets you choose one by hand. The lookup also tries MusicBrainz a second time when it gives no answer.
@@ -866,10 +866,10 @@ Saving tracks to your PC
   these). A saved file has the track's true length, not padding.
 - Standard discs: the app saves its own copy of the track if it has one (tracks it added). On an MZ-RH1 the recorder sends any
   other track back (SP and LP are decoded). The NH700 and other Hi-MD recorders cannot send audio back by themselves; for them
-  there is an opt-in "experimental download" (next paragraph). SP, LP2 and LP4 tracks all come out as a normal FLAC, WAV or MP3
+  there is the "patch download" (next paragraph). SP, LP2 and LP4 tracks all come out as a normal FLAC, WAV or MP3
   in one step: the recorder's raw ATRAC data is converted as it arrives, so no .aea file has to be converted by hand.
-- Experimental download (MZ-NH700 and other Hi-MD recorders with Hn / Hr 1.x firmware): when a standard disc's track has no saved
-  copy, the Save sheet shows a checkbox, off by default, "Also read the tracks without a saved copy (experimental)". It uses the
+- Patch download (MZ-NH700 and other Hi-MD recorders with Hn / Hr 1.x firmware): when a standard disc's track has no saved
+  copy, it is read from the recorder by itself (unless the patch is switched off in Settings). It uses the
   "ATRAC USB bulk transfer" firmware patch from the netmd-exploits library (GPL-2.0, by asivery and contributors). The
   patch is loaded into the recorder's RAM and patch registers only: nothing is written to the disc or to
   the recorder's permanent memory, the app removes it again when it finishes (one small patch stays until the recorder is
@@ -970,7 +970,7 @@ Standard MiniDiscs (NetMD)
   * Other tracks on other recorders (e.g. the MZ-NH700): standard NetMD recorders cannot send audio back, so the app acts as
     a remote control. The recorder plays through its own headphone output; the app shows the position and pause/seek work.
   * Other tracks on an MZ-NH700 (Hn / Hr 1.x Hi-MD recorders): just press play. The track is read with the same temporary firmware
-    patch as the experimental download, decoded as it arrives and played here or on a Sonos room, with seeking and volume. SP,
+    patch as the patch download, decoded as it arrives and played here or on a Sonos room, with seeking and volume. SP,
     LP2 and LP4 all work the same way. The first sound comes after about 15 to 23 seconds (a fixed 10-second wait for the disc,
     the seek, and the first piece of the read); after that the audio arrives about 6 times faster than it plays, so there are no
     gaps, and a seek ahead of what has arrived waits for the read to catch up. The end of the track is padded with up to 3
@@ -978,10 +978,10 @@ Standard MiniDiscs (NetMD)
     seconds and the recorder is ready again. A small patch stays in the recorder's memory until it is unplugged and plugged back
     in (the app no longer says so; do that when you have finished). If the download cannot be used (for example the
     firmware is not one it has been checked on) the track plays on the recorder by remote control instead, with a message.
-- Settings switch "Allow the experimental firmware patch (MZ-NH700 and similar recorders)": on by default, which is how the program has
-  always behaved (playing a track reads it through the patch automatically; Save, Identify, Split, Combine and Clone still ask once).
+- Settings switch "Use the temporary firmware patch (MZ-NH700 and similar recorders)": on by default: the patch is applied by itself wherever a
+  track has to be read back (playing, Save, Identify, Split, Combine, Clone, Convert and Recorder to recorder), with nothing to tick.
   Switched off, the patch is never used: tracks without a saved copy can only be played on the recorder by remote control, and the
-  features that need to read audio back from such a recorder say so instead of asking. The program rescans the recorder when the switch changes.
+  features that need to read audio back from such a recorder say so. The program rescans the recorder when the switch changes.
 - Disc packages (Disc Extras card, "Disc Package" tab, after Copy out: "Export disc package..." and "Import package..."): a whole disc saved as ONE .mdpack file that another copy of the
   program can write to a blank disc of the same kind. Export copies the disc to this PC exactly as Clone disc does (the same read, with the
   same checks), then zips that copy together with: the disc name, track order, titles, artists, albums and groups, the disc picture, the sticker
@@ -1006,8 +1006,8 @@ What it does not do
 - Move tracks on a standard disc that has groups.
 - Clone between disc types (Hi-MD to standard or the reverse), or add a clone's tracks to a disc that already holds tracks (the
   destination is always emptied first).
-- Save tracks from a standard-disc recorder that neither sends audio back (MZ-RH1) nor has the experimental download (Hn / Hr 1.x
-  Hi-MD recorders); that experimental download has been tried on an MZ-NH700 only (see "Saving tracks to your PC").
+- Save tracks from a standard-disc recorder that neither sends audio back (MZ-RH1) nor has the patch download (Hn / Hr 1.x
+  Hi-MD recorders); that patch download has been tried on an MZ-NH700 only (see "Saving tracks to your PC").
 
 How writing works
 - Hi-MD: done by himd-js (the open-source Hi-MD library, GPL-2.0) through helper\himd_helper.js.
@@ -1030,7 +1030,7 @@ How writing works
   writes it (SP: ffmpeg decodes the .aea to 16-bit stereo PCM and netmd-js sends it as Wireformat.pcm; LP2 / LP4: the ATRAC3
   frames are cut out of the .wav's data chunk and sent as Wireformat.lp2 / lp4) and then sets the disc's raw titles with
   setDiscTitle, as netmd-js does when it rewrites groups; list also returns the raw titles.
-- Standard disc: done by netmd-js (GPL-2.0) through helper\netmd_helper.js. The experimental download (fetch with exploit: true;
+- Standard disc: done by netmd-js (GPL-2.0) through helper\netmd_helper.js. The patch download (fetch with exploit: true;
   exploit_probe only reads the firmware version) uses netmd-exploits 0.5.11 (CachedSectorBulkDownload with HiMDUnboundedReading,
   USBCodeExecution and WaitForDiscToStopSpinning) and takes its patches out again in a finally block. If the recorder is playing or paused (for example
   after the remote control was used), the app stops it before adding tracks.

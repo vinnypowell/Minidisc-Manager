@@ -5,7 +5,7 @@ filled LP disc does not fit back as SP: the tracks that do not fit can be spread
 
 Steps (the page calls them in this order):
   1. lpsp_read: every chosen track (those that stay on this disc and those that go to a second disc) is copied to LPSP_DIR as FLAC, checked
-     against the disc's playing time. All or nothing; nothing on the disc is touched. (An MZ-NH700 read with the experimental download needs
+     against the disc's playing time. All or nothing; nothing on the disc is touched. (An MZ-NH700 read with the patch download needs
      the cable unplugged and plugged in again afterwards, which the page asks for.)
   2. lpsp_run: tracks for the second disc are deleted from this disc first (their PC copy is checked, and it frees the room), then each track
      that stays is rewritten as SP in its own place: the SP version is written next to the original when the disc has room, otherwise after the
@@ -135,10 +135,10 @@ class LpToSpMixin:
             return {'error': 'Choose the LP2 / LP4 tracks to convert. The disc may have changed: reload it.'}
         bad = [by_number[n] for n in wanted if by_number[n]['how'] is None]
         if bad:
-            return {'error': ('This recorder can only send audio back with the experimental download: allow it, then try again.' if self._exploit_possible(index)
+            return {'error': ('This recorder can only send audio back with the patch download: allow it, then try again.' if self._exploit_possible(index)
                               else 'This recorder cannot send audio back, and the app has no saved copy of “%s”.' % bad[0]['title'])}
         if any(by_number[n]['how'] == 'patch' for n in wanted) and not use_exploit:
-            return {'error': 'Some tracks can only be read with the experimental download. Tick the box to allow it.', 'needExploit': True}
+            return {'error': 'Some tracks can only be read with the patch download. Tick the box to allow it.', 'needExploit': True}
         secs = sum(by_number[n]['seconds'] for n in wanted)
         os.makedirs(LPSP_DIR, exist_ok=True)
         if shutil.disk_usage(LPSP_DIR).free < secs * 5 * 1000 * 1000 / 60 * 1.3 + 300 * 1000 * 1000:

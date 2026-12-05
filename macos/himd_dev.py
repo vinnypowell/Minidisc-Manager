@@ -39,6 +39,12 @@ def _mass_storage(dev):
     return False
 
 
+def usb_port(dev):
+    """Where the recorder is plugged in, as "bus:port.port" ('' if unknown). The background service builds the same text."""
+    ports = getattr(dev, 'port_numbers', None)
+    return '%s:%s' % (dev.bus, '.'.join(str(p) for p in ports)) if ports else ''
+
+
 def find_devices():
     """Return open-able Hi-MD devices: list of (usb_device, label)."""
     found = []
@@ -244,7 +250,7 @@ if sys.platform == 'darwin':
                     pass
             self.sock, self.buf = None, b''
 
-        def call(self, cmd, args=None):
+        def call(self, cmd, args=None, usb_port=None):
             with self.lock:
                 for attempt in (0, 1):
                     if self.sock is None:
@@ -258,7 +264,10 @@ if sys.platform == 'darwin':
                         self.sock, self.buf = s, b''
                     try:
                         who = ' < '.join('%s:%d' % (f.name, f.lineno) for f in reversed(traceback.extract_stack(limit=9)[:-1][-6:]))      # which part of the app is asking (shown in the service log when it stops a read)
-                        self.sock.sendall((json.dumps({'t': 'run', 'cmd': cmd, 'args': args or {}, 'who': who}) + '\n').encode())
+                        request = {'t': 'run', 'cmd': cmd, 'args': args or {}, 'who': who}
+                        if usb_port:
+                            request['usb'] = usb_port
+                        self.sock.sendall((json.dumps(request) + '\n').encode())
                         while True:
                             while b'\n' not in self.buf:
                                 chunk = self.sock.recv(1 << 20)
@@ -280,6 +289,19 @@ if sys.platform == 'darwin':
             raise HiMDError('unreachable')
 
     _LINK = _ServiceLink()
+
+    def discard_staged():
+        """Asks the service to delete the tracks it staged for this app. Best effort, on a connection of its own."""
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(5)
+        try:
+            s.connect(SERVICE_SOCKET)
+            s.sendall((json.dumps({'t': 'run', 'cmd': 'discard', 'args': {}}) + chr(10)).encode())
+            s.recv(4096)
+        except OSError:
+            pass
+        finally:
+            s.close()
 
     def service_status():
         """The service's status, asked on a connection of its own, so it is answered even while a long request is running on the shared one."""
@@ -307,8 +329,11 @@ if sys.platform == 'darwin':
 
         _ctx = _NoResources()
 
-        def __init__(self, vendor, product):
+        def __init__(self, vendor, product, port=''):
             self.idVendor, self.idProduct, self.product = vendor, product, None
+            bus, _, ports = (port or '').partition(':')
+            self.bus = int(bus) if bus.isdigit() else 0
+            self.port_numbers = tuple(int(x) for x in ports.split('.') if x.isdigit())
 
     _find_devices_usb = find_devices
     _find_netmd_usb = find_netmd_devices
@@ -316,14 +341,14 @@ if sys.platform == 'darwin':
     def find_netmd_devices():
         """The standard-disc (NetMD) recorders, asked of the service like the Hi-MD ones."""
         try:
-            return [_Found(d['vendorId'], d['productId']) for d in _LINK.call('devices').get('netmd', [])]
+            return [_Found(d['vendorId'], d['productId'], d.get('port')) for d in _LINK.call('devices').get('netmd', [])]
         except HiMDError:
             return _find_netmd_usb()
 
     def find_devices():
         """The Hi-MD recorders, asked of the service (another program cannot even see a recorder the service holds)."""
         try:
-            return [_Found(d['vendorId'], d['productId']) for d in _LINK.call('devices')['devices']]
+            return [_Found(d['vendorId'], d['productId'], d.get('port')) for d in _LINK.call('devices')['devices']]
         except HiMDError:
             return _find_devices_usb()                      # service not running: the app then reports that when it tries to open one
 
@@ -334,11 +359,11 @@ if sys.platform == 'darwin':
             self.block_size = 2048
 
         def reset(self):
-            _LINK.call('scsi_reset')
+            _LINK.call('scsi_reset', usb_port=usb_port(self.dev))
 
         def scsi(self, cdb, length=0, timeout=5000, data_out=None):
             args = {'cdb': bytes(cdb).hex(), 'length': length, 'timeout': timeout}
             if data_out is not None:
                 args['out'] = base64.b64encode(bytes(data_out)).decode()
-            r = _LINK.call('scsi', args)
+            r = _LINK.call('scsi', args, usb_port=usb_port(self.dev))
             return base64.b64decode(r['data']), r['status']

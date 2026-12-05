@@ -30,6 +30,7 @@ import backup_data
 import catalogue
 import cd_audio
 import clone_disc
+import disc_copy
 import disc_package
 import convert_disc
 import app_settings
@@ -71,7 +72,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.51.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.52.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -140,7 +141,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -156,6 +157,8 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         self._token = secrets.token_urlsafe(8)
         self._disc_key = None
         self._netmd_from = 0           # self._devices[i] for i >= this is a NetMD recorder (a standard disc is inside)
+        self._target = ''              # USB position of the recorder the page has loaded; the helpers open that one only
+        self._saw_two = False          # two recorders have been connected at once since the program started
         self._loaded_netmd = False     # the recorder the page has loaded holds a standard disc
         self._netmd_sig = None
         self._preview_dir = None    # the short 'what was read' previews of the last Identify run
@@ -167,6 +170,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         self._yoto_init()              # Yoto sign-in and state (yoto_disc.py)
         self._edit_init()              # split / combine editor state (edit_tracks.py)
         self._clone_init()             # disc clone state (clone_disc.py)
+        self._disc_copy_init()         # clears anything a copy between recorders left behind (disc_copy.py)
         self._save_init()              # save-to-PC state (save_pc.py)
         self._site_init()              # the streaming-site recorder windows (site_record.py)
         self._ly_init()                # lyrics of tracks (lyrics.py)
@@ -201,10 +205,19 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 self._devices = []
                 self._netmd_from = 0
                 return {'error': 'USB scan failed: %s' % exc, 'devices': []}
-            return {'devices': [
-                {'index': i, 'name': self._device_name(i), 'mode': 'netmd' if self._is_netmd(i) else 'himd',
-                 'usb': '%04X:%04X' % (d.idVendor, d.idProduct)}
-                for i, d in enumerate(self._devices)]}
+            listed = [{'index': i, 'name': self._device_name(i), 'mode': 'netmd' if self._is_netmd(i) else 'himd',
+                       'usb': '%04X:%04X' % (d.idVendor, d.idProduct)}
+                      for i, d in enumerate(self._devices)]
+            ports = [himd_dev.usb_port(d) for d in self._devices]
+            names = [e['name'] for e in listed]
+            for e, port in zip(listed, ports):
+                if names.count(e['name']) > 1:                       # two of the same model: say which socket
+                    e['name'] += ' · USB port %s' % port.split(':', 1)[1]
+            if len(listed) > 1:
+                self._saw_two = True
+            selected = ports.index(self._target) if self._target in ports else None
+            # lost: the recorder in use is missing and the others must not be taken for it while a job is running
+            return {'devices': listed, 'selected': selected, 'lost': bool(self._target and selected is None and self._saw_two)}
 
     def _is_netmd(self, index):
         return int(index) >= self._netmd_from
@@ -214,7 +227,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         return self._devices[int(index)].idProduct in FETCH_PIDS
 
     def _exploit_possible(self, index):
-        """A recorder that cannot send audio back by itself but may take the experimental download (the helper checks its firmware)."""
+        """A recorder that cannot send audio back by itself but may take the patch download (the helper checks its firmware)."""
         pid = self._devices[int(index)].idProduct
         return pid in EXPLOIT_PIDS and pid not in FETCH_PIDS and bool(self._app_setting('allowPatch'))
 
@@ -247,6 +260,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
                 usb_dev = self._devices[int(index)]
             except (IndexError, ValueError):
                 return {'error': 'That recorder is no longer connected. Press rescan.'}
+            self._target = himd_dev.usb_port(usb_dev)            # from here on the helpers open this recorder only
             self._loaded_netmd = self._is_netmd(index)
             if self._loaded_netmd:
                 return self._load_netmd(usb_dev)
@@ -494,6 +508,9 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
             except usb.core.USBError:
                 pass
         env = dict(os.environ)
+        env.pop('MDM_USB', None)
+        if self._target:
+            env['MDM_USB'] = self._target
         if helper == NETMD_HELPER and cmd in catalogue.NETMD_WRITES:
             self._netmd_wrote = True                  # the catalogue then treats the next load of this standard disc as the same disc, changed
         what = '%s %s%s' % ('NetMD' if helper == NETMD_HELPER else 'Hi-MD', cmd, ' ' + str(args['action']) if args.get('action') else '')
@@ -1055,11 +1072,13 @@ def main():
             pass
     api._cast_copies_tidy()
     _sweep_temp()                                                       # working copies an earlier run left behind (a crash, or the program closed from outside)
+    discard = getattr(himd_dev, 'discard_staged', lambda: None)         # macOS: tracks the background service staged for this app
+    discard()
 
     def cleanup():                                                      # every step on its own, so one failing step cannot skip the rest
         for step in (api._cancel_extract, api.stop_cast, api._edit_prep_clear, api._preview_clear, lambda: shutil.rmtree(PLAY_DIR, ignore_errors=True),
                      lambda: [r.stop() for r in list(api._recs.values())], lambda: shutil.rmtree(BC_DIR, ignore_errors=True),
-                     lambda: shutil.rmtree(REC_DIR, ignore_errors=True), api.presplit_clear):          # recordings live only until the program is closed
+                     lambda: shutil.rmtree(REC_DIR, ignore_errors=True), api.presplit_clear, discard):          # recordings live only until the program is closed
             try:
                 step()
             except Exception:

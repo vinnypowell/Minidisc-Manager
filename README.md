@@ -2,12 +2,13 @@
 
 A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.51.0 (Windows) · 0.51.0 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.52.0 (Windows) · 0.52.0 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.52.0:** new on macOS: **two recorders**, as on Windows since 0.51.0: with two connected only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other. Windows and macOS: the temporary firmware patch that lets an MZ-NH600 / NH700 / NH800 send a standard disc's audio back is now used by itself wherever it is needed, with nothing to tick (switch it off in Settings if you do not want it). Fix: the headings and tabs of the Disc Management, Disc Conversion and Disc Extras cards (seen squeezed on a Mac).
 - **0.51.0:** new (Windows): **two recorders**. With two connected, only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other (Hi-MD exactly as stored, spatial files included; standard disc to standard disc, where SP is encoded again). Also: a plain message when a recorder has no WinUSB driver; and on Windows and macOS, Stop ends the read of the next spatial track, files left on a disc that was emptied on the recorder can be removed, and the MZ-NH600 is listed once and can use the experimental download. The extra logging of 0.50.6 is off again.
 - **0.50.6:** full-size NetMD decks (Sony MDS-JB980, JE780, NT1): the program no longer waits without end for an answer the deck does not give (not yet confirmed on a deck); that version also wrote a detailed log to help find faults; and the **3D Prints** menu now has eight files, adding HMSA Opus 7.1 rack lettering.
 - **0.50.5:** looking up track names for a video file now also works for editions with a different number of tracks: the chapter lengths are matched to the track lengths of the closest releases, chapters with no match are left blank, and a list of releases lets you choose one by hand.

@@ -72,7 +72,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.51.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.52.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -227,7 +227,7 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
         return self._devices[int(index)].idProduct in FETCH_PIDS
 
     def _exploit_possible(self, index):
-        """A recorder that cannot send audio back by itself but may take the experimental download (the helper checks its firmware)."""
+        """A recorder that cannot send audio back by itself but may take the patch download (the helper checks its firmware)."""
         pid = self._devices[int(index)].idProduct
         return pid in EXPLOIT_PIDS and pid not in FETCH_PIDS and bool(self._app_setting('allowPatch'))
 

@@ -5,7 +5,7 @@ A standard disc has no command to cut or join a track, so the track is read to t
 back as NEW tracks, which are then moved next to the originals. The originals are not touched: the page offers to delete them afterwards.
   - SP: the recorder only takes raw sound and encodes it itself, so the audio is decoded and encoded once more (one generation of loss).
   - LP2 / LP4: written the way "Add tracks" writes them (encoded on the PC), so also one more generation.
-Reading a track back works on an MZ-RH1 directly, on a Hi-MD recorder such as the MZ-NH700 with the opt-in experimental download (one track
+Reading a track back works on an MZ-RH1 directly, on a Hi-MD recorder such as the MZ-NH700 with the patch download (one track
 per run), or from the copy this app saved when it added the track."""
 import os
 import secrets
@@ -43,7 +43,7 @@ class NetMdEditMixin:
         tell = self._edit_tell
         how = self._netmd_can_read(index, t, use_exploit)
         if how is None:
-            why = ('This recorder can only send audio back with the experimental download: allow it, then try again.' if self._exploit_possible(index)
+            why = ('This recorder can only send audio back with the patch download: allow it, then try again.' if self._exploit_possible(index)
                    else 'This recorder cannot send audio back, and the app has no saved copy of “%s”.' % label)
             return None, why
         tell(phase='reading', n=n, count=count, name=label, done=0, total=0)
@@ -93,7 +93,7 @@ class NetMdEditMixin:
             return {'error': 'Only stereo SP, LP2 or LP4 tracks can be split.'}
         if self._netmd_can_read(index, t, use_exploit) is None:
             if self._exploit_possible(index):
-                return {'needPatch': True, 'error': 'This recorder can only send audio back with the experimental download.'}
+                return {'needPatch': True, 'error': 'This recorder can only send audio back with the patch download.'}
             return {'error': 'This recorder cannot send audio back, and the app has no saved copy of this track, so it cannot be split.'}
         self._edit_prep_clear()
         self._edit_cancel = False
@@ -141,10 +141,10 @@ class NetMdEditMixin:
         prep = self._edit_prep if (op == 'split' and self._edit_prep and params.get('prepared') == self._edit_prep.get('name')) else None
         unreadable = [t for t in tracks if self._netmd_can_read(index, t, use_exploit) is None]
         if unreadable and not prep:
-            return {'error': ('This recorder can only send audio back with the experimental download: allow it, then try again.' if self._exploit_possible(index)
+            return {'error': ('This recorder can only send audio back with the patch download: allow it, then try again.' if self._exploit_possible(index)
                               else 'This recorder cannot send audio back, and the app has no saved copy of “%s”.' % name(unreadable[0]))}
         if not prep and self._exploit_possible(index) and not self._can_fetch(index) and sum(1 for t in tracks if self._netmd_can_read(index, t, use_exploit) == 'patch') > 1:
-            return {'error': 'On this recorder the experimental download reads one track at a time. Do this with one track, or with tracks the app saved copies of.'}
+            return {'error': 'On this recorder the patch download reads one track at a time. Do this with one track, or with tracks the app saved copies of.'}
         if op == 'split':
             if len(tracks) != 1:
                 return {'error': 'Choose one track to split.'}

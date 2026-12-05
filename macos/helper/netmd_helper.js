@@ -482,7 +482,7 @@ const commands = {
     // PCM, so the recorder encodes it as SP again (one more generation; a mono track becomes stereo). LP2 / LP4: the ATRAC3 frames are
     // sent exactly as they were, nothing is decoded or encoded. rawTitle / rawTitleW: the source disc's titles as stored (they carry
     // the group ranges), written at the end so the disc name and the groups come across too.
-    async upload_clone({ tracks, rawTitle = null, rawTitleW = null }) {
+    async upload_clone({ tracks, rawTitle = null, rawTitleW = null, append = false }) {
         for (const t of tracks) {
             if (t.codec === 'SP' ? t.kind !== 'aea' : !(FORMATS[t.codec.toLowerCase()] && t.kind === 'atrac3wav')) throw new Error('Track "' + t.title + '" is not in a format that can be written back.');
             if (!fs.existsSync(t.file)) throw new Error('The saved audio for "' + t.title + '" is missing.');
@@ -491,18 +491,19 @@ const commands = {
         const iface = await openDevice();
         const disc = await listDisc(iface);
         if (disc.writeProtected) throw new Error('The disc is write-protected.');
-        if (disc.trackCount !== 0) throw new Error('The disc is not empty.');
+        if (!append && disc.trackCount !== 0) throw new Error('The disc is not empty.');
         const need = tracks.reduce((n, t) => n + unitsFor(t), 0);
         if (need * 1.01 + 2 * UNITS_PER_SECOND > disc.left) throw new Error('The saved tracks do not fit on this disc.');
         await makeIdle(iface);
         for (let n = 0; n < tracks.length; n++) {
             const t = tracks[n], name = t.title;
-            let wire, raw, temp = null;
+            let wire, raw, temp = null, tempDir = null;
             try {
                 if (t.codec === 'SP') {
-                    temp = path.join(os.tmpdir(), 'mdm-clone-' + process.pid + '-' + n + '.wav');
+                    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mdm-clone-'));
+                    temp = path.join(tempDir, 'sp.wav');
                     await say({ event: 'encoding', file: n, name, format: 'decode' });
-                    require('child_process').execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-i', t.file, '-vn', '-ar', '44100', '-ac', '2',
+                    require('child_process').execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'aea', '-i', t.file, '-vn', '-ar', '44100', '-ac', '2',
                         '-acodec', 'pcm_s16le', '-f', 'wav', temp], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
                     const buf = fs.readFileSync(temp), d = parseWav(buf);
                     const len = d.length - (d.length % 4);
@@ -528,11 +529,11 @@ const commands = {
                     await worker.terminate();
                 }
             } finally {
-                if (temp) { try { fs.unlinkSync(temp); } catch (e) { /* already gone */ } }
+                if (tempDir) { try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch (e) { /* already gone */ } }
             }
         }
-        if (rawTitle) await iface.setDiscTitle(rawTitle);
-        if (rawTitleW) await iface.setDiscTitle(rawTitleW, true);
+        if (rawTitle && !append) await iface.setDiscTitle(rawTitle);
+        if (rawTitleW && !append) await iface.setDiscTitle(rawTitleW, true);
         return { added: tracks.length };
     },
 

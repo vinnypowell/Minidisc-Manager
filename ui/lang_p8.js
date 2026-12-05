@@ -296,10 +296,10 @@ I18N.add(
 "Er is niet genoeg vrije ruimte op deze pc om een kopie van de disc te bewaren."
 ],
 [
-"Some tracks can only be read with the experimental download. Tick the box to allow it.",
-"Certaines pistes ne peuvent être lues qu’avec le téléchargement expérimental. Cochez la case pour l’autoriser.",
-"Manche Titel können nur mit dem experimentellen Download gelesen werden. Aktivieren Sie das Kästchen, um ihn zu erlauben.",
-"Sommige nummers kunnen alleen met de experimentele download worden gelezen. Vink het vakje aan om dit toe te staan."
+"Some tracks can only be read with the patch download. Tick the box to allow it.",
+"Certaines pistes ne peuvent être lues qu’avec le téléchargement par patch. Cochez la case pour l’autoriser.",
+"Manche Titel können nur mit dem Patch-Download gelesen werden. Aktivieren Sie das Kästchen, um ihn zu erlauben.",
+"Sommige nummers kunnen alleen met de patchdownload worden gelezen. Vink het vakje aan om dit toe te staan."
 ],
 [
 "Track {x1} ({x2}) could not be saved: {x3}",
@@ -1766,10 +1766,10 @@ I18N.add(
 "De van de recorder gelezen LP-audio is geen WAV-bestand."
 ],
 [
-"This recorder cannot send audio back, so it cannot read this disc. Use an MZ-RH1, or a Hi-MD recorder such as the MZ-NH700 with the experimental download.",
-"Cet enregistreur ne peut pas renvoyer l’audio, il ne peut donc pas lire ce disque. Utilisez un MZ-RH1, ou un enregistreur Hi-MD comme le MZ-NH700 avec le téléchargement expérimental.",
-"Dieser Recorder kann kein Audio zurücksenden und diese Disc daher nicht lesen. Verwenden Sie einen MZ-RH1 oder einen Hi-MD-Recorder wie den MZ-NH700 mit dem experimentellen Download.",
-"Deze recorder kan geen audio terugsturen en kan deze disc dus niet lezen. Gebruik een MZ-RH1, of een Hi-MD-recorder zoals de MZ-NH700 met de experimentele download."
+"This recorder cannot send audio back, so it cannot read this disc. Use an MZ-RH1, or a Hi-MD recorder such as the MZ-NH700 with the patch download.",
+"Cet enregistreur ne peut pas renvoyer l’audio, il ne peut donc pas lire ce disque. Utilisez un MZ-RH1, ou un enregistreur Hi-MD comme le MZ-NH700 avec le téléchargement par patch.",
+"Dieser Recorder kann kein Audio zurücksenden und diese Disc daher nicht lesen. Verwenden Sie einen MZ-RH1 oder einen Hi-MD-Recorder wie den MZ-NH700 mit dem Patch-Download.",
+"Deze recorder kan geen audio terugsturen en kan deze disc dus niet lezen. Gebruik een MZ-RH1, of een Hi-MD-recorder zoals de MZ-NH700 met de patchdownload."
 ],
 [
 "Track {x1} is mono LP or another format this app cannot copy, so the disc cannot be cloned.",
@@ -1778,10 +1778,10 @@ I18N.add(
 "Nummer {x1} is mono-LP of een ander formaat dat dit programma niet kan kopiëren, dus de disc kan niet worden gekloond."
 ],
 [
-"This recorder can only be read with the experimental download. Tick the box to allow it.",
-"Cet enregistreur ne peut être lu qu’avec le téléchargement expérimental. Cochez la case pour l’autoriser.",
-"Dieser Recorder kann nur mit dem experimentellen Download gelesen werden. Aktivieren Sie das Kästchen, um ihn zu erlauben.",
-"Deze recorder kan alleen met de experimentele download worden gelezen. Vink het vakje aan om dit toe te staan."
+"This recorder can only be read with the patch download. Tick the box to allow it.",
+"Cet enregistreur ne peut être lu qu’avec le téléchargement par patch. Cochez la case pour l’autoriser.",
+"Dieser Recorder kann nur mit dem Patch-Download gelesen werden. Aktivieren Sie das Kästchen, um ihn zu erlauben.",
+"Deze recorder kan alleen met de patchdownload worden gelezen. Vink het vakje aan om dit toe te staan."
 ],
 [
 "There is no saved copy of a disc to write.",
@@ -1994,10 +1994,10 @@ I18N.add(
 "Deze nummers hebben verschillende opnamemodi (SP, LP2, LP4), dus ze kunnen niet worden {x1}. {x2} nummers van één modus."
 ],
 [
-"On this recorder the experimental download reads one track at a time. Do this with one track, or with tracks the app saved copies of.",
-"Sur cet enregistreur, le téléchargement expérimental lit une piste à la fois. Faites-le avec une seule piste, ou avec des pistes dont le programme a des copies enregistrées.",
-"Bei diesem Recorder liest der experimentelle Download einen Titel nach dem anderen. Tun Sie das mit einem Titel oder mit Titeln, von denen das Programm gespeicherte Kopien hat.",
-"Op deze recorder leest de experimentele download één nummer tegelijk. Doe dit met één nummer, of met nummers waarvan het programma opgeslagen kopieën heeft."
+"On this recorder the patch download reads one track at a time. Do this with one track, or with tracks the app saved copies of.",
+"Sur cet enregistreur, le téléchargement par patch lit une piste à la fois. Faites-le avec une seule piste, ou avec des pistes dont le programme a des copies enregistrées.",
+"Bei diesem Recorder liest der Patch-Download einen Titel nach dem anderen. Tun Sie das mit einem Titel oder mit Titeln, von denen das Programm gespeicherte Kopien hat.",
+"Op deze recorder leest de patchdownload één nummer tegelijk. Doe dit met één nummer, of met nummers waarvan het programma opgeslagen kopieën heeft."
 ],
 [
 "The new track would be longer than a disc can hold in this mode.",
@@ -2012,10 +2012,10 @@ I18N.add(
 "{x1} Het origineel was al van de disc verwijderd, maar er gaat niets verloren: de geknipte delen staan in {x2} (sleep ze met Nummers van de pc toevoegen naar de disc) en een kopie van het hele origineel staat in Opgeslagen kopieën."
 ],
 [
-"This recorder can only send audio back with the experimental download.",
-"Cet enregistreur ne peut renvoyer l’audio qu’avec le téléchargement expérimental.",
-"Dieser Recorder kann Audio nur mit dem experimentellen Download zurücksenden.",
-"Deze recorder kan audio alleen met de experimentele download terugsturen."
+"This recorder can only send audio back with the patch download.",
+"Cet enregistreur ne peut renvoyer l’audio qu’avec le téléchargement par patch.",
+"Dieser Recorder kann Audio nur mit dem Patch-Download zurücksenden.",
+"Deze recorder kan audio alleen met de patchdownload terugsturen."
 ],
 [
 "{x1} Your original track{x2} not changed.",

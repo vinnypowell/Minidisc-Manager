@@ -164,7 +164,7 @@ class DiscToolsMixin:
     def _reconnect(self, index, tries=10):
         """Opens the recorder again after the helper used it. A secure session renames the disc's files and the
         recorder can be busy, or show up as a new USB device, for a few seconds afterwards: wait and look again."""
-        want = self._devices[index].idProduct if index < len(self._devices) else None
+        want = himd_dev.usb_port(self._devices[index]) if index < len(self._devices) else self._target
         last = None
         for attempt in range(tries):
             if attempt:
@@ -172,13 +172,13 @@ class DiscToolsMixin:
             try:
                 self._release_devices()                # a second open handle would be refused (Errno 13)
                 found = himd_dev.find_devices()
-                dev_obj = next((d for d in found if want is None or d.idProduct == want), None)
+                dev_obj = next((d for d in found if himd_dev.usb_port(d) == want), None)      # the same socket, never another recorder
                 if dev_obj is None:
                     raise himd_dev.HiMDError('The recorder is not showing up on USB yet.')
                 dev = himd_dev.Device(dev_obj)
                 dev.capacity()
                 dev.wait_ready()
-                self._devices = found
+                self._devices[index] = dev_obj           # only this entry: the other recorders keep their places in the list
                 return dev
             except (usb.core.USBError, himd_dev.HiMDError) as exc:
                 last = exc
@@ -364,6 +364,8 @@ class DiscToolsMixin:
             usb_dev = self._devices[index]
         except (IndexError, ValueError):
             return {'error': 'That recorder is no longer connected. Press rescan.'}
+        if self._target and himd_dev.usb_port(usb_dev) != self._target:
+            return {'error': 'The recorder selected for formatting is not the one that was loaded. Nothing was erased. Press rescan.'}
         netmd = self._is_netmd(index)
         if mode not in (('standard', 'himd') if netmd else ('reformat',)):
             return {'error': 'That format is not available for this disc.'}
@@ -397,7 +399,7 @@ class DiscToolsMixin:
             while time.time() < deadline and not back:
                 time.sleep(2)
                 try:
-                    back = bool(himd_dev.find_devices())
+                    back = any(himd_dev.usb_port(d) == self._target for d in himd_dev.find_devices())      # this recorder, not another Hi-MD one
                 except Exception:
                     back = False
             if not back:

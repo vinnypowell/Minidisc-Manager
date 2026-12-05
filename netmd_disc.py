@@ -37,7 +37,7 @@ class NetMdMixin:
         can = self._can_fetch(index)
         exp = (not can) and self._exploit_possible(index)
         if not (can or exp):
-            return {'error': 'This recorder cannot send audio back, so it cannot read this disc. Use an MZ-RH1, or a Hi-MD recorder such as the MZ-NH700 with the experimental download.'}
+            return {'error': 'This recorder cannot send audio back, so it cannot read this disc. Use an MZ-RH1, or a Hi-MD recorder such as the MZ-NH700 with the patch download.'}
         bad = [t['number'] for t in tracks if t['codec'].split(' ')[0] not in ('SP', 'LP2', 'LP4') or (t['codec'] != 'SP' and t['codec'].endswith('mono'))]
         if bad:
             return {'error': 'Track %s is mono LP or another format this app cannot copy, so the disc cannot be cloned.' % ', '.join(map(str, bad))}
@@ -108,7 +108,7 @@ class NetMdMixin:
         if not plan['fits']:
             return {'error': 'There is not enough free space on this PC to hold a copy of the disc.'}
         if plan['needsExploit'] and not use_exploit:
-            return {'error': 'This recorder can only be read with the experimental download. Tick the box to allow it.', 'needExploit': True}
+            return {'error': 'This recorder can only be read with the patch download. Tick the box to allow it.', 'needExploit': True}
         exploit = bool(plan['needsExploit'])
         self._clone_cancel = False
         self._drop_cache()
