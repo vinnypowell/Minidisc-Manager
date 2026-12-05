@@ -188,7 +188,7 @@ class AlbumMixin:
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
         sv = {'key': 'album-' + vname, 'name': vname, 'format': 'm4a', 'path': vpath, 'total': os.path.getsize(vpath), 'mime': 'audio/mp4', 'done': True,
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
-        self._cast_note(path, vpath)
+        self._cast_note(path, vpath, label='Album video: %s (%d tracks)' % (shots[0]['album'] or shots[0]['title'], len(shots)))
         self._streams[name], self._streams[vname] = st, sv
         alb = {'cfg': (self._disc_key, lyrics_on, font), 'numbers': list(numbers), 'offs': {n: cum[i] for i, n in enumerate(numbers)},
                'durs': {n: durs[i] for i, n in enumerate(numbers)}, 'name': name, 'viz_url': self._play_reply(sv)['url'], 'total': cum[-1]}

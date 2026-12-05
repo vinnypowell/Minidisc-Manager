@@ -37,16 +37,6 @@ class LpToSpMixin:
         mono = [t['number'] for t in tracks if str(t.get('codec', '')).startswith('LP') and t.get('codec') not in RATIO]
         return ok, mono
 
-    def lpsp_status(self, index):
-        """Cheap, reads nothing from the recorder: how many tracks of the loaded standard disc are LP2 / LP4 (the page shows a note when > 0)."""
-        try:
-            if not self._is_netmd(int(index)):
-                return {'lp': 0}
-        except (IndexError, ValueError):
-            return {'lp': 0}
-        ok, mono = self._lpsp_tracks()
-        return {'lp': len(ok), 'mono': len(mono)}
-
     def lpsp_plan(self, index):
         """Says which LP tracks can be converted and how much room there is. Reads the track list only."""
         try:

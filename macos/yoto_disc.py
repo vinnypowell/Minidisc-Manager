@@ -6,7 +6,7 @@ import tempfile
 import webbrowser
 
 import yoto
-from mdm_paths import FFMPEG_EXE, HERE, USER_DIR
+from mdm_paths import FFMPEG_EXE, USER_DIR
 
 
 class YotoMixin:

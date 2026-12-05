@@ -22,8 +22,9 @@ FIRST RUN
   5. A standard MiniDisc (not Hi-MD) is only seen if the recorder is plugged in WITH the disc already inside it.
 
 BACK UP FIRST
-  MiniDisc Manager can write to and erase MiniDiscs. It has only been tried on a Sony MZ-NH700 and an MZ-RH1, and a disc can be left
-  unplayable if a write is interrupted. Copy any recordings you cannot replace to your PC before editing a disc, and do not unplug
+  MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and
+  other users have tested it with the Sony MDS-JB980 deck. A disc can be left unplayable if a write is interrupted. Copy any
+  recordings you cannot replace to your PC before editing a disc, and do not unplug
   the recorder while the program says it is working.
 
 WHAT IT CAN DO  (README.txt has the full details of every function)

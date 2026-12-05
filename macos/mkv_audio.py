@@ -1,23 +1,37 @@
 """Audio from a video file you already have (MKV, M2TS ...): look at its audio streams and chapters, take the chosen stream out as one FLAC per chapter
 (or one file), name the tracks from an online release, and hand the files to the normal Add tracks screen (which makes the stereo version for the recorder
 and keeps a surround original as the spatial copy on a Hi-MD disc). Uses only the bundled ffmpeg; nothing is written to a disc here."""
+import atexit
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
 import webview
 
-from mdm_paths import HERE
+from mdm_paths import HERE, MKV_WORK
+import saved_data
 
 FFMPEG = os.path.join(HERE, 'runtime', 'ffmpeg' + ('.exe' if sys.platform == 'win32' else ''))
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-MKV_WORK = os.path.join(tempfile.gettempdir(), 'MiniDiscManager-mkv')       # cleared when the next extraction starts
+RATE = 1000                                                                 # of the throwaway copy that measures the progress
+_running = set()                                                            # the extractions in progress, so closing the program can stop them
+
+
+def stop_all():
+    """Stops every extraction: ffmpeg must not carry on by itself after the program is closed."""
+    for p in list(_running):
+        try:
+            p.kill()
+        except OSError:
+            pass
+
+
+atexit.register(stop_all)
 
 
 class RipError(Exception):
@@ -64,7 +78,7 @@ def extract(mkv, ordinal, spans, folder, tags, progress=None, cancel=None):
     spans: [{start, end, title}] (seconds); tags: {artist, album, year}. Returns [{path, title, number, seconds}]."""
     os.makedirs(folder, exist_ok=True)
     total = sum(s['end'] - s['start'] for s in spans) or 1
-    args, outs = ['-y', '-nostdin', '-loglevel', 'error', '-progress', 'pipe:1', '-i', mkv], []
+    args, outs = ['-y', '-nostdin', '-loglevel', 'error', '-i', mkv], []
     for i, s in enumerate(spans, 1):
         title = s.get('title') or 'Track %02d' % i
         path = os.path.join(folder, '%02d - %s.flac' % (i, _safe(title)))
@@ -77,22 +91,28 @@ def extract(mkv, ordinal, spans, folder, tags, progress=None, cancel=None):
         args += ['-map', '0:a:%d' % ordinal, '-ss', '%.3f' % s['start'], '-t', '%.3f' % (s['end'] - s['start']), '-map_metadata', '-1', '-map_chapters', '-1',
                  '-c:a', 'flac', '-compression_level', '5'] + meta + [path]
         outs.append({'path': path, 'title': title, 'number': i, 'seconds': s['end'] - s['start']})
-    p = subprocess.Popen([FFMPEG, '-hide_banner'] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', creationflags=NOWIN)
+    # ffmpeg's own progress report only reaches the length of one track when there is an output per track. So one more output sends a tiny
+    # mono copy of the whole job back here (RATE samples a second, 2 bytes each) and the bytes counted give the real position. It is thrown away.
+    end = max(s['end'] for s in spans) or total
+    args += ['-map', '0:a:%d' % ordinal, '-t', '%.3f' % end, '-ac', '1', '-ar', str(RATE), '-c:a', 'pcm_s16le', '-flush_packets', '1', '-f', 's16le', 'pipe:1']
+    p = subprocess.Popen([FFMPEG, '-hide_banner'] + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
     err = []
-    t = threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True)
+    t = threading.Thread(target=lambda: err.append(p.stderr.read().decode('utf-8', 'replace')), daemon=True)
     t.start()
-    last = 0.0
-    for line in p.stdout:
+    _running.add(p)
+    got, last = 0, 0.0
+    for block in iter(lambda: p.stdout.read1(65536), b''):
         if cancel is not None and cancel.is_set():
             p.kill()
+            _running.discard(p)
             raise RipError('Cancelled.')
-        m = re.match(r'out_time_(?:us|ms)=(\d+)', line)
-        if m and progress:
-            done = min(1.0, int(m.group(1)) / 1e6 / (spans[-1]['end'] or total))
-            if done - last >= 0.01:
-                last = done
-                progress(done, '')
+        got += len(block)
+        done = min(1.0, got / (2 * RATE) / end)
+        if progress and done - last >= 0.002:
+            last = done
+            progress(done, '')
     p.wait()
+    _running.discard(p)
     t.join(timeout=2)
     if p.returncode != 0:
         raise RipError('Could not take the audio out of the MKV: %s' % ((err[0] if err else '').strip().splitlines() or ['ffmpeg failed'])[-1])
@@ -296,9 +316,11 @@ class MkvAudioMixin:
         """opts: {path, ordinal, perChapter, artist, album, year, titles: [names], folder (optional: keep the audio files there)}. Returns {files: [{path, title, number, seconds}], channels}."""
         self._mk_state()
         self._mk_cancel.clear()
-        shutil.rmtree(MKV_WORK, ignore_errors=True)
+        for old in (os.listdir(MKV_WORK) if os.path.isdir(MKV_WORK) else []):       # earlier extractions go, unless ticked Keep
+            if 'video:' + old not in saved_data.kept():
+                shutil.rmtree(os.path.join(MKV_WORK, old), ignore_errors=True)
         mine = bool(opts.get('folder'))
-        folder = os.path.join(opts['folder'], _safe(opts.get('album') or 'Audio from video')) if mine else os.path.join(MKV_WORK, time.strftime('%H%M%S'))
+        folder = os.path.join(opts['folder'], _safe(opts.get('album') or 'Audio from video')) if mine else os.path.join(MKV_WORK, time.strftime('%Y%m%d-%H%M%S'))
         try:
             info = mkv_info(opts['path'])
             ordinal = int(opts.get('ordinal') or 0)

@@ -78,7 +78,16 @@ Groups (Hi-MD discs)
 - The top of the window stays put; only the track list scrolls (its column headings stay in view).
 - Player: a Stop button (ends playback and closes the player; pause keeps your place) and a Repeat button (off, all - the whole disc or
   group as "Play on" says - or one track; this PC only). Keys: Space play/pause, Left/Right back/forward 5 seconds (Shift: 15), S stop.
-- Time left: under Used / Free / Total, the free space as playing time - Hi-MD: PCM, Hi-SP, Hi-LP; standard disc: SP, LP2, LP4.
+- Click a track's slice of the disc picture for a window about it (number, length, format, room taken, artist, album, group, spatial
+  copy) with Play and "Draw the waveform". Drawing reads the track from the disc (playback stops; nothing is changed or kept on the PC);
+  a standard disc needs a saved copy or a recorder that can send audio back.
+- Disc picture colours: "Colour by" under the disc name chooses Track (each track its own colour) or Format (PCM, ATRAC3+, LP2, LP4,
+  MP3, SP ... each has its own colour, the same on every disc, with a key; each track is still its own slice). The choice is remembered.
+- Disc usage: Used / Free / Total and, on a Hi-MD disc, what takes the room (audio, tracks, lyrics, image, label, J-card, video,
+  spatial copies with the TIDY button, track list), in a list that folds; folded, the heading still shows how much is used.
+- Time left: under Disc usage, the free space as playing time, in groups (click the heading to fold it). Hi-MD: PCM; ATRAC3+ 352,
+  Hi-SP 256, Hi-LP 64 and 48 kbps; ATRAC3 LP2 and LP4; MP3 320, 256, 192 and 128 kbps; and a table of spatial copies (lossless and Opus
+  high / medium / low, for 5.1, 7.1 and 7.1.4: the surround file alone). Standard disc: SP, LP2, LP4.
 - Only the group records in the disc's track index change (never the audio); a copy of the old index is kept, so "Undo last change"
   puts the groups back. Deleting tracks renumbers the groups that lose tracks, and a group that loses all its tracks is removed.
 - Standard (SP / LP) discs keep their groups in the disc title; the group tools here do not change them yet.
@@ -91,9 +100,16 @@ Two kinds of disc
 
 What it does - both kinds of disc
 - Lists the connected recorders and shows the model, disc space and the track list.
-- Adds tracks: drag files onto the window, or press "Add tracks from PC...". A dry run (nothing written) shows what fits and what
+- Adds tracks: drag files or a whole folder onto the window, or press "Add tracks from PC...". A dry run (nothing written) shows what fits and what
   will happen, then you confirm. Every file in the list has a tick box: if they will not all fit, untick the ones to leave out (the
   fit check and the "needs" line are worked out again from the ticked files), or press "Untick files from the end until the rest fit".
+- Dropping a folder (an album, say) lists the audio files in it and in its sub-folders: each folder's files follow the track numbers in
+  their tags, or the file names when they do not all have one. One folder gives its name to the "new group" box (Hi-MD) and, when the
+  files have no album tag, to the album. Up to 254 files at a time. Formats: MP3, WAV, FLAC, M4A, MP4, AAC, OGG, OGA, Opus, WMA, AIFF,
+  DTS, DTS-HD, AC-3, E-AC-3, TrueHD, MLP, MKA, MKV, M2TS. The drop panel opens only for files dragged in from outside, and closes with
+  a mouse movement, a click or Esc.
+- Audio from a video file: the progress bar follows the whole file, and closing the program stops the extraction. Audio left in the
+  Temp folder is cleared at the next extraction unless Keep is ticked for it under "Saved copies...".
 - A long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split) can be split BEFORE it is added, instead of
   writing one long track and splitting it afterwards on the disc: add the file on its own and tick "This is one long recording: split it into
   tracks first" in the Add window. Paste or type the tracks, one per line, with each track's length (or its start time); if the file carries
@@ -463,10 +479,15 @@ Editing details, moving by dragging, and the catalogue (Hi-MD discs)
   moves make the changed disc replace its old entry, and a different set of tracks is a new entry. Blank discs are not kept.
   Nothing on a disc changes. Floating windows (the catalogue, the split editor, ...) have an X at the top right as well as a Close button.
 - Kept reads: on an MZ-NH700 a track read back with the patch download (for Identify or Split) is also kept as a saved copy, so Combine, Split and Identify can use it without reading the disc again; this is how Combine becomes available there for tracks the program did not write itself (identify or open Split on each track once, then tick them and Combine). 'Read from the disc, not the saved copy' replaces such a copy with a fresh read.
-- Saved copies...: when the program adds a track to a standard disc it keeps a FLAC copy in %LOCALAPPDATA%\MiniDiscManager\copies, so
-  Identify, split and combine need not read it back. A copy goes when you delete the track here, rename follows it, and formatting
-  a disc removes the copies of the tracks it erased. The Saved copies... button lists the leftovers (tracks that are no longer on the disc
-  in the recorder, for example removed on the recorder itself) and removes the ones you tick. Only files on this PC are deleted.
+- Saved copies...: shows everything the program keeps on this computer, with its size, date and folder: copies of standard-disc tracks,
+  files read or made for casting (disc by disc), audio taken out of video files, working copies of discs (clone, convert, LP to SP,
+  split, rescue), working files left over from adding spatial tracks, the speech recogniser, downloaded updates, and the safety
+  backups of disc indexes (view only). Tick items and press Remove ticked (you are asked first). Tick Keep on a copy, a casting file
+  or extracted audio and the program's own clean-ups leave it alone. Casting files made by earlier versions show a code name until
+  the window is opened with their disc loaded. Only files on this computer are deleted.
+- Copies of standard-disc tracks: when the program adds a track to a standard disc it keeps a FLAC copy in
+  %LOCALAPPDATA%\MiniDiscManager\copies, so Identify, split and combine need not read it back. A copy goes when you delete the track
+  here (unless kept), rename follows it, and formatting a disc removes the copies of the tracks it erased.
 
 Splitting and combining on a standard disc (SP / LP2 / LP4)
 - A standard disc has no command to cut or join a track (the recorder's own front-panel Divide / Combine edits the disc's table of
@@ -750,8 +771,8 @@ Spatial audio (HMSA): keeping the surround version of a track on a Hi-MD disc
   standard disc, which cannot hold one. The Codec column reads, for example, HMSA Lossless 5.1 or HMSA Opus 7.1.4, and the disc's
   "Time left" line shows how much 5.1 spatial audio would still fit.
 - What it does not do: no Dolby Atmos objects (an Atmos file gives its plain 5.1 / 7.1 core), no copy-protected tracks (the program
-  does not remove copy protection), no stereo-to-surround upmix, no surround on the recorder or on Sonos, and no 7.1 or height speakers
-  on a TV.
+  does not remove copy protection), no stereo-to-surround upmix, no surround on the recorder or on Sonos.
+  A 7.1 or 7.1.4 track is sent to a Google TV as Dolby Atmos, made by this program from its channels.
 - Tested: an MZ-NH700 with a Hi-MD disc (7.1.4 and 5.1 tracks, a lossless file, read back byte for byte, playing, removing, saving),
   and 5.1 surround to a Philips Google TV with a Sonos Arc Ultra, two Era 300 rear speakers and a Sub Mini. Not tested: listening in
   headphones, other TVs and soundbars, the MZ-RH1, other MiniDisc software reading such a disc, and the Clone / Convert / Split paths.
@@ -769,6 +790,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.53.0: NEW: drop a whole folder (an album) onto the window; the files are added in track order and the folder name is offered as the group name (Hi-MD). The drop panel now lists every format, opens only for files dragged in from outside and closes with a mouse movement, a click or Esc. NEW: click a track's slice of the disc picture for a window about it, with Play and "Draw the waveform". NEW: "Colour by: Track | Format" colours the disc picture by track or by recorded format, with a key. NEW: Disc usage and Time left are tidy lists that fold. Time left now covers every recording mode (ATRAC3+ 352 / 256 / 64 / 48, LP2, LP4, MP3 320 to 128, PCM) and spatial copies for 5.1, 7.1 and 7.1.4. NEW: "Saved copies..." shows everything the program keeps on the computer (track copies, casting files, extracted audio, working copies, downloads), with Keep and Remove for each item. Fix: taking the audio out of a long video file now shows real progress (it could look stuck and warn wrongly), and closing the program stops it. Fix: a message in the Identify window asked you to tick a box that no longer exists. "How it works" and the translations were brought up to date, with new topics for Recorder to recorder and Saved copies and data. Tidied: unused code removed, and old backup copies of a program file are no longer packed into the downloads.
 - 0.52.0: New on the Mac: TWO RECORDERS. With two connected, only the one chosen in the box at the top right is read and written, and Recording > Recorder to recorder copies ticked tracks from the disc in one to the end of the disc in the other (this was in the Windows version since 0.51.0). Changed (Windows and Mac): the temporary firmware patch that lets an MZ-NH600 / NH700 / NH800 send a standard disc's audio back is now used by itself wherever it is needed, with no box to tick; switch it off in Settings ("Use the temporary firmware patch") if you do not want it. You are still told when to unplug and replug the recorder. Fix: the Disc Management, Disc Conversion and Disc Extras cards use one column for their headings and tabs (a user saw them squeezed on a Mac). Mac: tracks the background service reads are deleted after a copy and when the program closes.
 - 0.51.0: NEW: TWO RECORDERS. With two recorders connected, the one chosen in the box at the top right is the only one the program reads and writes (it used to write to whichever it found first). NEW: Recording > Recorder to recorder copies the ticked tracks from the disc in one recorder to the end of the disc in the other (Hi-MD to Hi-MD exactly as stored, spatial files included; standard disc to standard disc, where SP is encoded again by the receiving recorder). Nothing is erased, and the temporary files on the PC are deleted afterwards. A recorder without the WinUSB driver now gets a plain message and the driver guide. Fix: pressing Stop while a spatial album plays on a TV now also ends the read of the next track, so the disc can be changed straight away. New: if a Hi-MD disc has no tracks left (erased on the recorder) but still holds files the program added, such as spatial audio, lyrics or the track list, the program shows how much room they take and offers to remove them. The extra logging of 0.50.6 is switched off again. The MZ-NH600 is no longer listed twice, and with a standard disc it can use the experimental download like the MZ-NH700.
 - 0.50.6: Full-size NetMD decks (Sony MDS-JB980, MDS-JE780, MDS-NT1): aimed at the program freezing soon after a disc loads. The program could wait for ever for an answer the deck never gave; it now looks for the answer every quarter second and gives up with a message after a time limit. It also no longer asks these decks for a firmware version, which they did not answer. Not yet confirmed on a deck. Detailed logging, in this version: the log file (app.log) now records each recorder operation and the messages exchanged with the recorder, button presses and errors, and what the program is doing when something takes too long. The log stays on your computer; it can contain track titles and file paths. Also: the 3D Prints menu now has eight files, adding HMSA Opus 7.1 lettering for the 10-disc and 20-disc racks.
@@ -1062,7 +1084,8 @@ Status (2026-10-21)
   picture. Clone and Split with spatial files were tested offline, not yet on a real disc.
 - 0.30.0 (2026-11-14): spatial audio (HMSA), see its chapter and SPATIAL-AUDIO.txt. Tested on an MZ-NH700 and, for 5.1 sound to a TV, on a Philips Google
   TV with a Sonos Arc Ultra; the headphone mix has not been listened to on headphones.
-- Tested on an MZ-NH700 and an MZ-RH1.
+- It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and other users have tested it with the Sony MDS-JB980
+  deck.
 - Hi-MD: disc reading, rename and undo, MP3 and WAV upload, MP3 / WAV / ATRAC delete, playback of PCM, MP3 and ATRAC. The
   recorders played the results afterwards.
 - Standard disc: add (WAV, MP3, FLAC) in SP, delete, rename, saved-copy playback (NH700), copy-back playback (RH1) and

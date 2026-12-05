@@ -141,16 +141,6 @@ def _crc16(data):
     return crc
 
 
-def _frames(buf):
-    i = 0
-    while i + 6 <= len(buf):
-        if buf[i] != 0x0B or buf[i + 1] != 0x77:
-            raise AtmosError('the encoder wrote an unexpected stream')
-        size = (((buf[i + 2] & 7) << 8 | buf[i + 3]) + 1) * 2
-        yield buf[i:i + size]
-        i += size
-
-
 def _graft(frame, cont, complexity):
     """A core frame -> an Atmos frame: header flag (addbsi), longer frame, the EMDF container in the auxdata field, new CRC."""
     s = bin(int.from_bytes(frame, 'big'))[2:].zfill(len(frame) * 8)

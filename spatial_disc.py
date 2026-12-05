@@ -421,7 +421,7 @@ class SpatialMixin:
         """_spatial_pull_inner, then the file is noted as one of this disc's saved copies (see cast_copies.py)."""
         path, err = self._spatial_pull_inner(track, raw)
         if path:
-            self._cast_note(path)
+            self._cast_note(path, label=' - '.join(x for x in (track.get('artist'), track.get('title')) if x))
         return path, err
 
     def _spatial_pull_inner(self, track, raw=False):

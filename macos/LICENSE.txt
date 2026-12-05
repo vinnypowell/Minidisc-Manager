@@ -34,7 +34,8 @@ The code written for MiniDisc Manager is split in two, because part of it runs t
 The two parts run as separate programs: the Python program starts the helper scripts as separate processes (runtime\node.exe) and
 exchanges text messages with them.
 
-No warranty. MiniDisc Manager can write to and erase MiniDiscs. It has been tested on a Sony MZ-NH700 and an MZ-RH1 only. Copy any
+No warranty. MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and
+MZ-RH1, and other users have tested it with the Sony MDS-JB980 deck. Copy any
 recordings you cannot replace to your PC before editing a disc. Use it at your own risk.
 
 MiniDisc Manager is not affiliated with, authorised or endorsed by Sony or Sonos. "Sony", "MiniDisc", "Hi-MD", "NetMD", "ATRAC"

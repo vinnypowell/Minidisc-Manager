@@ -18,7 +18,7 @@ import himd_fs
 import spatial
 import usb.util
 from mdm_common import own_copy, wav_data_bytes, wav_header
-from mdm_paths import FFMPEG_EXE, HERE, NETMD_HELPER, SPLIT_DIR
+from mdm_paths import FFMPEG_EXE, NETMD_HELPER, SPLIT_DIR
 
 
 class EditMixin:

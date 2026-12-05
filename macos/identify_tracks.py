@@ -9,7 +9,7 @@ import tempfile
 import time
 
 import cdrip
-from mdm_paths import COPIES_DIR, FFMPEG_EXE, HERE, NETMD_HELPER, USER_DIR
+from mdm_paths import COPIES_DIR, FFMPEG_EXE, NETMD_HELPER, USER_DIR
 
 
 class IdentifyMixin:

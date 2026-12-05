@@ -19,7 +19,7 @@ except Exception:                                    # pragma: no cover
 
 import mediaserver
 import sonos
-from mdm_paths import APPDATA, FFMPEG_EXE, HERE, PLAY_DIR, h264_args, ui_font
+from mdm_paths import APPDATA, FFMPEG_EXE, PLAY_DIR, h264_args, ui_font
 
 
 class CastMixin:

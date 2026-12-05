@@ -63,7 +63,7 @@ I18N.add([
   ["Lossless (recommended)", "Sin pérdidas (recomendado)"],
   ["Lossless: the ATRAC frames are copied exactly as they are on the disc, so there is no quality loss and no re-encoding.", "Sin pérdidas: las tramas ATRAC se copian exactamente como están en el disco, así que no hay pérdida de calidad ni recodificación."],
   ["MD warmth (softer highs)", "Calidez MD (agudos más suaves)"],
-  ["MiniDisc Manager can write to and erase MiniDiscs. It has only been tried on a Sony MZ-NH700 and an MZ-RH1, and a disc can be left unplayable if a write is interrupted.", "MiniDisc Manager puede escribir y borrar MiniDiscs. Solo se ha probado en una Sony MZ-NH700 y una MZ-RH1, y un disco puede quedar sin poder reproducirse si se interrumpe una escritura."],
+  ["MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and other users have tested it with the Sony MDS-JB980 deck. A disc can be left unplayable if a write is interrupted.", "MiniDisc Manager puede escribir y borrar MiniDiscs. Se ha probado sobre todo en las Sony MZ-NH700, MZ-NH600 y MZ-RH1, y otros usuarios lo han probado con la platina Sony MDS-JB980. Un disco puede quedar sin poder reproducirse si se interrumpe una escritura."],
   ["Mono LP track", "Pista LP mono"],
   ["Name for a preset", "Nombre del preajuste"],
   ["Names written to the disc.", "Nombres escritos en el disco."],

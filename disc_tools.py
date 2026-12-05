@@ -21,22 +21,6 @@ from mdm_paths import BACKUP_DIR, COPIES_DIR, NETMD_HELPER, RECORDER_PHOTOS
 
 
 class DiscToolsMixin:
-    def copies_list(self):
-        """The PC copies kept of tracks added to standard discs (what makes Identify, split and combine skip reading them back).
-        `onDisc`: matches a track of the disc loaded now."""
-        here = {(t['title'], t['seconds']) for t in (getattr(self, '_tracks', None) or [])}
-        out, total = [], 0
-        for c in self._copy_index():
-            path = os.path.join(COPIES_DIR, c['id'] + '.flac')
-            try:
-                size = os.path.getsize(path)
-            except OSError:
-                continue                                                       # the file is gone: nothing to show
-            total += size
-            out.append({'id': c['id'], 'title': c['title'], 'seconds': c['seconds'], 'size': size,
-                        'onDisc': any(t == c['title'] and abs(s - c['seconds']) <= 1 for t, s in here)})
-        return {'copies': out, 'bytes': total}
-
     def copies_remove(self, ids):
         """Deletes the chosen PC copies (the disc is not touched; a track whose copy is gone is simply read from the recorder again)."""
         gone = {str(i) for i in (ids or [])}
@@ -53,7 +37,7 @@ class DiscToolsMixin:
             self._write_copy_index(keep)
         except OSError as exc:
             return {'error': str(exc)}
-        return self.copies_list()
+        return {'ok': True}
 
     @staticmethod
     def _audio_samples(fs, disc, positions):

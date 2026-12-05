@@ -230,7 +230,3 @@ class PodcastMixin:
         except Exception as exc:
             self.log('podcast_download failed: %r' % (exc,))
             return {'error': 'Could not download "%s": %s' % (title, exc)}
-
-    def podcast_clear(self):
-        clear()
-        return {'ok': True}

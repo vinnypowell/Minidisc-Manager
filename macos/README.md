@@ -1,11 +1,13 @@
-# MiniDisc Manager for macOS (beta)
+# MiniDisc Manager for macOS
 
-Version 0.52.0 (beta) · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.53.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+
+**New in 0.53.0:** **drop a whole album folder** onto the window; **click a track on the disc picture** for its details and waveform; **colour the disc picture by track or by format**; **Disc usage** and **Time left** as tidy lists covering every recording mode and spatial copies; **Saved copies** shows everything the program keeps on your computer, with Keep and Remove; long video extractions show real progress; the Mac version is no longer labelled beta.
 
 **Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.52.0-beta-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.53.0-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

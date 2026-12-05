@@ -34,4 +34,5 @@ RECORDER_PHOTOS = os.path.join(USER_DIR, 'recorder_photos')   # pictures of reco
 REC_DIR = os.path.join(USER_DIR, 'recordings')                # tracks recorded from the streaming-site windows: KEPT until removed
 WEBVIEW_DIR = os.path.join(USER_DIR, 'webview')               # the web views' cookies: keeps the site logins between runs
 BC_DIR = os.path.join(tempfile.gettempdir(), 'MiniDiscManager-bandcamp')   # scratch (cover picture), deleted on exit
+MKV_WORK = os.path.join(tempfile.gettempdir(), 'MiniDiscManager-mkv')     # audio taken out of video files; cleared at the next extraction (unless kept)
 PLAY_DIR = os.path.join(tempfile.gettempdir(), 'MiniDiscManager-play')     # tracks being played, deleted on exit

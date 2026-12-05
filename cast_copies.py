@@ -9,6 +9,7 @@ import json
 import os
 import threading
 
+import saved_data
 from mdm_paths import CAST_DIR, PLAY_DIR
 
 LIMIT = 5 * 1024 ** 3                         # above this the stop prompt always appears (whatever "always keep" says)
@@ -55,7 +56,10 @@ def _size(files):
 
 
 def _remove(files):
+    free = set(saved_data.unkept(files))
     for f in files:
+        if f not in free and '.part' not in f:
+            continue                               # the user ticked Keep
         try:
             os.remove(os.path.join(CAST_DIR, f))
         except OSError:
@@ -67,11 +71,13 @@ class CastCopiesMixin:
         """Where files read or made for casting go: the saved-copies folder, or the temporary one when the setting is off."""
         return CAST_DIR if self._app_setting('keepCastCopies') is not False else PLAY_DIR
 
-    def _cast_note(self, *paths):
+    def _cast_note(self, *paths, label=''):
         """Remembers that these files (in CAST_DIR) belong to the disc that is loaded. A new album video replaces the disc's older ones."""
         names = [os.path.basename(p) for p in paths if p and os.path.dirname(os.path.abspath(p)) == os.path.abspath(CAST_DIR)]
         if not names:
             return
+        if label:
+            saved_data.label_cast(names, label)
         with _lock:
             idx = _load()
             key = self._disc_key or ''
@@ -79,7 +85,8 @@ class CastCopiesMixin:
             if any(n.startswith('album-') for n in names):
                 old = [n for n in cur if n.startswith(('album-', 'albumviz-')) and n not in names]
                 _remove(_files_of(old))
-                cur[:] = [n for n in cur if n not in old]
+                gone = set(saved_data.unkept(old))
+                cur[:] = [n for n in cur if n not in gone]
             for n in names:
                 if n not in cur:
                     cur.append(n)
@@ -93,7 +100,8 @@ class CastCopiesMixin:
                 allf = [f for f in os.listdir(CAST_DIR) if f != 'index.json']
             except OSError:
                 allf = []
-            total, disc = _size(allf), _size(_files_of(idx.get(self._disc_key or '', [])))
+            free = saved_data.unkept(allf)                                      # kept files are never offered for deletion
+            total, disc = _size(free), _size([f for f in _files_of(idx.get(self._disc_key or '', [])) if f in free])
         return {'on': self._app_setting('keepCastCopies') is not False, 'ask': self._app_setting('castCopiesAsk'), 'disc': disc, 'total': total,
                 'limit': LIMIT, 'over': total > LIMIT}
 
@@ -106,11 +114,15 @@ class CastCopiesMixin:
                     _remove([f for f in os.listdir(CAST_DIR) if f != 'index.json'])
                 except OSError:
                     pass
-                idx = {}
+                idx = {k: [n for n in v if n not in saved_data.unkept(v)] for k, v in idx.items()}
+                idx = {k: v for k, v in idx.items() if v}
             else:
                 key = self._disc_key or ''
                 _remove(_files_of(idx.get(key, [])))
-                idx.pop(key, None)
+                names = idx.get(key, [])
+                idx[key] = [n for n in names if n not in saved_data.unkept(names)]
+                if not idx[key]:
+                    idx.pop(key)
             _save(idx)
         return self.cast_copies_info()
 

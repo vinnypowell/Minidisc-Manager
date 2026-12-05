@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 
+import saved_data
 from mdm_paths import COPIES_DIR
 
 
@@ -70,7 +71,7 @@ class CopiesMixin:
     def _drop_copy(self, title, seconds, new_title=None):
         """Forget (or retitle) the copy of a track that was deleted (or renamed) on the disc."""
         c = self._find_copy(title, seconds)
-        if c is None:
+        if c is None or (new_title is None and 'copy:' + c['id'] in saved_data.kept()):
             return
         items = [x for x in self._copy_index() if x['id'] != c['id']]
         if new_title is None:

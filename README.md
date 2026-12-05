@@ -1,13 +1,14 @@
 # MiniDisc Manager
 
-A software utility for Windows, and as a beta for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
+A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.52.0 (Windows) · 0.52.0 (beta) (macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.53.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.53.0:** new: **drop a whole album folder** onto the window; **click a track on the disc picture** for its details and waveform; **colour the disc picture by track or by format**; **Disc usage** and **Time left** as tidy lists covering every recording mode and spatial copies; **Saved copies** shows everything the program keeps on your computer, with Keep and Remove; long video extractions show real progress; the Mac version is no longer labelled beta.
 - **0.52.0:** new on macOS: **two recorders**, as on Windows since 0.51.0: with two connected only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other. Windows and macOS: the temporary firmware patch that lets an MZ-NH600 / NH700 / NH800 send a standard disc's audio back is now used by itself wherever it is needed, with nothing to tick (switch it off in Settings if you do not want it). Fix: the headings and tabs of the Disc Management, Disc Conversion and Disc Extras cards (seen squeezed on a Mac).
 - **0.51.0:** new (Windows): **two recorders**. With two connected, only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other (Hi-MD exactly as stored, spatial files included; standard disc to standard disc, where SP is encoded again). Also: a plain message when a recorder has no WinUSB driver; and on Windows and macOS, Stop ends the read of the next spatial track, files left on a disc that was emptied on the recorder can be removed, and the MZ-NH600 is listed once and can use the experimental download. The extra logging of 0.50.6 is off again.
 - **0.50.6:** full-size NetMD decks (Sony MDS-JB980, JE780, NT1): the program no longer waits without end for an answer the deck does not give (not yet confirmed on a deck); that version also wrote a detailed log to help find faults; and the **3D Prints** menu now has eight files, adding HMSA Opus 7.1 rack lettering.
@@ -70,7 +71,7 @@ The source of the program.
 | `ui/` | the window (one HTML page) and the recorder pictures |
 | `helper/` | the Node helper scripts that read and write the disc, an audio helper and a CD-burn script |
 | `ps/` | small PowerShell scripts (Bluetooth, sound outputs) |
-| `macos/` | the Mac version (beta): the same program adapted for macOS, with its background service and install scripts (see its own README) |
+| `macos/` | the Mac version: the same program adapted for macOS, with its background service and install scripts (see its own README) |
 | `installer/` | the build script and Inno Setup file that make the installer and portable zip |
 | `LICENSES/`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` | licences |
 | `README.txt` | the full user guide |
@@ -94,9 +95,9 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip, the user manual and and the Mac disk image (`MiniDisc-Manager-0.37.0-beta-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.53.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
-## macOS (beta)
+## macOS
 
 A Mac with Apple silicon (M1 or newer) and macOS 13 or newer. Download the `.dmg` from the Releases page, drag the app to Applications and read **READ ME FIRST** in the disk image. The app is not signed by Apple, so the first time you open it you use System Settings > Privacy & Security > Open Anyway; it then offers to install a small background service (macOS only lets a service talk to a recorder), which asks for your Mac password once. It has been tried on one recorder (a Sony MZ-NH700) and one Mac. Yoto, Save to disc, Bluetooth printing and speakers are not in the Mac version, and Burn Audio CD is experimental: see [`macos/mac/RELEASE-NOTES.txt`](macos/mac/RELEASE-NOTES.txt). The source is in [`macos/`](macos/).
 
@@ -115,7 +116,7 @@ The full user guide (`README.txt`) is English only.
 
 ## Warning
 
-MiniDisc Manager can write to and erase MiniDiscs. It has been tested on a Sony MZ-NH700 and an MZ-RH1 only. Copy any recordings you cannot replace to your PC before editing a disc. Use it at your own risk. Close any other recorder software first: only one program can use the recorder at a time.
+MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and other users have tested it with the Sony MDS-JB980 deck. Copy any recordings you cannot replace to your PC before editing a disc. Use it at your own risk. Close any other recorder software first: only one program can use the recorder at a time.
 
 ## Licence
 

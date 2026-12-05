@@ -7,7 +7,7 @@ import sys
 import bandcamp
 import radio
 import webview
-from mdm_paths import APPAUDIO, BC_DIR, FFMPEG_EXE, HERE, REC_DIR, USER_DIR
+from mdm_paths import APPAUDIO, BC_DIR, FFMPEG_EXE, REC_DIR, USER_DIR
 
 
 # Run in every page of a site's window on the Mac: links that ask for a new window (target="_blank", window.open) load in THIS window. The window library would

@@ -14,7 +14,7 @@ import himd_disc
 import himd_fs
 import usb.util
 from mdm_common import UNITS_PER_SECOND, own_copy
-from mdm_paths import BACKUP_DIR, CLONE_DIR, FFMPEG_EXE, HERE, NETMD_HELPER
+from mdm_paths import BACKUP_DIR, CLONE_DIR, FFMPEG_EXE, NETMD_HELPER
 
 
 class NetMdMixin:

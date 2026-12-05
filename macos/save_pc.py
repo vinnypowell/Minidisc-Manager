@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 import webview
-from mdm_paths import COPIES_DIR, FFMPEG_EXE, HERE, NETMD_HELPER, open_path
+from mdm_paths import COPIES_DIR, FFMPEG_EXE, NETMD_HELPER, open_path
 
 
 class SavePcMixin:

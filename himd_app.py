@@ -6,7 +6,6 @@ clock, which is set only when the page asks after the user confirms.
 import atexit
 import base64
 import datetime
-import functools
 import json
 import os
 import pathlib
@@ -41,6 +40,9 @@ import copies
 import cover_search
 import disc_edit
 import disc_lookup
+import folder_add
+import track_wave
+import saved_data
 import mkv_audio                # audio from an MKV / video file you already have: streams, chapters, names
 import disc_tools
 import edit_tracks
@@ -72,7 +74,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.52.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.53.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -141,7 +143,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -781,9 +783,13 @@ class Api(mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.Prespli
 
     def pick_files(self):
         kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG
-        types = ('Audio files (*.mp3;*.wav;*.flac;*.m4a;*.ogg;*.aac;*.wma;*.aif;*.aiff;*.dts;*.dtshd;*.ac3;*.eac3;*.thd;*.mlp;*.mka;*.mkv;*.m2ts)',)
+        types = ('Audio files (*.mp3;*.wav;*.flac;*.m4a;*.mp4;*.ogg;*.oga;*.opus;*.aac;*.wma;*.aif;*.aiff;*.dts;*.dtshd;*.ac3;*.eac3;*.thd;*.mlp;*.mka;*.mkv;*.m2ts)',)
         paths = self._window.create_file_dialog(kind, allow_multiple=True, file_types=types)
         return {'paths': list(paths or [])}
+
+    def expand_folders(self, paths):
+        """Folders among the files to add become the audio files inside them. Reads only."""
+        return folder_add.expand(paths)
 
     def plan_upload(self, paths):
         """Dry run: reads the disc, writes nothing."""
@@ -1004,6 +1010,10 @@ def main():
         # a returned False as "cancel the close", so stop_cast()'s own True/False answer must not be passed on.
         try:
             mem.save()                                                  # the size and place for next time
+        except Exception:
+            pass
+        try:
+            mkv_audio.stop_all()                                       # an audio extraction must not carry on unseen
         except Exception:
             pass
         try:

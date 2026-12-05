@@ -43,6 +43,10 @@ VersionInfoDescription={#AppName} setup
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
+[InstallDelete]
+; old copies of the page that versions up to 0.52.0 installed by mistake
+Type: files; Name: "{app}\_internal\ui\index.html.bak*"
+
 [Files]
 ; the program (PyInstaller output: the exe and its _internal folder, which holds runtime\, helper\, ui\ and the libraries)
 Source: "{#SrcDist}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion

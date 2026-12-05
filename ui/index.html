@@ -217,8 +217,28 @@
   .sub { color: var(--muted); }
   .bar { height: 10px; border-radius: 99px; background: var(--chip); overflow: hidden; margin: 18px 0 10px; }
   .bar > div { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .6s cubic-bezier(.2,.8,.2,1); }
-  .legend { display: flex; gap: 22px; color: var(--muted); font-size: 13px; }
-  .legend b { color: var(--text); font-weight: 600; }
+  #colourBy { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  #colourBy button { font-size: 12px; padding: 2px 10px; }
+  #colourBy button.on { border-color: var(--accent); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+  #formatKey { flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  #formatKey > span { white-space: nowrap; cursor: default; }
+  #formatKey i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  :is(#timeLeft, #discUse) { font-size: 13px; color: var(--muted); }
+  :is(#timeLeft, #discUse) summary { cursor: pointer; padding: 3px 0; color: var(--text); font-weight: 600; }
+  :is(#timeLeft, #discUse) b { color: var(--text); font-weight: 600; white-space: nowrap; }
+  :is(#timeLeft, #discUse) .tl-sec { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  :is(#timeLeft, #discUse) .tl-name { font-weight: 600; }
+  :is(#timeLeft, #discUse) .tl-sec.tl-wide { grid-template-columns: minmax(0, 1fr); }
+  :is(#timeLeft, #discUse) .tl-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 2px 22px; }
+  :is(#timeLeft, #discUse) .tl-vals > span { display: flex; justify-content: space-between; gap: 8px; }
+  :is(#timeLeft, #discUse) table { width: 100%; max-width: 440px; border-collapse: collapse; table-layout: fixed; }
+  :is(#timeLeft, #discUse) th, :is(#timeLeft, #discUse) td { position: static; padding: 1px 0 1px 8px; border: 0; background: none; font-size: 13px; text-align: right; text-transform: none; letter-spacing: normal; white-space: nowrap; cursor: default; }
+  :is(#timeLeft, #discUse) th:first-child, :is(#timeLeft, #discUse) td:first-child { text-align: left; padding-left: 0; width: 31%; }
+  :is(#timeLeft, #discUse) table { margin-left: 0; }
+  :is(#timeLeft, #discUse) td { color: var(--text); font-weight: 600; }
+  :is(#timeLeft, #discUse) td:first-child { color: var(--muted); font-weight: 400; }
+  :is(#timeLeft, #discUse) tr:hover { background: none; }
+  :is(#timeLeft, #discUse) .tl-note { font-size: 12px; margin-top: 3px; }
   dl { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; font-weight: 550; }
@@ -443,7 +463,7 @@
     background: rgba(15,17,21,.82); backdrop-filter: blur(4px);
   }
   #drop.show { display: grid; }
-  #drop div { border: 2px dashed var(--accent); border-radius: 22px; padding: 56px 72px; font-size: 20px; font-weight: 600; }
+  #drop div { max-width: min(640px, 86vw); border: 2px dashed var(--accent); border-radius: 22px; padding: 56px 72px; font-size: 20px; font-weight: 600; }
   #drop small { display: block; margin-top: 8px; color: var(--muted); font-weight: 400; font-size: 14px; }
   #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(0,0,0,.55); }
   #modal.show { display: grid; }
@@ -564,6 +584,7 @@
 <script src="lang_p27.js"></script>
 <script src="lang_p28.js"></script>
 <script src="lang_p29.js"></script>
+<script src="lang_p30.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -576,6 +597,7 @@
 <script src="lang_es_p27.js"></script>
 <script src="lang_es_p28.js"></script>
 <script src="lang_es_p29.js"></script>
+<script src="lang_es_p30.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -668,12 +690,16 @@
           <div class="sub" id="discSub">-</div>
           <div class="sub" id="discLookup" style="display:none" role="status"></div>
           <div id="groupLegend" class="sub" style="display:none;flex-wrap:wrap;gap:4px 14px;font-size:12px" aria-label="Groups on the disc"></div>
+          <div id="colourBy" title="Colour the disc picture by track, or by the format each track was recorded in"></div>
+          <div id="formatKey" style="display:none" aria-label="Formats on the disc"></div>
           <div class="bar"><div id="usedBar"></div></div>
-          <div class="legend">
-            <span>Used <b id="used">-</b></span><span>Free <b id="free">-</b></span><span>Total <b id="total">-</b></span>
-          </div>
-          <div class="legend" id="timeLeft" style="flex-wrap:wrap;gap:4px 16px" title="How much more music the free space holds, if you record or add it in each mode"></div>
-          <div class="legend hidden" id="sizeSplit" title="The audio is the music data on the disc; the lyrics, picture and track list are small files this app keeps in the disc's root folder. The rest of Used is the disc's own system files."></div>
+          <details id="discUse" open>
+            <summary><span>Disc usage</span> <span id="useSum"></span></summary>
+            <div class="tl-sec"><div class="tl-name">Storage</div>
+              <div class="tl-vals"><span><span>Used</span><b id="used">-</b></span><span><span>Free</span><b id="free">-</b></span><span><span>Total</span><b id="total">-</b></span></div></div>
+            <div class="tl-sec hidden" id="sizeSplit" title="The audio is the music data on the disc; the lyrics, picture and track list are small files this app keeps in the disc's root folder. The rest of Used is the disc's own system files."><div class="tl-name">Contents</div><div class="tl-vals" id="sizeVals"></div></div>
+          </details>
+          <div id="timeLeft" title="How much more music the free space holds, if you record or add it in each mode"></div>
         </div>
       </section>
       <section class="card record-card" id="recordCard" data-card="record">
@@ -693,7 +719,7 @@
         </div>
         <div class="tool-group g-r2r rec-tools">
           <div class="tool-buttons"><button id="discCopy" title="Copy tracks from the disc in one recorder to the disc in another">Copy between recorders…</button></div>
-          <div class="tool-text">With two recorders connected, add tracks from the disc in one to the disc in the other, after the tracks already on it. Both need the same kind of disc: Hi-MD or standard.</div>
+          <div class="tool-text">With two recorders connected, add tracks from the disc in one to the disc in the other, after the tracks already on it. Both need the same kind of disc: Hi-MD or standard. <a href="#" class="help-link" data-help="r2r">ⓘ How it works…</a></div>
         </div>
       </section>
       <section class="card lyrics-card" id="lyricsCard" data-card="lyrics">
@@ -906,7 +932,7 @@
         <span class="hint">Double-click a title, artist, album, group or the disc name to rename it</span>
         <div class="spacer"></div>
         <button id="catBtn" title="Every disc this app has loaded (Hi-MD or standard), kept on this PC so you can search it without the disc">Disc catalogue…</button>
-        <button id="copiesBtn" title="The PC copies kept of tracks added to standard discs; remove the ones you no longer need">Saved copies…</button>
+        <button id="copiesBtn" title="Everything the program keeps on this computer: copies, casting files, extracted audio. Keep or remove each one">Saved copies…</button>
         <button id="colReset" title="Put the track list columns back to their automatic widths" style="display:none">Reset columns</button>
       </div>
       <div id="trackWrap" style="overflow:auto"><table id="trackTable">
@@ -939,7 +965,7 @@
   <audio id="audio" preload="auto"></audio>
 </div>
 <footer>Renaming changes only the disc's track index, and a copy of the old one is kept in the app's backups folder so Undo can restore it. Menu settings (record mode, backlight, beep…) can't be changed from here: no documented command for them exists.<div class="copyright">Copyright © 2026 Vinny Powell</div></footer>
-<div id="drop"><div>Drop MP3 or WAV files to add them to the disc<small>16-bit 44.1 kHz stereo WAV, or MP3</small></div></div>
+<div id="drop"><div>Drop audio files or a folder to add them to the disc<small>MP3, WAV, FLAC, M4A, MP4, AAC, OGG, OGA, Opus, WMA, AIFF, DTS, DTS-HD, AC-3, E-AC-3, TrueHD, MLP, MKA, MKV, M2TS</small><small>Opened by mistake? Click or press Esc to close.</small></div></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
 <div id="eqWin" class="hidden"></div>
 <div id="chWin" class="hidden"></div>
@@ -989,6 +1015,40 @@ function toast(msg, isError, ms) {
 }
 const mb = n => n < 1e9 ? Math.round(n / 1e6) + ' MB' : (n / 1e9).toFixed(2) + ' GB';
 const len = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+// Time left: the free space as playing time in every recording mode, in groups (Disc Information). Rates are bytes a second on a Hi-MD disc:
+// the bit rate / 8; spatial copies follow spatial.estimate_bytes (lossless about 55 % of 16-bit 48 kHz PCM a channel, Opus 256 / 512 / 768 kbps for 12 channels).
+const TIME_LEFT_HIMD = [
+  ['Lossless', [['PCM', 176400]]],
+  ['ATRAC3+', [['352 kbps', 44100], ['Hi-SP 256 kbps', 32000], ['Hi-LP 64 kbps', 8000], ['48 kbps', 6000]]],
+  ['ATRAC3', [['LP2 132 kbps', 16538], ['LP4 66 kbps', 8269]]],
+  ['MP3', [['320 kbps', 40000], ['256 kbps', 32000], ['192 kbps', 24000], ['128 kbps', 16000]]],
+];
+const TIME_LEFT_SPATIAL = [['Lossless', ch => 52800 * ch], ['Opus high', ch => 5333.33 * ch], ['Opus medium', ch => 5333.33 * ch * 2 / 3], ['Opus low', ch => 5333.33 * ch / 3]];
+const playTime = s => s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ' min' : s >= 60 ? Math.floor(s / 60) + ' min' : s + ' s';
+function drawTimeLeft(d, isNetmd) {
+  const box = $('timeLeft'), left = n => playTime(Math.max(0, Math.floor(n)));
+  const section = (name, values) => el('div', { className: 'tl-sec' }, el('div', { className: 'tl-name', textContent: name }),
+    el('div', { className: 'tl-vals' }, ...values.map(([label, secs]) => el('span', {}, el('span', { textContent: label }), el('b', { textContent: left(secs) })))));
+  const body = isNetmd      // a standard disc is measured in SP: LP2 and LP4 hold 2x and 4x as much
+    ? [section('Standard disc', [['SP', d.free / d.perSecond], ['LP2', d.free / d.perSecond * 2], ['LP4', d.free / d.perSecond * 4]])]
+    : TIME_LEFT_HIMD.map(([name, modes]) => section(name, modes.map(([label, rate]) => [label, d.free / rate])));
+  if (!isNetmd) {
+    const cell = (tag, text) => el(tag, { textContent: text });
+    const short = n => left(n).replace(' h ', 'h ').replace(/h (\d+) min$/, 'h $1m');      // three columns have to fit a narrow card
+    body.push(el('div', { className: 'tl-sec tl-wide' }, el('div', { className: 'tl-name', textContent: 'Spatial copies' }),
+      el('div', {}, el('table', {}, el('tr', {}, cell('th', ''), cell('th', '5.1'), cell('th', '7.1'), cell('th', '7.1.4')),
+        ...TIME_LEFT_SPATIAL.map(([label, rate]) => el('tr', {}, cell('td', label), ...[6, 8, 12].map(ch => cell('td', short(d.free / rate(ch))))))),
+        el('div', { className: 'tl-note', textContent: 'The surround file alone: the stereo track it goes with needs room as well.' }))));
+  }
+  let shut = false;
+  try { shut = localStorage.getItem('mdm.timeLeftShut') === '1'; } catch (e) { /* no storage */ }
+  const fold = el('details', { open: !shut }, el('summary', { textContent: 'Time left' }), ...body);
+  fold.addEventListener('toggle', () => { try { localStorage.setItem('mdm.timeLeftShut', fold.open ? '0' : '1'); } catch (e) { /* not kept */ } });
+  box.replaceChildren(fold);
+}
+// The Disc usage list stays folded or open as it was left.
+try { $('discUse').open = localStorage.getItem('mdm.discUseShut') !== '1'; } catch (e) { /* no storage */ }
+$('discUse').addEventListener('toggle', () => { try { localStorage.setItem('mdm.discUseShut', $('discUse').open ? '0' : '1'); } catch (e) { /* not kept */ } });
 // The Disc Conversion card's "Suggestion" flag: lit when a conversion is possible for the loaded disc AND its Settings switch is on AND the note for it
 // has not been hidden for this disc (the same test as the notes under the Recorder card).
 var convSuggest = { himd: false, lpsp: false };
@@ -1216,27 +1276,23 @@ async function load(noSync) {
   const nGroups = new Set(d.tracks.filter(t => t.groupIndex).map(t => t.groupIndex)).size;
   $('discSub').textContent = (nGroups ? nGroups + (nGroups === 1 ? ' group · ' : ' groups · ') : '') + d.tracks.length + ' tracks · ' + len(d.seconds) + ' of audio' + (netmd ? ' · standard MiniDisc' : '');
   const amount = n => netmd ? len(Math.round(n / d.perSecond)) + ' SP' : mb(n);       // a standard disc is measured in minutes of SP
-  const tl = $('timeLeft'); tl.textContent = 'Time left ';                                // free space as playing time in each recording mode
-  const modes = netmd ? [['SP', 1], ['LP2', 2], ['LP4', 4]] : [['PCM', 1 / 176400], ['Hi-SP', 1 / 32000], ['Hi-LP', 1 / 8000], ['Spatial 5.1 lossless', 1 / 316800], ['Spatial 5.1 Opus', 1 / 32000]];   // standard: LP2 and LP4 hold 2x and 4x SP; Hi-MD: PCM 1411 kbps, Hi-SP 256 kbps, Hi-LP 64 kbps; spatial for a 6-channel 5.1 mix: lossless WavPack ~2.5 Mbps (about 55 % of PCM), Opus medium 256 kbps
-  modes.forEach(([name, f]) => {
-    const secs = Math.max(0, Math.floor(netmd ? d.free / d.perSecond * f : d.free * f));
-    tl.append(el('span', {}, name + ' ', el('b', { textContent: len(secs) })));
-  });
+  drawTimeLeft(d, netmd);
   $('used').textContent = amount(used); $('free').textContent = amount(d.free); $('total').textContent = amount(d.total);
-  const sp = $('sizeSplit'), ex = d.extras || {};                               // Hi-MD: audio, lyrics, picture and track list sizes, with the track count
-  sp.textContent = '';
+  $('useSum').textContent = amount(used) + ' of ' + amount(d.total) + ' used';       // still readable when the list is folded
+  const sp = $('sizeSplit'), vals = $('sizeVals'), ex = d.extras || {};          // Hi-MD: audio, lyrics, picture and track list sizes, with the track count
+  vals.textContent = '';
   if (!netmd && d.audioBytes != null) {
-    const part = (label, v) => el('span', {}, label + ' ', el('b', { textContent: v }));
-    sp.append(part('Audio', mb(d.audioBytes)), part('Tracks', String(d.tracks.length)));
-    if (ex.lyrics != null) sp.append(part('Lyrics', fmtSize(ex.lyrics)));
-    if (ex.cover != null) sp.append(part('Image', fmtSize(ex.cover)));
-    if (ex.label != null) sp.append(part('Label', fmtSize(ex.label)));
-    if (ex.jcard != null) sp.append(part('J-Card', fmtSize(ex.jcard)));
-    if (ex.video != null) sp.append(part('Video', fmtSize(ex.video)));
-    if (ex.spatial != null) { sp.append(part('Spatial (HMSA)', fmtSize(ex.spatial))); if (d.spatialOrphans) sp.append(el('button', { className: 'sp-btn', textContent: 'TIDY', title: 'Remove the spatial files on this disc that no track uses any more (' + d.spatialOrphans + ')', onclick: tidySpatial })); }
-    if (ex.list != null) sp.append(part('Track list', fmtSize(ex.list)));
+    const part = (label, v, extra) => el('span', {}, el('span', {}, label, ...(extra ? [extra] : [])), el('b', { textContent: v }));
+    vals.append(part('Audio', mb(d.audioBytes)), part('Tracks', String(d.tracks.length)));
+    if (ex.lyrics != null) vals.append(part('Lyrics', fmtSize(ex.lyrics)));
+    if (ex.cover != null) vals.append(part('Image', fmtSize(ex.cover)));
+    if (ex.label != null) vals.append(part('Label', fmtSize(ex.label)));
+    if (ex.jcard != null) vals.append(part('J-Card', fmtSize(ex.jcard)));
+    if (ex.video != null) vals.append(part('Video', fmtSize(ex.video)));
+    if (ex.spatial != null) vals.append(part('Spatial (HMSA)', fmtSize(ex.spatial), d.spatialOrphans ? el('button', { className: 'sp-btn', textContent: 'TIDY', title: 'Remove the spatial files on this disc that no track uses any more (' + d.spatialOrphans + ')', onclick: tidySpatial }) : null));
+    if (ex.list != null) vals.append(part('Track list', fmtSize(ex.list)));
   }
-  sp.classList.toggle('hidden', !sp.childNodes.length);
+  sp.classList.toggle('hidden', !vals.childNodes.length);
   requestAnimationFrame(() => $('usedBar').style.width = (100 * used / d.total).toFixed(1) + '%');
   $('trackCount').textContent = d.tracks.length;
   selected.clear(); trackMap = new Map(d.tracks.map(t => [t.number, t])); updateDel(); drawDisc(d);
@@ -1392,7 +1448,7 @@ function openSettings() {
     ['spatialTvLyrics', 'Show the lyrics on a Google TV during 5.1 surround', 'While a spatial track plays as 5.1 surround on a Google TV, the TV shows the track’s cover, title and timed lyrics, with the same 5.1 sound. It needs timed lyrics for the track; without them the TV shows the still picture. Switched off: always the still picture. The Lyrics button in the player bar switches this too, and restarts the playing track on the TV from the same place. (The surround display and the track time are not drawn on this screen.)'],
     ['spatialTvGapless', 'Play an album straight through on a Google TV, with no pause between tracks', 'While 5.1 surround plays on a Google TV, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no gap (a recording that flows from track to track stays gapless). The tracks stay separate in the list and the TV still shows each track’s own lyrics; track numbers and marks are not changed. Switched off: each track is sent on its own, which starts sooner but pauses for several seconds between tracks. Only used when the Play mode is Play on or Stay in group.'],
     ['spatialTvHls', 'Start the album on a Google TV after the first track', 'The TV starts as soon as the first track is ready, and the other tracks are read and added to the same continuous stream while it plays, still with no gap between tracks. The TV cannot skip ahead to a track that has not been added yet. Switched off, or if your TV will not take this kind of stream (the program then says so in the log), the whole rest of the album is read from the disc first (about half a minute per track, once) and sent as one finished video. Needs the setting above.'],
-    ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before.'],
+    ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before. “Saved copies…” above the track list shows them one by one, where you can keep or remove each.'],
     ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
     ['sonosQueue', 'Play on without a pause between tracks on a Sonos room', 'While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.'],
     ['allowPatch', 'Use the temporary firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
@@ -2592,7 +2648,84 @@ function focusGroup(gi) {                                                    // 
   if (box) { box.checked = !box.checked; box.dispatchEvent(new Event('change')); }
   listScrollTo(head);
 }
+// The disc picture can be coloured by track (as always) or by recorded format. A format has the same colour on every disc.
+const FORMAT_COLORS = { 'PCM': '#f5b301', 'ATRAC3+ Hi-SP': '#3b82f6', 'ATRAC3+ Hi-LP': '#14b8a6', 'ATRAC3+ 352 kbps': '#8b5cf6', 'ATRAC3+ 48 kbps': '#a3e635',
+  'ATRAC3 LP2': '#22c55e', 'ATRAC3 LP4': '#f97316', 'MP3': '#ec4899', 'ATRAC SP': '#ef4444', 'ATRAC SP mono': '#fca5a5' };
+const formatName = t => { const n = codecLabel(t); return n === 'ATRAC3+' && t.kbps ? n + ' ' + t.kbps + ' kbps' : n || '?'; };
+const formatColor = t => FORMAT_COLORS[formatName(t)] || '#94a3b8';
+let discColour = 'track';
+try { if (localStorage.getItem('mdm.discColour') === 'format') discColour = 'format'; } catch (e) { /* no storage */ }
+function drawColourChoice(d) {
+  const row = $('colourBy'), key = $('formatKey');
+  row.replaceChildren(el('span', { textContent: 'Colour by' }), ...[['track', 'Track'], ['format', 'Format']].map(([k, label]) =>
+    el('button', { type: 'button', className: discColour === k ? 'on' : '', textContent: label, onclick: () => {
+      discColour = k; try { localStorage.setItem('mdm.discColour', k); } catch (e) { /* not kept */ }
+      drawDisc(curDisc); } })));
+  key.textContent = '';
+  key.style.display = discColour === 'format' && d.tracks.length ? 'flex' : 'none';
+  if (discColour !== 'format') return;
+  const by = new Map();
+  for (const t of d.tracks) { const n = formatName(t); if (!by.has(n)) by.set(n, []); by.get(n).push(t); }
+  for (const [name, ts] of by) {
+    const dot = el('i', { style: 'background:' + formatColor(ts[0]) }), nums = ts.map(t => t.number);
+    const item = el('span', {}, dot, el('span', { textContent: name }), ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(ts.reduce((s, t) => s + (t.seconds || 0), 0)) + ')');
+    item.addEventListener('mouseenter', () => { hlRows(nums, true, true); nums.forEach(n => hlArc(n, true)); });
+    item.addEventListener('mouseleave', () => { hlRows(nums, false); nums.forEach(n => hlArc(n, false)); });
+    key.append(item);
+  }
+}
+// A click on a track's slice of the disc picture opens a window about that track, with its waveform. Drawing the waveform reads the track from the
+// disc, so it is asked for with a button; a drawn one is remembered until the program closes (nothing is saved on the PC).
+const trackWaves = new Map();                                              // disc key + track -> peaks
+const waveKey = (d, t) => [d.key, t.number, t.title, t.seconds, t.codec].join('|');
+function drawWave(canvas, peaks, colour) {
+  const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height, mid = h / 2;
+  g.clearRect(0, 0, w, h); g.fillStyle = colour;
+  for (let x = 0; x < w; x++) {
+    const a = Math.floor(x * peaks.length / w), b = Math.max(a + 1, Math.floor((x + 1) * peaks.length / w));
+    let v = 0; for (let i = a; i < b; i++) v = Math.max(v, peaks[i] || 0);
+    const y = Math.max(1, v * (mid - 2)); g.fillRect(x, mid - y, 1, y * 2);
+  }
+}
+function openTrackInfo(num) {
+  const d = curDisc, t = trackMap.get(num);
+  if (uploading || !d || !t) return;
+  const colour = discColour === 'format' ? formatColor(t) : SEG_COLORS[d.tracks.findIndex(x => x.number === num) % SEG_COLORS.length];
+  const size = n => d.netmd ? len(Math.round(n / d.perSecond)) + ' SP' : fmtSize(n);
+  const room = d.netmd ? t.blocks / (/^(LP4)/.test(t.codec) ? 4 : /^(LP2)|SP mono/.test(t.codec) ? 2 : 1) : t.blocks;
+  const facts = [['Track', t.number + ' of ' + d.tracks.length], ['Length', len(t.seconds)], ['Format', codecRate(t)], ['Room on the disc', size(room * d.blockSize)]];
+  if (t.artist) facts.push(['Artist', t.artist]);
+  if (t.album) facts.push(['Album', t.album]);
+  if (t.groupIndex) facts.push(['Group', t.groupTitle || 'untitled group']);
+  if (t.spatial && t.spatial.bytes) facts.push(['Spatial copy', (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ' · ' + fmtSize(t.spatial.bytes)]);
+  const canvas = el('canvas', { width: 640, height: 130, style: 'width:100%;height:130px;display:none' });
+  const times = el('div', { className: 'meta', style: 'display:none;justify-content:space-between' }, el('span', { textContent: '0:00' }), el('span', { textContent: len(Math.round(t.seconds / 2)) }), el('span', { textContent: len(t.seconds) }));
+  const note = el('div', { className: 'sub' }), holder = el('div', {});
+  const show = peaks => { canvas.style.display = 'block'; times.style.display = 'flex'; drawWave(canvas, peaks, colour); holder.replaceChildren(); };
+  const key = waveKey(d, t);
+  const draw = el('button', { textContent: 'Draw the waveform', title: 'Reads this track from the disc. Playback stops while it is read; nothing on the disc changes.', onclick: async () => {
+    uploading = true; stopPlayer(); note.textContent = '';
+    const prog = liveProgress('Reading the track…', 4);
+    const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().edit_cancel(); } });
+    holder.replaceChildren(prog.what, prog.bar, prog.stallBox, cancel);
+    window.onEditProgress = m => prog.set('Reading “' + (m.name || '') + '”…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0);
+    let r; try { r = await api().track_wave(current, num, allowedPatch()); } catch (e) { r = { error: 'The track could not be read.' }; }
+    prog.stop(); window.onEditProgress = null; uploading = false;
+    if (r.peaks) { trackWaves.set(key, r.peaks); show(r.peaks); note.textContent = r.exploitUsed ? 'Unplug the recorder and plug it back in: it was patched in memory to read the track.' : ''; return; }
+    holder.replaceChildren(draw); note.textContent = r.cancelled ? '' : r.error || 'The track could not be read.';
+  } });
+  holder.append(draw);
+  openFloat(el('h2', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }),
+    el('div', { style: 'display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin-bottom:10px' },
+      ...facts.flatMap(([k, v]) => [el('span', { className: 'meta', textContent: k }), el('span', { textContent: v })])),
+    canvas, times, holder, note,
+    el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Play', onclick: () => { if (uploading) return; closeSheet(); playTrack(t); } }),
+      el('button', { textContent: 'Close', onclick: closeSheet })));
+  if (trackWaves.has(key)) show(trackWaves.get(key));
+}
 function drawDisc(d) {
+  drawColourChoice(d);
+  const byFormat = discColour === 'format';
   const svg = $('disc'); svg.textContent = ''; svg.setAttribute('viewBox', '0 0 160 160');
   const NS = 'http://www.w3.org/2000/svg';
   const mk = (tag, attrs, text) => {
@@ -2617,7 +2750,7 @@ function drawDisc(d) {
     const spB = !d.netmd && t.spatial && t.spatial.bytes > 0 ? t.spatial.bytes / d.blockSize : 0;          // the room its spatial file takes belongs to the track
     parts.push({ label: 'Track ' + t.number + ' · ' + name + ' · ' + len(t.seconds) + ' · ' + (t.codec || '?') + (t.kbps ? ' ' + t.kbps + ' kbps' : '') + ' · ' + sz((room(t) + spB) * d.blockSize)
         + (spB ? ' (audio ' + sz(room(t) * d.blockSize) + ' + spatial ' + sz(t.spatial.bytes) + ')' : ''),
-      blocks: room(t) + spB, color: SEG_COLORS[i % SEG_COLORS.length], num: t.number, ti: i });
+      blocks: room(t) + spB, color: byFormat ? formatColor(t) : SEG_COLORS[i % SEG_COLORS.length], num: t.number, ti: i });
     if (!d.netmd && t.spatial && t.spatial.bytes > 0)                         // its spatial (HMSA) file: drawn on a ring of its own, starting where the track starts
       spParts.push({ label: 'Track ' + t.number + ' · ' + name + ' · spatial (HMSA ' + (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ') · ' + sz(t.spatial.bytes),
         blocks: t.spatial.bytes / d.blockSize, color: SEG_COLORS[i % SEG_COLORS.length], num: t.number, ti: i });
@@ -2635,7 +2768,7 @@ function drawDisc(d) {
     item.addEventListener('mouseenter', () => hlRows(gnums, true, true)); item.addEventListener('mouseleave', () => hlRows(gnums, false));
     item.addEventListener('click', () => focusGroup(gi));
     const dot = document.createElement('span');
-    dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:' + SEG_COLORS[n % SEG_COLORS.length];
+    dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:' + (byFormat ? 'var(--muted)' : SEG_COLORS[n % SEG_COLORS.length]);
     const secs = ts.reduce((s, t) => s + (t.seconds || 0), 0);
     item.append(dot, (ts[0].groupTitle || 'untitled group') + ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(secs) + ')'); legend.append(item);
   });
@@ -2658,7 +2791,7 @@ function drawDisc(d) {
       'stroke-dasharray': Math.max(arcLen - 1, 0.4) + ' ' + C, 'stroke-dashoffset': -offset, transform: 'rotate(-90 80 80)' };
     if (p.num) attrs['data-num'] = p.num;
     const arc = mk('circle', attrs);
-    if (p.num) { arc.addEventListener('mouseenter', () => hlRows([p.num], true, true)); arc.addEventListener('mouseleave', () => hlRows([p.num], false)); }
+    if (p.num) { arc.addEventListener('mouseenter', () => hlRows([p.num], true, true)); arc.addEventListener('mouseleave', () => hlRows([p.num], false)); arc.addEventListener('click', () => openTrackInfo(p.num)); arc.style.cursor = 'pointer'; }
     arc.append(mk('title', {}, p.label)); svg.append(arc); offset += arcLen;
   });
   if (spParts.length) {                                                       // spatial (HMSA) files: an outer ring without colour, one band above each track that has one, carrying the word HMSA
@@ -2683,12 +2816,13 @@ function drawDisc(d) {
         tx.append(tp); g.append(path, tx);
       }
       g.addEventListener('mouseenter', () => hlRows([p.num], true, true)); g.addEventListener('mouseleave', () => hlRows([p.num], false));
+      g.addEventListener('click', () => openTrackInfo(p.num)); g.style.cursor = 'pointer';
       g.append(mk('title', {}, p.label)); svg.append(g);
     }
   }
   if (!spParts.length) for (const b of runs) {                                // thin outer band per group (not drawn when the spatial ring takes that place)
     const len2 = Math.max((b.end - b.start) * k - 1, 0.4);
-    const band = mk('circle', { cx: 80, cy: 80, r: BR, fill: 'none', stroke: SEG_COLORS[b.gi % SEG_COLORS.length], 'stroke-width': 9, class: 'gband',
+    const band = mk('circle', { cx: 80, cy: 80, r: BR, fill: 'none', stroke: byFormat ? 'var(--muted)' : SEG_COLORS[b.gi % SEG_COLORS.length], 'stroke-width': 9, class: 'gband',
       'stroke-dasharray': len2 + ' ' + C * k, 'stroke-dashoffset': -b.start * k, transform: 'rotate(-90 80 80)' });
     const gnums = d.tracks.filter(t => t.groupIndex === b.groupIndex).map(t => t.number);
     band.addEventListener('mouseenter', () => hlRows(gnums, true, true)); band.addEventListener('mouseleave', () => hlRows(gnums, false));
@@ -3274,10 +3408,6 @@ function jcWrap(ctx, text, px, bold, maxLines, maxW) {
   if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (l.length > 1 && ctx.measureText(l + '…').width > maxW) l = l.slice(0, -1); lines[maxLines - 1] = l + '…'; }
   return lines;
 }
-function jcCover(ctx, img, x, y, w, h) {                                    // the picture fills the box, cropped to fit
-  const s = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / s, sh = h / s;
-  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
-}
 function jcFit(ctx, img, x, y, w, h) {                                      // the whole picture is shown, never cropped: scaled to fit the box and centred in it
   const s = Math.min(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * s, dh = img.naturalHeight * s;
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
@@ -3707,13 +3837,15 @@ const helpText = () => ({
   add: ['Recording', [
     ['Add tracks from PC', [
       "Adds music files from this PC to the disc.",
-      "• Press “Add tracks from PC…”, or drag files onto the window.",
+      '• Press “Add tracks from PC…”, or drag files or a whole folder onto the window.',
       "• Choose the recording format: PCM, MP3, ATRAC3 LP2 / LP4 or ATRAC3+ (SP / LP2 / LP4 on a standard disc).",
       "• Check the list in the Add window, then press Add. Nothing is written to the disc before that.",
     ]],
+    ['Dropping a folder', 'Drop a folder, such as an album, and the audio files in it and in its sub-folders are listed in the Add window. Each folder’s files follow the track numbers in their tags, or the file names when they do not all have one. When you drop one folder, its name is offered as the group name (Hi-MD discs), and as the album when the files have none. Up to 254 files at a time. If the drop panel opens by mistake, move the mouse, click or press Esc to close it.'],
     ['Split one long file first', 'If you have one long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split), add it on its own: the Add window then shows “This is one long recording: split it into tracks first”. Tick it and paste or type the tracks, one per line, with each track’s length (or its start time). If the file carries chapter marks, they are filled in for you. The program cuts the file on this PC into one lossless file per track (a 5.1 or 7.1 file stays 5.1 or 7.1 and gets its own spatial version), moves each cut to the quietest moment within 2 seconds of the listed time, and then adds all the tracks to the disc in one go. The original file is not changed, and nothing is written to the disc until you press Add.'],
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
     ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
+    ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “Saved copies…”.'],
     ['Rip CD', [
       "Copies an audio CD from this PC’s drive onto the disc.",
       "• Put the CD in the drive and press “Rip CD…”.",
@@ -3984,6 +4116,7 @@ const helpText = () => ({
       'Every add window (files, CD, Yoto card, Bandcamp / SoundCloud / radio) has a row “Put the new tracks in a new group”, with a box for the group’s name (empty: the album). The same choice is a tick box under the add buttons (Recording → Add tracks); the two are one setting, remembered, and off until you tick it.',
       '• When it is on, after files, a CD, a Yoto card or a Bandcamp / SoundCloud / radio recording has been added, the new tracks are put in one new group.',
       '• The group is named after the album you gave (or the tracks’ shared album). One new track is left ungrouped.',
+      '• When you drop one folder on the window, the group name box starts with the folder’s name.',
       '• Hi-MD discs only. If the grouping fails the tracks are still on the disc and the message says why.',
     ]],
     ['Add to group', [
@@ -4100,7 +4233,7 @@ const helpText = () => ({
     ['Listening', [
       '• Recorder: the stereo track, as normal.',
       '• This PC: press play on a track whose Codec reads HMSA. A headphone surround mix is made from the spatial version (an approximation, made for headphones; on speakers it sounds wide, not surround). Switch it off in Settings to play the stereo track instead.',
-      '• Google TV: in Play on, pick the TV and choose “5.1 surround sound”. A soundbar or receiver that accepts Dolby Digital Plus then plays real 5.1 (heights are folded into the floor channels). The TV shows a still picture of the track (cover, title, artist) instead of the lyric video; choose “Picture and lyrics” for the lyric video, with stereo sound.',
+      '• Google TV: in Play on, pick the TV and choose “5.1 surround sound”. A soundbar or receiver that accepts Dolby Digital Plus then plays real 5.1, and a 7.1 or 7.1.4 track is sent as Dolby Atmos made by this program from its channels. The TV shows the timed lyrics, or a still picture of the track when it has none.',
       '• Sonos rooms: always the stereo track.',
     ]],
     ['On other equipment', [
@@ -4109,12 +4242,13 @@ const helpText = () => ({
     ['Looking after it', [
       '• Click a track’s HMSA codec to remove its spatial version and free the room.',
       '• Deleting a track leaves its spatial file behind; the TIDY button in the disc size line removes the unused ones.',
-      '• Renaming, moving and grouping keep the link. Clone and Split carry the spatial version across (a split track gets a spatial version for each part). Fade & level and Combine do not; Convert starts from a standard disc, which cannot hold one.',
+      '• Renaming, moving and grouping keep the link. Clone, Split and Recorder to recorder carry the spatial version across (a split track gets a spatial version for each part). Fade & level and Combine do not; Convert starts from a standard disc, which cannot hold one.',
+      '• The Channels button in the player bar sets the volume of each channel (-12 to +6 dB) for the headphone mix and for the sound sent to a Google TV.',
     ]],
     ['What it does not do', [
       '• No Dolby Atmos objects: only channel-based mixes (an Atmos file gives its plain 5.1 / 7.1 core).',
       '• No copy-protected tracks: the program does not remove copy protection.',
-      '• No stereo-to-surround upmix, and no 7.1 or height speakers on a TV.',
+      '• No stereo-to-surround upmix. A TV never gets separate 7.1 sound: 7.1 goes as Dolby Atmos.',
     ]],
   ], 'SPATIAL-AUDIO.txt'],
   playon: ['Play on', [
@@ -4126,10 +4260,29 @@ const helpText = () => ({
     ]],
     ['Google TV', [
       'A Google TV can only show a title and a picture itself, so by default the app makes it a video: the disc picture, the title and artist, and the timed lyrics, with the music.',
-      '• When you pick a Google TV, the chooser asks how it should play: “Picture and lyrics” (stereo, the default), “5.1 surround sound” (for a soundbar or receiver; the TV shows a still picture instead of the lyric video) or “Sound only” (stereo, no picture).',
+      '• When you pick a Google TV, the chooser asks how it should play: “Picture and lyrics” (stereo, the default), “5.1 surround sound” (for a soundbar or receiver; Dolby Atmos for a 7.1 or 7.1.4 track) or “Sound only” (stereo, no picture).',
       '• 5.1 surround applies to tracks that have a spatial version (its Codec reads HMSA); see the Spatial audio help.',
       '• The TV starts a few seconds slower with the video, and skipping ahead inside a track may not work.',
       '• A standard (SP / LP) disc has no picture, so its video shows the title and lyrics only.',
+    ]],
+    ['Albums without a pause', 'With the play mode on Play on or Stay in group, a Google TV playing 5.1 gets the following tracks as one continuous stream, and a Sonos room is handed the next track before the current one ends. Both can be switched off in Settings.'],
+    ['What is saved on this PC', 'What is read from the disc or made for casting is kept so the next play starts quickly. “Saved copies…” above the track list shows it disc by disc: remove items, or tick Keep.'],
+  ]],
+  r2r: ['Recorder to recorder', [
+    ['Recorder to recorder', [
+      'Copies tracks from the disc in one recorder to the end of the disc in another.',
+      '• Connect both recorders. The box at the top right chooses the one the program reads and writes.',
+      '• Both need the same kind of disc: Hi-MD or standard. Press “Copy between recorders…”, tick the tracks and press Copy.',
+      '• Tracks are added after those already there; nothing is erased. Hi-MD tracks arrive exactly as stored, spatial versions included. On standard discs LP2 and LP4 are copied exactly and SP is encoded again by the receiving recorder.',
+      '• A recorder that cannot send audio back by itself is read with the temporary firmware patch; unplug and replug it when asked.',
+    ]],
+  ]],
+  saved: ['Saved copies and data', [
+    ['Saved copies and data', [
+      '“Saved copies…” above the track list shows what this program keeps on your computer, with the size and the folder of each part.',
+      '• Copies of standard-disc tracks, files read or made for casting (disc by disc), audio taken out of video files, working copies of discs, left-over files and downloads.',
+      '• Tick items and press “Remove ticked”. You are asked first, with a warning when something may be the only copy. No disc is touched.',
+      '• Tick Keep and the program’s own clean-ups leave that item alone: deleting saved copies, a new album video, the next extraction, or deleting a track that has a saved copy.',
     ]],
   ]],
   remove: ['Remove', [
@@ -6522,7 +6675,7 @@ async function openVideoAudio(file, paths, meta, opts) {
     el('div', { className: 'row', style: 'justify-content:flex-start' }, lookup), src, pickHost, list,
     el('div', { className: 'eyebrow', textContent: 'Where the audio files are kept while they are added' }), el('div', { style: 'display:flex;gap:8px;align-items:center' }, where,
       el('button', { textContent: 'Choose folder…', onclick: async () => { const r = await api().mkv_pick_folder(); if (r.path) { saveTo = r.path; drawWhere(); } } }), el('button', { textContent: 'Use Temp', onclick: () => { saveTo = ''; drawWhere(); } })), space,
-    el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this; a folder you choose is left alone.' }),
+    el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this, unless you keep them under “Saved copies…”; a folder you choose is left alone.' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), el('button', { textContent: 'Add it as it is', title: 'Skip this: add the first audio stream of the file as one track', onclick: asIs }), go));
   floatSheet(true);
   drawNames(); drawWhere();
@@ -6542,6 +6695,13 @@ async function runVideoAudio(p, paths, meta, opts) {
 async function startAdd(paths, meta, opts) {                                  // opts.noArt: podcasts and audiobooks have no album art to look up
   if (uploading) return;
   if (!paths || !paths.length) return;
+  if (!(opts && opts.expanded)) {                                               // a dropped folder becomes the audio files inside it
+    const slow = setTimeout(() => openFloat(el('h2', { textContent: 'Looking in the folder…' })), 400);
+    let x; try { x = await api().expand_folders(paths); } finally { clearTimeout(slow); }
+    if (x.error) { openFloat(el('h2', { textContent: 'Could not add the folder' }), el('div', { className: 'notice warn', textContent: x.error }),
+      el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }))); return; }
+    paths = x.paths; opts = Object.assign({}, opts, { expanded: true, folder: x.folder });
+  }
   if (!(opts && opts.noVideo)) { const vids = paths.filter(x => VIDEO_RE.test(x)); if (vids.length === 1) { openVideoAudio(vids[0], paths, meta, opts); return; } }          // one MKV / M2TS file: streams, chapters and names first
   const prog = liveProgress('Reading the files and the disc to see what fits. Nothing is written yet.', 4);
   openFloat(el('h2', { textContent: 'Checking the files…' }), prog.what, prog.bar, prog.stallBox);          // a moving bar and the time so far: a long file takes a while to read
@@ -6638,7 +6798,7 @@ async function startAdd(paths, meta, opts) {                                  //
     go.textContent = 'Add ' + picked().length + (picked().length === 1 ? ' track' : ' tracks') + ' to the disc';
   };
   go.textContent = 'Add ' + good.length + (good.length === 1 ? ' track' : ' tracks') + ' to the disc';
-  const gc = p.netmd ? null : groupChoice();
+  const gc = p.netmd ? null : groupChoice((opts && opts.folder) || '');       // a dropped folder: its name is the group name offered
   // A standard disc has no artist field: the artist (from the ID3 tag) can go in front of each title instead.
   let artistFirst = true;
   try { artistFirst = localStorage.getItem('mdArtistInTitle') !== '0'; } catch (e) { /* no storage */ }
@@ -6647,7 +6807,7 @@ async function startAdd(paths, meta, opts) {                                  //
     el('span', { textContent: 'Put the artist in front of each title (“Artist - Title”), because a standard disc cannot store an artist. Uses up more of the disc’s limited title space.' })) : '';
   // Disc details: the artist and album for every added track and the disc's name. They start from what the files' tags say (the disc is named after
   // the album when the files share one) and can be typed or changed here; an empty box keeps what each file has.
-  const albumOf = commonAlbum(good.map(f => f.album)) || (opts && opts.album) || '';           // opts.album: a whole Walkman album folder sent to the disc; its folder name is used when the files carry no common album tag
+  const albumOf = commonAlbum(good.map(f => f.album)) || (opts && opts.album) || (opts && opts.folder && good.every(f => !f.album) ? opts.folder : '');           // opts.album: a whole Walkman album folder sent to the disc; its folder name is used when the files carry no common album tag
   const oneArtist = (() => { const a = [...new Set(good.map(f => (f.artist || '').trim()).filter(Boolean))]; return a.length === 1 ? a[0] : ''; })();
   const inRow = (label, input) => el('label', { style: 'display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center' }, el('span', { className: 'meta', textContent: label }), input);
   const wide = 'width:100%;box-sizing:border-box';
@@ -7786,16 +7946,25 @@ async function openBandcamp(site = 'bandcamp') {
 }
 
 $('add').addEventListener('click', async () => { const r = await api().pick_files(); startAdd(r.paths); });
-window.onFilesDropped = paths => { $('drop').classList.remove('show'); startAdd(paths); };
+window.onFilesDropped = paths => { hideDrop(); startAdd(paths); };
 let dragDepth = 0;
 let rowDrag = null;                                            // the track numbers being dragged inside the list (not a file from outside)
-window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; if (!uploading && !rowDrag) $('drop').classList.add('show'); });
+let ownDrag = false;                                           // something inside the window is being dragged (a picture, selected text): not a file to add
+function hideDrop() { dragDepth = 0; $('drop').classList.remove('show'); }
+document.addEventListener('dragstart', () => { ownDrag = true; }, true);
+document.addEventListener('dragend', () => { ownDrag = false; hideDrop(); }, true);
+document.addEventListener('pointerdown', () => { ownDrag = false; }, true);          // dragend never arrives if the dragged item was redrawn meanwhile
+// The panel must never be left stuck: a click, Esc, or the mouse moving with no button held (no drag is going on then) closes it.
+$('drop').addEventListener('click', hideDrop);
+window.addEventListener('mousemove', e => { if (!e.buttons && $('drop').classList.contains('show')) hideDrop(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('drop').classList.contains('show')) { e.preventDefault(); e.stopImmediatePropagation(); hideDrop(); } }, true);
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; if (!uploading && !rowDrag && !ownDrag && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) $('drop').classList.add('show'); });
 window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').classList.remove('show'); } });
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').classList.remove('show'); });
 $('modal').addEventListener('click', e => { if (e.target === $('modal') && (!$('modal').classList.contains('float') || $('modal').classList.contains('dim'))) closeSheet(); });
 
-// An installed copy shows this once: the program can write to and erase discs, it has only been tried on two recorders, and a
+// An installed copy shows this once: the program can write to and erase discs, it has only been tried on a few models, and a
 // disc can be damaged if a write is interrupted, so recordings that cannot be replaced should be copied off first.
 // Saved copies for casting (see cast_copies.py): what was read from the disc for a Google TV / Sonos room is kept on this PC so the next play starts quickly.
 const castSizeText = r => 'Saved copies use ' + fmtSize(r.total) + ' on this PC' + (r.disc > 0 ? ' (' + fmtSize(r.disc) + ' of that for the loaded disc)' : '') + '.';
@@ -7840,7 +8009,7 @@ async function firstRunNotice() {
   ok.onchange = () => { go.disabled = !ok.checked; };
   go.onclick = async () => { await api().ack_first_run(); closeSheet(); };
   openSheet(el('h2', { textContent: 'Before you start' }),
-    el('div', { className: 'notice warn', textContent: 'MiniDisc Manager can write to and erase MiniDiscs. It has only been tried on a Sony MZ-NH700 and an MZ-RH1, and a disc can be left unplayable if a write is interrupted.' }),
+    el('div', { className: 'notice warn', textContent: 'MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and other users have tested it with the Sony MDS-JB980 deck. A disc can be left unplayable if a write is interrupted.' }),
     el('div', { className: 'notice', textContent: 'Copy any recordings you cannot replace to your PC first (Save to PC…). Do not unplug the recorder while the program says it is working.' }),
     el('div', { className: 'notice', textContent: 'The recorder needs the WinUSB driver to be seen by this program: see the driver guide below. MiniDisc Manager is not affiliated with or endorsed by Sony or Sonos.' }),
     el('label', { className: 'notice', style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, ok, el('span', { textContent: 'I understand, and I have copied off anything I cannot replace.' })),
@@ -8130,9 +8299,9 @@ try { $('grpNew').checked = groupOnAdd(); } catch (e) { /* not kept */ }
 $('grpNew').addEventListener('change', () => { try { localStorage.setItem('mdm.groupNew', $('grpNew').checked ? '1' : '0'); } catch (e) { /* not kept */ } });
 // The same choice inside every add window: a tick box and an optional group name. It starts from the main-screen tick box and writes back to it,
 // so there is one setting. get() is read when the add starts: { on, name }; an empty name means "the album".
-function groupChoice() {
+function groupChoice(preset) {
   const on = el('input', { type: 'checkbox', checked: groupOnAdd() });
-  const name = el('input', { type: 'text', placeholder: 'Group name (empty: the album)', maxLength: 120, style: 'flex:1;min-width:170px;padding:6px 8px;box-sizing:border-box' });
+  const name = el('input', { type: 'text', value: preset || '', placeholder: 'Group name (empty: the album)', maxLength: 120, style: 'flex:1;min-width:170px;padding:6px 8px;box-sizing:border-box' });
   name.disabled = !on.checked;
   on.onchange = () => { try { localStorage.setItem('mdm.groupNew', on.checked ? '1' : '0'); } catch (e) { /* not kept */ } $('grpNew').checked = on.checked; name.disabled = !on.checked; if (on.checked) name.focus(); };
   const row = el('div', { className: 'notice', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap', title: 'After the tracks are added they are put in one new group (a single track is left ungrouped). Hi-MD discs only.' },
@@ -8690,7 +8859,7 @@ function openNaming(mode, autoStart) {                     // mode: album, paste
   listenBtn.onclick = async () => {
     const k = await api().acoustid_status();
     if (!k.hasKey) { keyRow.style.display = 'flex'; status.textContent = 'Listening needs a free AcoustID key (one-off).'; keyBox.focus(); return; }
-    if (needPatch && !patchBox.checked && !(ts.every(t => t.hasCopy) && !freshBox.checked)) { status.textContent = 'Tick the box above to allow the patch download first: this recorder cannot send the audio back without it.'; return; }
+    if (needPatch && !patchBox.checked && !(ts.every(t => t.hasCopy) && !freshBox.checked)) { status.textContent = 'This recorder cannot send the audio back without the temporary firmware patch, which is switched off in Settings.'; return; }
     uploading = true; listenBtn.disabled = true; searchBtn.disabled = true; go.disabled = true;
     let trackStart = 0, trackNo = -1;                                          // for the time left: when the current track's read began
     const timeLeft = m => {
@@ -10103,33 +10272,52 @@ $('catBtn').addEventListener('click', async () => {
   floatSheet(true); search.focus();
 });
 
-// ---- Saved copies: the PC copies of tracks added to standard discs -----------------------------------------------------------------------
+// ---- Saved copies and data: everything the program keeps on this computer, with Keep and Remove for each item (saved_data.py) ----------
 $('copiesBtn').addEventListener('click', async () => {
   if (uploading) return;
-  let r = await api().copies_list();
-  const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
-  const out = el('div', {}), total = el('div', { className: 'sub' }), ticks = new Map();
+  let r = await api().saved_list();
+  const out = el('div', {}), total = el('div', { className: 'sub' }), ticked = new Set(), open = new Set();
+  const remove = el('button', { className: 'primary', textContent: 'Remove ticked' });
+  const count = () => { remove.disabled = !ticked.size; };
   const render = () => {
-    out.textContent = ''; ticks.clear();
-    const spare = r.copies.filter(c => !c.onDisc);                 // copies of the tracks on the disc in the recorder are never offered
-    total.textContent = spare.length ? spare.length + (spare.length === 1 ? ' leftover copy, ' : ' leftover copies, ') + mb(spare.reduce((s, c) => s + c.size, 0)) + ' in all.' : 'There are no leftover copies.';
-    for (const c of spare) {
-      const box = el('input', { type: 'checkbox', checked: true }); ticks.set(c.id, box);
-      out.append(el('label', { className: 'cat-row', style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, box, el('span', { style: 'flex:1', textContent: c.title }),
-        el('span', { className: 'meta', textContent: len(c.seconds) + ' · ' + mb(c.size) })));
+    out.textContent = '';
+    total.textContent = r.sections.length ? 'In all: ' + fmtSize(r.bytes) : 'Nothing is saved on this computer.';
+    for (const s of r.sections) {
+      const body = el('div', { style: 'padding:4px 0 8px' }), free = s.items.filter(i => i.removable && !i.keep);
+      body.append(el('div', { className: 'sub', textContent: s.note }), el('div', { className: 'meta', style: 'word-break:break-all;user-select:text', textContent: s.folder }),
+        el('div', { className: 'row', style: 'justify-content:flex-start;gap:8px;margin:6px 0' },
+          el('button', { textContent: 'Open folder', onclick: () => api().saved_open(s.folder) }),
+          free.length > 1 ? el('button', { textContent: 'Tick all', onclick: () => { const all = free.every(i => ticked.has(i.id)); free.forEach(i => all ? ticked.delete(i.id) : ticked.add(i.id)); render(); } }) : ''));
+      for (const i of s.items) {
+        const box = el('input', { type: 'checkbox', checked: ticked.has(i.id), disabled: !i.removable || i.keep, style: 'width:auto',
+          onchange: () => { box.checked ? ticked.add(i.id) : ticked.delete(i.id); count(); } });
+        const keep = i.keepable ? el('label', { style: 'display:flex;gap:4px;align-items:center;cursor:pointer', title: 'The program’s own clean-ups leave a kept item alone' },
+          el('input', { type: 'checkbox', checked: i.keep, style: 'width:auto', onchange: async e => { ticked.delete(i.id); r = await api().saved_keep(i.id, e.target.checked); render(); } }),
+          el('span', { textContent: 'Keep' })) : el('span');
+        body.append(el('div', { className: 'cat-row', style: 'display:grid;grid-template-columns:auto 1fr auto 70px;gap:8px;align-items:center' }, box,
+          el('div', {}, el('div', { textContent: i.name }), el('div', { className: 'meta', textContent: [i.detail, i.date].filter(Boolean).join(' · ') })),
+          el('span', { className: 'meta', textContent: fmtSize(i.size) }), keep));
+      }
+      const d = el('details', { open: open.has(s.title) }, el('summary', { style: 'cursor:pointer;padding:6px 0' }, el('b', { textContent: s.title }),
+        el('span', { className: 'meta', textContent: '  ' + fmtSize(s.size) })), body);
+      d.addEventListener('toggle', () => { d.open ? open.add(s.title) : open.delete(s.title); });
+      out.append(d);
     }
+    count();
+  };
+  remove.onclick = async () => {
+    const items = r.sections.flatMap(s => s.items).filter(i => ticked.has(i.id));
+    if (!items.length) return;
+    const warn = items.find(i => i.warn);
+    if (!await askOk('Remove ' + items.length + (items.length === 1 ? ' item' : ' items') + ' (' + fmtSize(items.reduce((n, i) => n + i.size, 0)) + ') from this computer? No disc is touched.' +
+      (warn ? ' WARNING: ' + warn.name + ': ' + warn.warn : ''))) return;
+    const n = await api().saved_remove([...ticked]); if (n.error) { toast(n.error, true, 6000); return; }
+    ticked.clear(); r = n; render(); toast(n.failed ? 'Removed, except files that are in use.' : 'Removed.');
   };
   render();
-  const remove = el('button', { className: 'primary', textContent: 'Remove ticked', onclick: async () => {
-    const ids = [...ticks].filter(([, b]) => b.checked).map(([id]) => id);
-    if (!ids.length) { toast('Tick the copies to remove.'); return; }
-    if (!await askOk('Remove ' + ids.length + (ids.length === 1 ? ' copy' : ' copies') + ' from this PC? The disc is not touched; those tracks are simply read from the recorder again next time.')) return;
-    const n = await api().copies_remove(ids); if (n.error) { toast(n.error, true, 6000); return; }
-    r = n; render(); toast('Removed.');
-  } });
-  openSheet(el('h2', { textContent: 'Saved copies' }),
-    el('div', { className: 'sub', textContent: 'When this app adds a track to a standard disc it keeps a copy on this PC, so Identify, split and combine do not have to read it back from the recorder. Copies of tracks you delete or format here are removed automatically. The ones listed here are leftovers from tracks that are no longer on the disc in the recorder. Removing them only frees space on this PC: nothing on any disc changes.' }),
-    total, out, el('div', { className: 'row' }, remove, el('button', { textContent: 'Close', onclick: closeSheet })));
+  openSheet(el('h2', { textContent: 'Saved copies and data' }),
+    el('div', { className: 'sub', textContent: 'What this program keeps on this computer. Tick items to remove them, or tick Keep so that automatic clean-ups leave them alone.' }),
+    helpLink('saved'), total, out, el('div', { className: 'row' }, remove, el('button', { textContent: 'Close', onclick: closeSheet })));
   floatSheet(true);
 });
 

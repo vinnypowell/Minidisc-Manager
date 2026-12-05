@@ -9,8 +9,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import threading
-import time
 
 from mdm_paths import HERE
 

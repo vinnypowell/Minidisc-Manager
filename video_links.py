@@ -165,7 +165,7 @@ def score(c, title, artist, seconds):
 def confident(c, title, artist, seconds):
     """A result that can be used without asking: the song's title in its name, the artist in its name or channel, and about the same length
     (an official video may be a shorter or longer edit than the disc's track, so it is allowed to differ by up to a minute)."""
-    t, ch, want_t, want_a = lyrics._norm(c['title']), lyrics._norm(c['channel']), lyrics._norm(title), lyrics._norm(artist)
+    t, want_t, want_a = lyrics._norm(c['title']), lyrics._norm(title), lyrics._norm(artist)
     same_len = not (seconds and c['seconds']) or abs(c['seconds'] - seconds) <= (60 if kind(c, artist) == 'Official video' else 12)
     artist_ok = not want_a or _compact(artist) in _compact(c['title']) or _compact(artist) in _compact(c['channel'])
     return bool(want_t and want_t in t and artist_ok and same_len)

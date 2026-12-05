@@ -415,7 +415,7 @@ def _ear_filters(names, rate, nfft):
         if n in ('BL', 'BR'):
             az = (150 if has_side else 110) * (1 if n == 'BL' else -1)
         a, e = math.radians(az), math.radians(el)
-        x, y, z = math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)          # x forward, y left, z up
+        x, y = math.cos(e) * math.cos(a), math.cos(e) * math.sin(a)                          # x forward, y left
         resp = []
         for side in (1.0, -1.0):                                                            # the left ear sits at +y, the right at -y
             toward = side * y                                                               # > 0: the sound is on this ear's side of the head

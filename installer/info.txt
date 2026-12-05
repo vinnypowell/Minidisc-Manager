@@ -1,8 +1,9 @@
 ﻿Important information - please read
 
 1. Back up first.
-   MiniDisc Manager can write to and erase MiniDiscs. It has only been tried on a Sony MZ-NH700 and an MZ-RH1, and a disc can be
-   left unplayable if a write is interrupted. Copy any recordings you cannot replace to your PC before you edit a disc, and do not
+   MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on the Sony MZ-NH700, MZ-NH600 and MZ-RH1, and
+   other users have tested it with the Sony MDS-JB980 deck. A disc can be left unplayable if a write is interrupted. Copy any
+   recordings you cannot replace to your PC before you edit a disc, and do not
    unplug the recorder while the program says it is working.
 
 2. A USB driver step is needed, once per recorder.

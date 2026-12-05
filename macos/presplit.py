@@ -9,10 +9,8 @@ import re
 import shutil
 import subprocess
 import tempfile
-import threading
-import time
 
-from mdm_paths import FFMPEG_EXE, HERE
+from mdm_paths import FFMPEG_EXE
 
 FFMPEG = FFMPEG_EXE
 NOWIN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)

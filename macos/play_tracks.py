@@ -43,12 +43,6 @@ class PlayMixin:
     _fast_wait_ms = 12000
     _drive_ok = None                        # (disc signature, track number) of the last read that finished cleanly, or None when the drive state is unknown
 
-    def play_fast_start(self, enabled=None):
-        """Switches the shorter start-up wait on or off (on by default); returns the setting."""
-        if enabled is not None:
-            self._fast_start_on = bool(enabled)
-        return {'fastStart': self._fast_start_on}
-
     def _drive_touched(self):
         """Something else used the recorder: where the drive is parked is unknown now."""
         self._drive_ok = None
@@ -79,12 +73,6 @@ class PlayMixin:
         if self._active is not None and self._active.get('name'):
             keep.add(self._active['name'])
         return keep
-
-    def play_readahead(self, enabled=None):
-        """Switches the read-ahead of the next track on or off (on by default); returns the setting."""
-        if enabled is not None:
-            self._readahead_on = bool(enabled)
-        return {'readahead': self._readahead_on}
 
     def _cancel_extract(self):
         with self._ra_lock:
