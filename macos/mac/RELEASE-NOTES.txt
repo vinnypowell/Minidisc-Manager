@@ -1,6 +1,9 @@
-MiniDisc Manager for Mac - version 0.53.0
+MiniDisc Manager for Mac - version 0.54.0
 ====================================================================
 
+* NEW: Wikipedia links for albums (shown under the album art) and songs, opening in a small window, in the program's language when Wikipedia has the article, otherwise in English. Stored on a Hi-MD disc as well as on the Mac. Looking one up sends the album or song name and the artist to Wikipedia.
+* NEW: tracks added to a Hi-MD disc carry the date, shown as "Added to disc". The backup includes the Wikipedia links.
+* "Find YouTube videos" shows a progress bar and closes itself when finished.
 * NEW: drop a whole folder (an album) onto the window; the files are added in track order and the folder name is offered as the group name (Hi-MD). The drop panel now lists every format, opens only for files dragged in from outside and closes with a mouse movement, a click or Esc.
 * NEW: click a track's slice of the disc picture for a window about it, with Play and "Draw the waveform".
 * NEW: "Colour by: Track | Format" colours the disc picture by track or by recorded format, with a key.

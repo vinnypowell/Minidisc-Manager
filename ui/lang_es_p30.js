@@ -57,5 +57,17 @@ I18N.add([
   ["Draw the waveform", "Dibujar la forma de onda"],
   ["Reads this track from the disc. Playback stops while it is read; nothing on the disc changes.", "Lee esta pista del disco. La reproducción se detiene mientras tanto; no se cambia nada en el disco."],
   ["PC Cleanup", "Limpieza del PC"],
-  ["See what this program keeps on your computer (copies, casting files, extracted audio) and keep or remove each item", "Ver lo que el programa guarda en tu ordenador (copias, archivos para transmitir, audio extraído) y conservar o quitar cada elemento"]
+  ["See what this program keeps on your computer (copies, casting files, extracted audio) and keep or remove each item", "Ver lo que el programa guarda en tu ordenador (copias, archivos para transmitir, audio extraído) y conservar o quitar cada elemento"],
+  ["Added to disc", "Añadida al disco"],
+  ["Open Wikipedia", "Abrir Wikipedia"],
+  ["Find on Wikipedia", "Buscar en Wikipedia"],
+  ["Search Wikipedia", "Explorar Wikipedia"],
+  ["Change link…", "Cambiar enlace…"],
+  ["Paste link…", "Pegar enlace…"],
+  ["Save link", "Guardar enlace"],
+  ["Remove link", "Quitar enlace"],
+  ["This link is stored on the disc.", "Este enlace está guardado en el disco."],
+  ["This link is kept on this PC.", "Este enlace se guarda en este PC."],
+  ["Looking up Wikipedia…", "Consultando Wikipedia…"],
+  ["No article was clearly this album. Search Wikipedia yourself, then paste the link.", "Ningún artículo era claramente este álbum. Búscalo en Wikipedia y pega el enlace."]
 ]);

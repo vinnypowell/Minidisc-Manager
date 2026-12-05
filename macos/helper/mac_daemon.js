@@ -32,8 +32,8 @@ let lastAttach = Date.now();                                       // when a rec
 // The "root file" commands each store (or remove) one small file in the disc's root folder: the track list (TRACKS.CSV), the lyrics (LYRICS.TXT), the disc
 // picture (COVER.JPG), the group pictures and the disc label. They all share one routine in the helper that backs up the start of the volume first and
 // checks the whole volume afterwards (nothing else changed, the file reads back the same).
-const ROOT_FILE_SET = ['tracklist_set', 'lyrics_set', 'cover_set', 'groupart_set', 'label_set', 'jcard_set'];          // take a file
-const ROOT_FILE_REMOVE = ['cover_remove', 'groupart_remove', 'label_remove', 'jcard_remove'];                              // take nothing
+const ROOT_FILE_SET = ['tracklist_set', 'lyrics_set', 'cover_set', 'groupart_set', 'label_set', 'jcard_set', 'wiki_set'];          // take a file
+const ROOT_FILE_REMOVE = ['cover_remove', 'groupart_remove', 'label_remove', 'jcard_remove', 'wiki_remove'];                              // take nothing
 // "format" erases the whole Hi-MD disc and sets up a fresh volume. It takes no arguments (the app makes the user type FORMAT first), and like every
 // change it only runs while the writes switch is on.
 // "backup" only reads the disc (it saves the index files into a staged folder, copied to the caller afterwards). "upload_frames" writes ATRAC audio that
@@ -141,7 +141,7 @@ function prepareArgs(cmd, a) {
             if (!/^[a-z0-9_]{2,12}$/.test(format)) throw new Error('Unknown format.');
             const mp3Kbps = a.mp3Kbps === undefined ? 192 : a.mp3Kbps;
             if (!Number.isInteger(mp3Kbps)) throw new Error('Unknown MP3 bit rate.');
-            return { args: { files: userFiles(a.files), simulate: !!a.simulate, format, mp3Kbps }, stage: null };
+            return { args: { files: userFiles(a.files), simulate: !!a.simulate, format, mp3Kbps, stamp: !!a.stamp }, stage: null };
         }
         case 'delete': {
             if (!Array.isArray(a.indexes) || !a.indexes.length || a.indexes.length > 2000 || !a.indexes.every(Number.isInteger)) throw new Error('A list of track numbers is needed.');
@@ -151,7 +151,7 @@ function prepareArgs(cmd, a) {
         case 'format':                                  // nothing the client sends is passed on
             return { args: {}, stage: null };
         case 'leftover_remove': {                       // one of the program's own files on a disc with no tracks (the helper checks that, and the name again)
-            if (typeof a.name !== 'string' || !/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV)$/i.test(a.name)) throw new Error('That is not one of the program files.');
+            if (typeof a.name !== 'string' || !/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV|WIKI\.JSN)$/i.test(a.name)) throw new Error('That is not one of the program files.');
             const stage = stageSub('backup');
             return { args: { name: a.name, simulate: !!a.simulate, backupDir: stage }, stage };
         }

@@ -57,5 +57,17 @@ I18N.add([
   ["Draw the waveform", "Dessiner la forme d’onde", "Wellenform zeichnen", "Golfvorm tekenen"],
   ["Reads this track from the disc. Playback stops while it is read; nothing on the disc changes.", "Lit cette piste sur le disque. La lecture s’arrête pendant ce temps ; rien n’est modifié sur le disque.", "Liest diesen Titel von der Disc. Die Wiedergabe stoppt dabei; an der Disc wird nichts geändert.", "Leest dit nummer van de disc. Afspelen stopt zolang; er verandert niets op de disc."],
   ["PC Cleanup", "Nettoyage du PC", "PC-Bereinigung", "Pc opschonen"],
-  ["See what this program keeps on your computer (copies, casting files, extracted audio) and keep or remove each item", "Voir ce que le programme conserve sur votre ordinateur (copies, fichiers de diffusion, audio extrait) et garder ou supprimer chaque élément", "Sehen, was das Programm auf Ihrem Computer speichert (Kopien, Streaming-Dateien, entnommener Ton), und jedes Element behalten oder entfernen", "Bekijk wat het programma op uw computer bewaart (kopieën, castbestanden, uitgenomen audio) en bewaar of verwijder elk item"]
+  ["See what this program keeps on your computer (copies, casting files, extracted audio) and keep or remove each item", "Voir ce que le programme conserve sur votre ordinateur (copies, fichiers de diffusion, audio extrait) et garder ou supprimer chaque élément", "Sehen, was das Programm auf Ihrem Computer speichert (Kopien, Streaming-Dateien, entnommener Ton), und jedes Element behalten oder entfernen", "Bekijk wat het programma op uw computer bewaart (kopieën, castbestanden, uitgenomen audio) en bewaar of verwijder elk item"],
+  ["Added to disc", "Ajoutée au disque", "Auf die Disc geschrieben", "Op disc gezet"],
+  ["Open Wikipedia", "Ouvrir Wikipédia", "Wikipedia öffnen", "Wikipedia openen"],
+  ["Find on Wikipedia", "Trouver sur Wikipédia", "Auf Wikipedia finden", "Zoeken op Wikipedia"],
+  ["Search Wikipedia", "Rechercher dans Wikipédia", "Wikipedia durchsuchen", "Wikipedia doorzoeken"],
+  ["Change link…", "Modifier le lien…", "Link ändern…", "Link wijzigen…"],
+  ["Paste link…", "Coller un lien…", "Link einfügen…", "Link plakken…"],
+  ["Save link", "Enregistrer le lien", "Link speichern", "Link bewaren"],
+  ["Remove link", "Supprimer le lien", "Link entfernen", "Link verwijderen"],
+  ["This link is stored on the disc.", "Ce lien est enregistré sur le disque.", "Dieser Link ist auf der Disc gespeichert.", "Deze link staat op de disc."],
+  ["This link is kept on this PC.", "Ce lien est conservé sur ce PC.", "Dieser Link ist auf diesem PC gespeichert.", "Deze link wordt op deze pc bewaard."],
+  ["Looking up Wikipedia…", "Recherche dans Wikipédia…", "Wikipedia wird durchsucht…", "Wikipedia wordt geraadpleegd…"],
+  ["No article was clearly this album. Search Wikipedia yourself, then paste the link.", "Aucun article ne correspond clairement à cet album. Cherchez dans Wikipédia, puis collez le lien.", "Kein Artikel passt eindeutig zu diesem Album. Suchen Sie selbst in Wikipedia und fügen Sie den Link ein.", "Geen artikel was duidelijk dit album. Zoek zelf op Wikipedia en plak de link."]
 ]);

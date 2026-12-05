@@ -1,4 +1,4 @@
-"""Backing up and restoring the app's own data (lyrics, disc catalogue, track details, favourites, printer settings and the page's settings), as one zip file.
+"""Backing up and restoring the app's own data (lyrics, disc catalogue, track details, Wikipedia links, favourites, printer settings and the page's settings), as one zip file.
 BackupMixin is mixed into himd_app.Api (the page calls these methods on it).
 
 Not included on purpose: sign-in tokens (a backup file may be copied around, and those must not travel), the saved copies of tracks
@@ -14,7 +14,7 @@ from mdm_paths import BACKUP_DIR, USER_DIR
 
 APP_TAG = 'MiniDiscManager-backup'
 # the only files a backup holds (and the only ones a restore will write, by exactly these names)
-DATA_FILES = ('lyrics.json', 'catalogue.json', 'netmd-details.json', 'pending-names.json', 'videos.json', 'radio-favourites.json', 'hiprint.json', 'hiprint_film.json', 'sprocket.json', 'acoustid-key.txt', 'app-settings.json')
+DATA_FILES = ('lyrics.json', 'catalogue.json', 'netmd-details.json', 'wiki.json', 'wiki_songs.json', 'pending-names.json', 'videos.json', 'radio-favourites.json', 'hiprint.json', 'hiprint_film.json', 'sprocket.json', 'acoustid-key.txt', 'app-settings.json')
 MAX_ZIP_ENTRY = 50 * 1000 * 1000
 
 

@@ -43,6 +43,7 @@ import disc_edit
 import disc_lookup
 import folder_add
 import track_wave
+import wiki_link
 import saved_data
 import mkv_audio                # audio from an MKV / video file you already have: streams, chapters, names
 import disc_tools
@@ -74,7 +75,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.53.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.54.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -143,7 +144,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(wiki_link.WikiMixin, track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -325,6 +326,7 @@ class Api(track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAud
                         label = 'data:image/jpeg;base64,' + base64.b64encode(fs.read_file('/LABEL.JPG')).decode()
                 except Exception:
                     label = None
+                self._wiki_on_load(fs)                                 # the albums' Wikipedia links stored on the disc as WIKI.JSN
                 self._ga_disc = {}                                     # the group pictures stored on the disc as GROUPART.JSN in the root folder
                 try:
                     ent = next((e for e in fs.listdir('/') if not e['dir'] and e['short'].upper() == 'GROUPART.JSN'), None)
@@ -346,7 +348,7 @@ class Api(track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAud
                 extras = {}                                            # sizes of the small files kept in the root folder: lyrics, picture, track list
                 try:
                     for e in fs.listdir('/'):
-                        k = {'LYRICS.TXT': 'lyrics', 'COVER.JPG': 'cover', 'LABEL.JPG': 'label', 'JCARD.PDF': 'jcard', 'TRACKS.CSV': 'list', 'GROUPART.JSN': 'groupart'}.get(e['short'].upper())
+                        k = {'LYRICS.TXT': 'lyrics', 'COVER.JPG': 'cover', 'LABEL.JPG': 'label', 'JCARD.PDF': 'jcard', 'TRACKS.CSV': 'list', 'GROUPART.JSN': 'groupart', 'WIKI.JSN': 'wiki'}.get(e['short'].upper())
                         if k and not e['dir']:
                             extras[k] = e['size']
                 except Exception:
@@ -832,7 +834,7 @@ class Api(track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAud
                     kbps = int(mp3_kbps)
                 except (TypeError, ValueError):
                     kbps = 192
-                return self._run_helper('upload', {'files': list(files), 'format': fmt if fmt in ('auto', 'pcm', 'mp3', 'lp2', 'lp4', 'at3p', 'hisp', 'hilp', 'hi48') else 'auto',
+                return self._run_helper('upload', {'files': list(files), 'stamp': True, 'format': fmt if fmt in ('auto', 'pcm', 'mp3', 'lp2', 'lp4', 'at3p', 'hisp', 'hilp', 'hi48') else 'auto',
                                                    'mp3Kbps': kbps if kbps in (128, 192, 256, 320) else 192}, progress)
             fmt = fmt if fmt in ('sp', 'lp2', 'lp4') else 'sp'
             res = self._run_helper('upload', {'files': list(files), 'copyDir': COPIES_DIR, 'format': fmt}, progress, helper=NETMD_HELPER)
@@ -1151,6 +1153,7 @@ def main():
             pass
         try:
             api.popout_close()                                          # the pop-out window must not outlive the main window
+            api.wiki_window_close()                                     # nor the Wikipedia window
         except Exception:
             pass
         try:

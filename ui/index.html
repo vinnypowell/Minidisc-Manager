@@ -259,6 +259,8 @@
   td.idx { cursor: grab; }
   .vid-btn { margin-left: 6px; padding: 1px 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; border-radius: 5px; border: 1px solid #e0463a; color: #ff6a5c; background: transparent; cursor: pointer; }
   .vid-btn:hover { background: rgba(224, 70, 58, .18); }
+  .wiki-btn { margin-left: 6px; padding: 1px 6px; font: 800 10px Georgia, serif; border-radius: 5px; border: 1px solid currentColor; color: inherit; background: transparent; cursor: pointer; opacity: .8; }
+  .wiki-btn:hover { opacity: 1; background: rgba(128, 128, 128, .22); }
   .sp-btn { margin-left: 6px; padding: 1px 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; border-radius: 5px; border: 1px solid #3aa0e0; color: #5cb8ff; background: transparent; cursor: pointer; }
   .sp-btn:hover { background: rgba(58, 160, 224, .18); }
   .chip.sp-chip { border: 1px solid #3aa0e0; color: #5cb8ff; background: transparent; letter-spacing: .04em; }
@@ -509,6 +511,7 @@
   .cover-add { width: var(--pic-cover); height: var(--pic-cover); border-radius: 12px; border: 1.5px dashed var(--line); background: transparent; color: var(--muted); cursor: pointer; font: inherit; }
   .cover-add:hover { color: var(--text); border-color: var(--muted); }
   .cover-find { padding: 3px 10px; font-size: 12px; }
+  .cover-wiki { max-width: 100%; padding: 0 4px; border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; overflow-wrap: anywhere; }
   .cover-pick { display: grid; gap: 4px; padding: 6px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font: inherit; color: var(--text); }
   .cover-pick:hover { border-color: var(--accent); }
   .cover-pick img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
@@ -541,6 +544,13 @@
   input[type=checkbox]:disabled { cursor: not-allowed; opacity: .35; }
   button.danger:not(:disabled):hover { border-color: var(--bad); color: var(--bad); }
   .hidden { display: none !important; }
+  /* Disc Extras, Wikipedia: one line per album or song, so a full disc does not make a very long list. */
+  .wiki-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  .wiki-line > b { flex: 1 1 150px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .wiki-line .row { margin: 0; gap: 5px; }
+  .wiki-line button { padding: 2px 8px; font-size: 12px; border-radius: 7px; }
+  .wiki-line input, .wiki-line .sub { flex: 1 1 100%; font-size: 12px; }
+  .wiki-line .sub:empty { display: none; }
 </style>
 <script src="i18n.js"></script>
 <script src="lang.js"></script>
@@ -585,6 +595,7 @@
 <script src="lang_p28.js"></script>
 <script src="lang_p29.js"></script>
 <script src="lang_p30.js"></script>
+<script src="lang_p31.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -598,6 +609,7 @@
 <script src="lang_es_p28.js"></script>
 <script src="lang_es_p29.js"></script>
 <script src="lang_es_p30.js"></script>
+<script src="lang_es_p31.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -678,6 +690,7 @@
         <svg id="disc" viewBox="0 0 160 160" role="img" aria-label="Disc usage"></svg>
         <div id="coverBox" class="cover-box hidden">
           <img id="coverImg" class="hidden" alt="Disc image" title="The picture stored on this disc">
+          <button id="coverWiki" type="button" class="cover-wiki hidden"></button>
           <button id="coverAdd" class="cover-add" title="Store a picture on the disc; it shows here whenever the disc is loaded">+ Disc image</button>
           <button id="coverFind" class="cover-find" title="Suggest album art from free online databases (Cover Art Archive, iTunes, Deezer), using the disc name or the artist and album of the tracks">Find online…</button>
           <button id="coverSearch" class="cover-find hidden" title="Search MusicBrainz and Discogs yourself by artist and album, pick the right release, and fill in the artist, album and album art from it.">Search by hand…</button>
@@ -840,6 +853,11 @@
           <div class="eyebrow">Video</div>
           <div class="tool-buttons"><button id="vidFind" title="Tick one track to choose from the best matches, or several (all) to find a video for each automatically">Find YouTube videos…</button><button id="vidRemove" title="Remove the YouTube links from the ticked tracks (or from every track that has one)">Remove video links…</button></div>
           <div class="tool-text">Tick a track (or several, or all of them), find the best YouTube video and keep the link with the track: on this PC and, on a Hi-MD disc, in the track list stored on the disc. Tracks with a video show a small YT button. <a href="#" class="help-link" data-help="video">ⓘ How it works…</a></div>
+        </div>
+<div class="tool-group g-wiki">
+          <div class="eyebrow">Wikipedia</div>
+          <div class="tool-buttons"><button id="wikiLinks" title="The Wikipedia articles for the albums and songs on this disc: open them, find it, paste your own or remove it">Wikipedia links…</button></div>
+          <div class="tool-text">A Wikipedia link for each album and each song, kept on this PC and, on a Hi-MD disc, on the disc too. <a href="#" class="help-link" data-help="wiki">ⓘ How it works…</a></div>
         </div>
           </div>
           <div class="tool-col">
@@ -1291,6 +1309,7 @@ async function load(noSync) {
     if (ex.video != null) vals.append(part('Video', fmtSize(ex.video)));
     if (ex.spatial != null) vals.append(part('Spatial (HMSA)', fmtSize(ex.spatial), d.spatialOrphans ? el('button', { className: 'sp-btn', textContent: 'TIDY', title: 'Remove the spatial files on this disc that no track uses any more (' + d.spatialOrphans + ')', onclick: tidySpatial }) : null));
     if (ex.list != null) vals.append(part('Track list', fmtSize(ex.list)));
+    if (ex.wiki != null) vals.append(part('Wikipedia', fmtSize(ex.wiki)));
   }
   sp.classList.toggle('hidden', !vals.childNodes.length);
   requestAnimationFrame(() => $('usedBar').style.width = (100 * used / d.total).toFixed(1) + '%');
@@ -1336,6 +1355,8 @@ async function load(noSync) {
     tr.append(playCell, selCell, td(t.number, 'idx'), title, artist, album, group, chip, td(len(t.seconds), 'num'));
     rows.append(tr);
   }
+  wikiMarks();
+  wikiCover(true);
   updateDel();                                                                              // the rows are new: the heading's tick box starts unticked
   if (nowNum && !trackMap.has(nowNum)) stopPlayer(); else markNow();
   $('noTracks').classList.toggle('hidden', d.tracks.length > 0);
@@ -1646,6 +1667,7 @@ async function runAutoIdentify(chosen, m) {
           else setters.listen.done('✓', 'identified ' + items.length + ' of ' + allNums.length + ' tracks from their audio' + (lr.cancelled ? ' (stopped early)' : ''));
         } else setters.listen.done('–', lr.cancelled ? 'stopped before anything was identified' : 'the audio did not match any known recording with enough confidence, so nothing was changed');
         await load(true);                                            // the new names show; the album, picture and lyrics searches below use them
+        await wikiAuto();
       }
     }
   }
@@ -1866,14 +1888,16 @@ async function openVideoAll(nums) {
   }
   const run = el('button', { className: 'primary', textContent: 'Find the videos' }), close = el('button', { textContent: 'Cancel', onclick: closeSheet });
   const prog = el('div', { className: 'sub', textContent: tracks.length + ' tracks. A match that fits the title, artist and length is kept automatically; the others are listed so you can choose. Only artist and title are sent to YouTube.' });
-  openSheet(el('h2', { textContent: 'Find YouTube videos' }), prog, discRow, list, el('div', { className: 'row' }, close, run));
+  const bar = el('progress', { max: 1, value: 0, style: 'width:100%;display:none' });
+  openSheet(el('h2', { textContent: 'Find YouTube videos' }), prog, bar, discRow, list, el('div', { className: 'row' }, close, run));
   floatSheet(true);
   run.onclick = async () => {
     run.disabled = true; close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().video_cancel(); };
-    uploading = true;
+    uploading = true; bar.style.display = 'block';
     window.onVideoProgress = e => {
       const l = lines.get(e.number); if (!l) return;
       prog.textContent = 'Track ' + (e.i + 1) + ' of ' + e.total + '…';
+      bar.value = (e.i + (e.state === 'searching' ? 0 : 1)) / e.total;
       if (e.state === 'searching') { l.chip.textContent = ''; l.chip.append(el('i', { className: 'spin-s' })); }
       else if (e.state === 'saved') { l.chip.textContent = '✓'; l.txt.textContent = l.title + ' — ' + e.text; }
       else if (e.state === 'unsure') { l.chip.textContent = '?'; l.txt.textContent = l.title + ' — not sure (best: ' + e.text + ')'; }
@@ -1884,17 +1908,14 @@ async function openVideoAll(nums) {
     window.onVideoProgress = null; uploading = false;
     close.disabled = false; close.textContent = 'Close'; close.onclick = closeSheet;
     if (!r || r.error) { prog.textContent = (r && r.error) || 'The search failed.'; return; }
-    for (const u of r.unsure) {                                              // a button to review the ones that were not confident
-      const l = lines.get(u.number); if (l) l.act.append(el('button', { textContent: 'Choose…', onclick: () => { closeSheet(); openVideo(u.number); } }));
-    }
-    let msg = r.saved.length + ' of ' + tracks.length + ' tracks got a video (' + r.official + ' official ' + (r.official === 1 ? 'video' : 'videos') + ')' + (r.unsure.length ? '; ' + r.unsure.length + ' need your choice (press Choose…)' : '') + (r.stopped ? '. Stopped early.' : '.') + (r.failed ? ' ' + r.failed : '');
+    let msg = r.saved.length + ' of ' + tracks.length + ' tracks got a video (' + r.official + ' official ' + (r.official === 1 ? 'video' : 'videos') + ')' + (r.unsure.length ? '; not sure about track ' + r.unsure.map(u => u.number).join(', ') + ' (tick one and press “Find YouTube videos…” to choose)' : '') + (r.stopped ? '. Stopped early.' : '.') + (r.failed ? ' ' + r.failed : '');
+    let warn = !!r.failed;
     if (r.saved.length && !netmd && onDisc.checked) {
-      prog.textContent = 'Writing the links to the disc…'; uploading = true;
-      try { const w = await api().tracklist_sync(current); msg += w && w.error ? ' They could not be written to the disc: ' + w.error : ' The links are stored on the disc.'; } catch (e) { msg += ' They could not be written to the disc.'; }
+      bar.value = 1; close.disabled = true; prog.textContent = 'Writing the links to the disc…'; uploading = true;
+      try { const w = await api().tracklist_sync(current); warn = warn || !!(w && w.error); msg += w && w.error ? ' They could not be written to the disc: ' + w.error : ' The links are stored on the disc.'; } catch (e) { warn = true; msg += ' They could not be written to the disc.'; }
       uploading = false;
     }
-    prog.textContent = msg; run.style.display = 'none';
-    if (!r.unsure.length) { closeSheet(); toast(msg, false, 7000); }          // all done and nothing left to choose: the window closes itself
+    closeSheet(); toast(msg, warn, r.unsure.length || warn ? 12000 : 7000);   // done: the window closes itself
     load(true);
   };
 }
@@ -1915,6 +1936,7 @@ function markNow() {
   $('pp').textContent = isPlaying() ? '❚❚' : '▶';
   updatePlayerControls();
   nowCover();
+  wikiCover();
   deckTimes();
 }
 // While a track of a group with a picture plays, that picture takes the place of the disc picture in the Disc Information card.
@@ -2687,6 +2709,125 @@ function drawWave(canvas, peaks, colour) {
     const y = Math.max(1, v * (mid - 2)); g.fillRect(x, mid - y, 1, y * 2);
   }
 }
+// The Wikipedia link of a track's album, in the track window. Links are found from the album and artist names, kept on this PC and,
+// on a Hi-MD disc, stored on the disc too (WIKI.JSN).
+const wikiLang = () => document.documentElement.getAttribute('lang') || 'en';
+async function wikiAuto() {                                     // after tracks were added or named: look up the albums that have no link yet
+  if (!curDisc || !curDisc.tracks.some(t => t.album)) return '';
+  try {
+    const r = await api().wiki_find(current, wikiLang());
+    if (r.error) { api().log('wiki: ' + r.error); return ''; }
+    if (r.found) wikiCover(true);
+    return r.found ? (r.saved ? ' The Wikipedia link is stored on the disc.' : ' The Wikipedia link is kept on this PC.') : '';
+  } catch (e) { return ''; }
+}
+// The album's Wikipedia link under the album art. With several albums on the disc it follows the playing track; stopped, it opens the list.
+let wikiAlbumLinks = [];
+async function wikiCover(reread) {
+  const b = $('coverWiki');
+  if (reread) { try { wikiAlbumLinks = await api().wiki_albums(current, wikiLang()) || []; } catch (e) { wikiAlbumLinks = []; } }
+  const names = new Set((curDisc ? curDisc.tracks : []).map(t => (t.album || '').toLowerCase().trim()).filter(Boolean));
+  const playing = wikiAlbumLinks.find(a => a.numbers.includes(nowNum));
+  const one = playing || (names.size === 1 ? wikiAlbumLinks[0] : null);
+  b.classList.toggle('hidden', !one && !(wikiAlbumLinks.length && !nowNum));
+  if (b.classList.contains('hidden')) return;
+  b.textContent = one ? 'Wikipedia: ' + one.name : 'Wikipedia: ' + wikiAlbumLinks.length + (wikiAlbumLinks.length === 1 ? ' album…' : ' albums…');
+  b.title = one ? one.url : 'The Wikipedia links of the albums and songs on this disc';
+  b.onclick = () => one ? api().wiki_open(one.url) : openWikiLinks();
+  $('coverBox').classList.remove('hidden');
+}
+window.addEventListener('languagechange-app', () => { if (curDisc) { wikiMarks(); wikiCover(true); } });   // links follow the language
+async function wikiMarks() {                                    // a W beside the YT button on each track whose song has a Wikipedia link
+  let marks; try { marks = await api().wiki_marks(current, wikiLang()); } catch (e) { return; }
+  for (const [num, tr] of rowEls) {
+    const chip = tr.querySelector('.chip'); if (!chip) continue;
+    const cell = chip.closest('td'), old = cell.querySelector('.wiki-btn'), url = marks[num];
+    if (old) old.remove();
+    if (!url) continue;
+    const b = el('button', { className: 'wiki-btn', textContent: 'W', title: 'Open this song’s Wikipedia article in a small window', onclick: () => api().wiki_open(url) });
+    const yt = cell.querySelector('.vid-btn');
+    if (yt) yt.after(b); else cell.append(b);
+  }
+}
+function wikiBox(num, field = 'album', label) {                // field: 'album' or 'song'; label: one compact line (the list of links)
+  const song = field === 'song';
+  const box = el('div', label ? { className: 'wiki-line' } : { style: 'margin:10px 0' });
+  const busy = on => { uploading = on; };
+  const heading = () => label ? el('b', { textContent: label, title: label }) : el('div', { className: 'meta', textContent: song ? 'Song on Wikipedia' : 'Album on Wikipedia' });
+  const draw = async said => {
+    let w; try { w = await api().wiki_for(current, num, field, wikiLang()); } catch (e) { w = {}; }
+    if (!w.name) { box.replaceChildren(); return; }
+    if (said !== undefined) { if (song) wikiMarks(); else wikiCover(true); }
+    const note = el('div', { className: 'sub', textContent: said || (w.url && !label ? (w.onDisc ? 'This link is stored on the disc.' : 'This link is kept on this PC.') : '') });
+    const run = async (text, job) => {
+      if (uploading) return;
+      busy(true); note.textContent = text;
+      let r; try { r = await job(); } catch (e) { r = { error: 'That did not work.' }; }
+      busy(false);
+      return r;
+    };
+    const paste = () => {
+      const input = el('input', { type: 'text', value: w.url || '', placeholder: 'https://en.wikipedia.org/wiki/…', style: 'width:100%' });
+      box.replaceChildren(heading(), input, el('div', { className: 'row' },
+        el('button', { textContent: 'Save link', onclick: async () => { const r = await run('Saving the link…', () => api().wiki_set(current, num, input.value, field)); if (r) draw(r.error || ''); } }),
+        w.url ? el('button', { className: 'danger', textContent: 'Remove link', onclick: async () => { const r = await run('Removing the link…', () => api().wiki_set(current, num, '', field)); if (r) draw(r.error || ''); } }) : '',
+        el('button', { textContent: 'Back', onclick: () => draw() })), note);
+    };
+    const buttons = w.url
+      ? [el('button', { textContent: 'Open Wikipedia', title: w.url, onclick: () => api().wiki_open(w.url) }),
+         el('button', { textContent: 'Change link…', onclick: paste }),
+         !w.onDisc && !(curDisc && curDisc.netmd) ? el('button', { textContent: 'Save to disc', onclick: async () => { const r = await run('Saving the link…', () => api().wiki_set(current, num, w.url, field)); if (r) draw(r.error || ''); } }) : '']
+      : [el('button', { textContent: 'Find on Wikipedia', title: song ? 'Looks up this song' : 'Looks up the albums on this disc that have no link yet', onclick: async () => {
+           const r = await run('Looking up Wikipedia…', async () => { const one = await api().wiki_find(current, wikiLang(), num, field); if (!song && !one.error && one.found) await api().wiki_find(current, wikiLang()); return one; });
+           if (r) draw(r.error || (r.found ? '' : song ? 'No article was clearly this song (many songs have none). Search Wikipedia yourself, then paste the link.' : 'No article was clearly this album. Search Wikipedia yourself, then paste the link.'));
+         } }),
+         el('button', { textContent: 'Search Wikipedia', onclick: () => api().wiki_search_page(w.artist, w.name, wikiLang()) }),
+         el('button', { textContent: 'Paste link…', onclick: paste })];
+    box.replaceChildren(heading(), el('div', { className: 'row' }, ...buttons), note);
+  };
+  draw();
+  return box;
+}
+// Disc Extras, Wikipedia: every album and song on the disc with the same link buttons as the track window.
+function openWikiLinks(said) {
+  if (typeof said !== 'string') said = '';
+  if (!curDisc) { toast('Load a disc first.', true); return; }
+  if (uploading) return;
+  const albums = new Map();                                      // one row per album, found by its first track
+  for (const t of curDisc.tracks) {
+    const key = (t.album || '').toLowerCase().replace(/^the /, '').replace(/\s+/g, ' ').trim();
+    if (key && !albums.has(key)) albums.set(key, t);
+  }
+  const songs = curDisc.tracks.filter(t => t.title && t.title !== '(untitled)');
+  if (!albums.size && !songs.length) { toast('No track on this disc is named yet. Name them first (Disc Extras, Identify).', true); return; }
+  const note = el('div', { className: 'sub', textContent: said });
+  const bar = el('progress', { max: 1, value: 0, style: 'width:100%;display:none' });
+  const close = el('button', { textContent: 'Close', onclick: closeSheet });
+  const findAll = el('button', { textContent: 'Find all missing links', onclick: async () => {
+    if (uploading) return;
+    uploading = true; findAll.disabled = true; bar.style.display = 'block'; note.textContent = 'Looking up Wikipedia…';
+    close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().wiki_cancel(); };
+    window.onWikiProgress = e => {
+      if (e.saving) { bar.value = 1; close.disabled = true; note.textContent = 'Saving the links to the disc… Do not unplug the recorder.'; return; }
+      bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': ' + (e.field === 'song' ? 'song' : 'album') + ' “' + e.name + '”';
+    };
+    let r; try { r = await api().wiki_find_all(current, wikiLang()); } catch (e) { r = { error: 'That did not work.' }; }
+    window.onWikiProgress = null; uploading = false;
+    const found = r.found || 0, warn = !!(r.error || r.saveError);
+    const msg = (found ? 'Found ' + found + (found === 1 ? ' Wikipedia link.' : ' Wikipedia links.') : 'No new Wikipedia links were found.')
+      + (r.saved ? ' The links are stored on the disc.' : r.saveError ? ' They could not be written to the disc: ' + r.saveError : netmd && found ? ' They are kept on this PC.' : '')
+      + (r.stopped ? ' Stopped early.' : '') + (r.error ? ' ' + r.error : '');
+    closeSheet(); toast(msg, warn, 7000); load(true);        // done: the window closes itself
+  } });
+  openFloat(el('h2', { textContent: 'Wikipedia links' }),
+    el('div', { style: 'max-height:52vh;overflow:auto' },
+      albums.size ? el('div', { className: 'eyebrow', textContent: 'Albums' }) : '',
+      ...[...albums.values()].map(t => wikiBox(t.number, 'album', t.album)),
+      songs.length ? el('div', { className: 'eyebrow', textContent: 'Songs' }) : '',
+      ...songs.map(t => wikiBox(t.number, 'song', t.number + '. ' + t.title))),
+    bar, note, el('div', { className: 'row' }, findAll, close));
+}
+$('wikiLinks').addEventListener('click', () => openWikiLinks());
 function openTrackInfo(num) {
   const d = curDisc, t = trackMap.get(num);
   if (uploading || !d || !t) return;
@@ -2697,6 +2838,7 @@ function openTrackInfo(num) {
   if (t.artist) facts.push(['Artist', t.artist]);
   if (t.album) facts.push(['Album', t.album]);
   if (t.groupIndex) facts.push(['Group', t.groupTitle || 'untitled group']);
+  if (t.added) facts.push(['Added to disc', new Date(t.added + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })]);
   if (t.spatial && t.spatial.bytes) facts.push(['Spatial copy', (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ' · ' + fmtSize(t.spatial.bytes)]);
   const canvas = el('canvas', { width: 640, height: 130, style: 'width:100%;height:130px;display:none' });
   const times = el('div', { className: 'meta', style: 'display:none;justify-content:space-between' }, el('span', { textContent: '0:00' }), el('span', { textContent: len(Math.round(t.seconds / 2)) }), el('span', { textContent: len(t.seconds) }));
@@ -2718,7 +2860,7 @@ function openTrackInfo(num) {
   openFloat(el('h2', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }),
     el('div', { style: 'display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin-bottom:10px' },
       ...facts.flatMap(([k, v]) => [el('span', { className: 'meta', textContent: k }), el('span', { textContent: v })])),
-    canvas, times, holder, note,
+    canvas, times, holder, note, wikiBox(num, 'song'), wikiBox(num),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Play', onclick: () => { if (uploading) return; closeSheet(); playTrack(t); } }),
       el('button', { textContent: 'Close', onclick: closeSheet })));
   if (trackWaves.has(key)) show(trackWaves.get(key));
@@ -4015,6 +4157,22 @@ const helpText = () => ({
       'A Hi-MD disc works in any Hi-MD recorder, including the MZ-NH700.',
     ]],
   ]],
+  wiki: ['Wikipedia links', [
+    ['A link for each album', [
+      'The app looks up the Wikipedia article for an album from its album and artist names. This happens after you add tracks or name them.',
+      'Songs are looked up when you ask: “Find on Wikipedia” in a track’s window, or “Find all missing links”. Many songs have no article of their own.',
+      'A track whose song has a link shows a small W in the track list, beside the YT button; press it to open the article.',
+      'The link opens in the app’s language when Wikipedia has the article in it, and otherwise in English. A link you paste is used in every language.',
+      'Only an article that is clearly that album or song is used. If there is none, use “Search Wikipedia”, then “Paste link…”.',
+      'An article opens in a small window of its own that you can move and resize. “Search Wikipedia” opens your browser, so you can copy the address to paste.',
+      '“Find all missing links” shows its progress, saves the links to a Hi-MD disc and closes the window.',
+      '“Wikipedia links…” lists every album and song on the disc; the same buttons are in a track’s own window.',
+    ]],
+    ['Where the link is kept', [
+      'On a Hi-MD disc the link is stored on the disc (WIKI.JSN) and on this PC. A standard disc cannot hold it, so it is kept on this PC only.',
+      'Looking up a link sends the album or song name and the artist to Wikipedia.',
+    ]],
+  ]],
   video: ['Video', [
     ['One track: choose the video yourself', [
       'Tick one track and press “Find YouTube videos…”. The app searches YouTube for that song and lists the best matches, best first.',
@@ -4026,8 +4184,7 @@ const helpText = () => ({
     ['Several tracks or the whole disc: automatic', [
       'Tick several tracks (or all of them) and press the same button. The app searches for each track in turn, with a short pause between searches, and shows progress; “Stop” ends it.',
       '• A confident match (the title and artist are in the video’s name and the length is close) is kept at once.',
-      '• Tracks without a confident match are listed with “Choose…”, which opens the single-track window for them.',
-      '• A summary at the end says how many official videos were found.',
+      '• The window closes by itself when it has finished. A message says how many videos were found and which track numbers it was not sure about: tick one and press the button again to choose.',
     ]],
     ['How the best video is chosen', [
       'Every result is given points:',
@@ -4195,6 +4352,7 @@ const helpText = () => ({
       'Saves everything this app keeps on this PC into one zip file that you choose the place for. It holds:',
       '• The lyrics you have found or loaded, and the disc catalogue.',
       '• The artists and albums remembered for standard discs, and your radio favourites.',
+      '• The Wikipedia links for albums and songs.',
       '• Printer settings, including the Hi-Print film count.',
       '• Your equalizer settings and the app’s choices (theme, where to play, and so on).',
       'It leaves out, on purpose: your Yoto sign-in (a backup file may be copied around), and the saved copies of tracks (far too big).',
@@ -6983,7 +7141,15 @@ async function startAdd(paths, meta, opts) {                                  //
       }
     } finally { uploading = false; }
   }
-  closeSheet(); toast('Added ' + r.result.added + (r.result.added === 1 ? ' track' : ' tracks') + (gn ? '. ' + gn.text : '.') + named + art + spNote, !!(gn && gn.warn) || nameWarn || /Spatial audio:/.test(spNote), gn || named || art || spNote ? 9000 : 0); scan();
+  let wiki = '';
+  if (rows.some(x => albumAll || x.f.album)) {                                 // the new albums' Wikipedia links
+    uploading = true;
+    try {
+      openFloat(el('h2', { textContent: 'Looking up Wikipedia…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+      await load(); wiki = await wikiAuto();
+    } catch (e) { /* the tracks are on the disc; the link can be found later */ } finally { uploading = false; }
+  }
+  closeSheet(); toast('Added ' + r.result.added + (r.result.added === 1 ? ' track' : ' tracks') + (gn ? '. ' + gn.text : '.') + named + art + wiki + spNote, !!(gn && gn.warn) || nameWarn || /Spatial audio:/.test(spNote), gn || named || art || spNote ? 9000 : 0); scan();
 }
 
 // ---- Ripping an audio CD to the disc ---------------------------------------------------------
@@ -8420,7 +8586,7 @@ function makeTabs(cardId, classes, remember, names) {                 // names: 
 }
 makeTabs('recordCard', ['g-add', 'g-r2r', 'g-label', 'g-jcard'], 'mdm.tab.record', { 'g-add': 'Add tracks', 'g-r2r': 'Recorder to recorder', 'g-label': 'Disc Stickers', 'g-jcard': 'Disc J-Cards' });
 makeTabs('mgmtCard', ['g-arrange', 'g-fade', 'g-groups', 'g-autosplit', 'g-clone', 'g-remove', 'g-format'], 'mdm.tab.mgmt');
-makeTabs('extrasCard', ['g-identify', 'g-lyrics', 'g-video', 'g-check', 'g-tracks', 'g-copyout', 'g-package'], 'mdm.tab.extras');
+makeTabs('extrasCard', ['g-identify', 'g-lyrics', 'g-video', 'g-wiki', 'g-check', 'g-tracks', 'g-copyout', 'g-package'], 'mdm.tab.extras');
 
 // ---- Collapsible cards: click a card title to fold the card down to just its title (remembered per card) ------------------
 document.querySelectorAll('section.card').forEach((card, i) => {
@@ -8940,7 +9106,9 @@ function openNaming(mode, autoStart) {                     // mode: album, paste
     uploading = false;
     if (r.error) { openSheet(el('h2', { textContent: 'The change failed' }), el('div', { className: 'notice warn', textContent: r.error }),
       el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); load(); } }))); return; }
-    closeSheet(); toast('Named ' + items.length + (items.length === 1 ? ' track' : ' tracks') + discNote); load();
+    let wiki = '';
+    if (items.some(i => i.album)) { uploading = true; try { await load(); wiki = await wikiAuto(); } catch (e) { /* the names are saved */ } finally { uploading = false; } }
+    closeSheet(); toast('Named ' + items.length + (items.length === 1 ? ' track' : ' tracks') + discNote + wiki); load();
   };
   const albumPart = [
     el('div', { className: 'sub', textContent: 'Type the artist and album and press Search, then choose the release. The ticked tracks (which should be in the order they are on your record) are matched to its track list by length.' }),

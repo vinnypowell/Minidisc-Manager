@@ -46,6 +46,16 @@ async function openDisc({ simulate = false } = {}) {
     return { device, fsDriver, himd, overlay };
 }
 
+// himd-js always writes a blank date: fill it in as each new track entry is stored. Its date fields count months from 0 and years from 1900.
+function stampNewTracks(himd) {
+    const add = himd.addTrack.bind(himd);
+    himd.addTrack = track => {
+        const d = new Date();
+        track.recordingTime = { year: d.getFullYear() - 1900, month: d.getMonth(), day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() & ~1 };
+        return add(track);
+    };
+}
+
 async function closeDisc(ctx) {
     try { await ctx.fsDriver.driver.close(); } catch (e) { /* already closed */ }
 }
@@ -314,6 +324,7 @@ const TRACKLIST = '/TRACKS.CSV';           // the track list (a spreadsheet file
 const LABEL = '/LABEL.JPG';              // the printed-sticker label picture (JPEG), written when the user presses "Save to disc" in Disc labelling
 const JCARD = '/JCARD.PDF';              // the printable J-card page (PDF), written when the user presses "Save to disc" in Disc J-Cards
 const GROUPART = '/GROUPART.JSN';          // the pictures of the groups (JSON text), written when the user presses "Save group pictures to the disc"
+const WIKI = '/WIKI.JSN';                // the albums' Wikipedia links (JSON text)
 const LYRICS = '/LYRICS.TXT';              // the lyrics of the tracks (JSON text), written when the user presses "Save lyrics to disc"
 
 // Boot sector, reserved area, both FATs and the root directory, as raw bytes.
@@ -529,6 +540,18 @@ const commands = {
         return putRootFile(LYRICS, data, 'lyrics', { simulate, backupDir });
     },
 
+    // WRITES A FILE TO THE DISC (unless simulate): stores the JSON `file` as /WIKI.JSN (the albums' Wikipedia links), replacing the earlier one.
+    async wiki_set({ file, simulate = false, backupDir = null }) {
+        const data = fs.readFileSync(file);
+        if (data.length < 10 || data.length > 1500000) throw new Error('The Wikipedia links file has an unexpected size.');
+        return putRootFile(WIKI, data, 'Wikipedia links', { simulate, backupDir });
+    },
+
+    // WRITES TO THE DISC (unless simulate): removes /WIKI.JSN.
+    async wiki_remove({ simulate = false, backupDir = null }) {
+        return removeRootFile(WIKI, { simulate, backupDir });
+    },
+
     // WRITES A FILE TO THE DISC (unless simulate): stores the JSON `file` as /GROUPART.JSN (the pictures of the groups), replacing the earlier one.
     async groupart_set({ file, simulate = false, backupDir = null }) {
         const data = fs.readFileSync(file);
@@ -643,7 +666,7 @@ const commands = {
     // disc has tracks (a rehearsal may be run on any disc), so a wrong or changed disc cannot lose anything.
     async leftover_remove({ name, simulate = false, backupDir = null }) {
         name = String(name || '').toUpperCase();
-        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV)$/.test(name)) throw new Error('That is not one of the program’s files.');
+        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV|WIKI\.JSN)$/.test(name)) throw new Error('That is not one of the program’s files.');
         return removeRootFile('/' + name, { simulate, backupDir, onlyIfEmpty: !simulate });
     },
 
@@ -705,7 +728,8 @@ const commands = {
 
     // WRITES TO THE DISC. Mirrors Electron RT's prepareUpload / upload / finalizeUpload sequence.
     // format: auto | pcm | mp3 | lp2 | lp4 (see the note above inspectFile); mp3Kbps is used when audio has to be encoded to MP3.
-    async upload({ files, simulate = false, format = 'auto', mp3Kbps = 192 }) {
+    // stamp: write this computer's date and time into each new track (a field the disc format has; it is outside the signed part of the entry).
+    async upload({ files, simulate = false, format = 'auto', mp3Kbps = 192, stamp = false }) {
         if (!FORMATS.includes(format)) throw new Error('Unknown format: ' + format);
         if (!MP3_RATES.includes(mp3Kbps)) throw new Error('Unknown MP3 bit rate: ' + mp3Kbps);
         const infos = files.map(describe);                 // throws before touching the disc if a file is bad
@@ -717,6 +741,7 @@ const commands = {
         let session = null, cryptoWorker = null, atdata = null;
         try {
             const { himd, fsDriver } = ctx;
+            if (stamp) stampNewTracks(himd);
             const space = await fsDriver.statFilesystem();
             const need = infos.reduce((n, i) => n + blocksNeeded(i, format, mp3Kbps), 0) * himdjs.BLOCK_SIZE;
             if (need >= space.left * 0.98) throw new Error('There is not enough free space on the disc for these files.');

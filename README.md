@@ -2,12 +2,13 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.53.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.54.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
 ## What it does
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.54.0:** new: **Wikipedia links**: each album gets a link, shown under the album art, and songs can have one too; articles open in a small window, in the program's language when Wikipedia has them, otherwise in English; on a Hi-MD disc the links are stored on the disc as well as on the computer (looking one up sends the album or song name and the artist to Wikipedia). Tracks added to a Hi-MD disc now carry the **date added**; the backup includes the Wikipedia links; **Find YouTube videos** shows a progress bar and closes itself when finished.
 - **0.53.0:** new: **drop a whole album folder** onto the window; **click a track on the disc picture** for its details and waveform; **colour the disc picture by track or by format**; **Disc usage** and **Time left** as tidy lists covering every recording mode and spatial copies; **PC Cleanup** (top bar) shows everything the program keeps on your computer, with Keep and Remove; long video extractions show real progress; the Mac version is no longer labelled beta.
 - **0.52.0:** new on macOS: **two recorders**, as on Windows since 0.51.0: with two connected only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other. Windows and macOS: the temporary firmware patch that lets an MZ-NH600 / NH700 / NH800 send a standard disc's audio back is now used by itself wherever it is needed, with nothing to tick (switch it off in Settings if you do not want it). Fix: the headings and tabs of the Disc Management, Disc Conversion and Disc Extras cards (seen squeezed on a Mac).
 - **0.51.0:** new (Windows): **two recorders**. With two connected, only the one you select is read and written, and **Recording → Recorder to recorder** copies ticked tracks from the disc in one to the end of the disc in the other (Hi-MD exactly as stored, spatial files included; standard disc to standard disc, where SP is encoded again). Also: a plain message when a recorder has no WinUSB driver; and on Windows and macOS, Stop ends the read of the next spatial track, files left on a disc that was emptied on the recorder can be removed, and the MZ-NH600 is listed once and can use the experimental download. The extra logging of 0.50.6 is off again.
@@ -95,7 +96,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.53.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.54.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 

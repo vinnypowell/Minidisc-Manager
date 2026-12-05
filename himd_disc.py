@@ -6,6 +6,7 @@ The layout follows the one implemented in himd-js (all values big-endian):
   0x8000  track slots, 0x50 bytes each
   0x40000 string chunks, 16 bytes each (14 bytes of text + u16 flags: type<<12 | link)
 """
+import datetime
 import re
 
 from himd_fs import FatError
@@ -52,6 +53,16 @@ def kbps(codec_id, ci):
     rate = rates[ci[1] >> 5] if (ci[1] >> 5) < len(rates) else 44100
     spf = 1024 if codec_id == 0 else 2048
     return int(bpf * rate / (125 * spf))
+
+
+def added_date(raw):
+    """'YYYY-MM-DD' from a track entry's first two bytes, or '' when blank or not a believable date."""
+    v = u16(raw, 0)
+    try:
+        day = datetime.date(1980 + (v >> 9), (v >> 5) & 15, v & 31)
+    except ValueError:
+        return ''
+    return day.isoformat() if 2000 <= day.year <= datetime.date.today().year + 1 else ''
 
 
 class Disc:
@@ -149,6 +160,7 @@ class Disc:
             'spf': 1024 if codec_id == 0 else 2048,  # samples per ATRAC frame
             'rate': rates[ci[1] >> 5] if (ci[1] >> 5) < len(rates) else 44100,
             'seconds': seconds,
+            'added': added_date(raw),
             'key': bytes(raw[16:24]).hex(),          # random per uploaded PCM track; identifies it in uploads.json
             'blocks': sum(last - first + 1 for first, last in self.fragments(n)),
         }
