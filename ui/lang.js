@@ -68,7 +68,6 @@ I18N.add([
   ['Rip Yoto Card…', 'Extraire une carte Yoto…', 'Yoto-Karte rippen…', 'Yoto-kaart rippen…'],
   ['Make disc label…', 'Créer l’étiquette du disque…', 'Disc-Etikett erstellen…', 'Disclabel maken…'],
   ['Put each batch of added tracks in a new group', 'Mettre chaque lot de pistes ajoutées dans un nouveau groupe', 'Jede Gruppe hinzugefügter Titel in eine neue Gruppe legen', 'Elke reeks toegevoegde nummers in een nieuwe groep zetten'],
-  ['Saved copies and data', 'Copies et données enregistrées', 'Gespeicherte Kopien und Daten', 'Opgeslagen kopieën en gegevens'],
   ['What this program keeps on this computer. Tick items to remove them, or tick Keep so that automatic clean-ups leave them alone.', 'Ce que le programme conserve sur cet ordinateur. Cochez les éléments à supprimer, ou cochez Conserver pour que les nettoyages automatiques les laissent.', 'Was das Programm auf diesem Computer speichert. Zum Entfernen ankreuzen, oder „Behalten“ ankreuzen, damit automatisches Aufräumen sie verschont.', 'Wat het programma op deze computer bewaart. Vink aan om te verwijderen, of vink Bewaren aan zodat automatisch opruimen ze met rust laat.'],
   ['Keep', 'Conserver', 'Behalten', 'Bewaren'],
   ['Tick all', 'Tout cocher', 'Alle ankreuzen', 'Alles aanvinken'],
@@ -116,7 +115,6 @@ I18N.add([
   ['Open track list', 'Ouvrir la liste des pistes', 'Titelliste öffnen', 'Nummerlijst openen'],
   ['Keep a track list on the disc', 'Garder une liste des pistes sur le disque', 'Eine Titelliste auf der Disc behalten', 'Een nummerlijst op de disc bewaren'],
   ['Disc catalogue…', 'Catalogue des disques…', 'Disc-Katalog…', 'Disccatalogus…'],
-  ['Saved copies…', 'Copies enregistrées…', 'Gespeicherte Kopien…', 'Opgeslagen kopieën…'],
   ['Remove lyrics', 'Supprimer les paroles', 'Liedtext entfernen', 'Songtekst verwijderen'],
 
   // ---- common buttons and words

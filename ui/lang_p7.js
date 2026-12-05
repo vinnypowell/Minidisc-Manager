@@ -973,10 +973,10 @@ I18N.add([
 "Geschreven: {x1}. Nu herkennen…"
 ],
 [
-"{x1}{x2}, written to the disc and checked against its track list. The original was deleted to make room. A copy of the whole original is kept on this PC: remove it in Saved copies… when you no longer need it.",
-"{x1}, écrit(es) sur le disque et vérifié(es) d’après sa liste de pistes. L’original a été supprimé pour faire de la place. Une copie de tout l’original est gardée sur ce PC : supprimez-la dans Copies enregistrées… quand vous n’en avez plus besoin.",
-"{x1}, auf die Disc geschrieben und anhand ihrer Titelliste geprüft. Das Original wurde gelöscht, um Platz zu schaffen. Eine Kopie des ganzen Originals liegt auf diesem PC: Entfernen Sie sie unter Gespeicherte Kopien…, wenn Sie sie nicht mehr brauchen.",
-"{x1}, naar de disc geschreven en gecontroleerd aan de hand van zijn nummerlijst. Het origineel is verwijderd om ruimte te maken. Een kopie van het hele origineel staat op deze pc: verwijder haar onder Opgeslagen kopieën… wanneer u haar niet meer nodig hebt."
+"{x1}{x2}, written to the disc and checked against its track list. The original was deleted to make room. A copy of the whole original is kept on this PC: remove it under PC Cleanup when you no longer need it.",
+"{x1}, écrit(es) sur le disque et vérifié(es) d’après sa liste de pistes. L’original a été supprimé pour faire de la place. Une copie de tout l’original est gardée sur ce PC : supprimez-la dans Nettoyage du PC quand vous n’en avez plus besoin.",
+"{x1}, auf die Disc geschrieben und anhand ihrer Titelliste geprüft. Das Original wurde gelöscht, um Platz zu schaffen. Eine Kopie des ganzen Originals liegt auf diesem PC: Entfernen Sie sie unter PC-Bereinigung, wenn Sie sie nicht mehr brauchen.",
+"{x1}, naar de disc geschreven en gecontroleerd aan de hand van zijn nummerlijst. Het origineel is verwijderd om ruimte te maken. Een kopie van het hele origineel staat op deze pc: verwijder haar onder Pc opschonen wanneer u haar niet meer nodig hebt."
 ],
 [
 "{x1} at {x2}{x3}, and {x4}{x5}{x6}The original{x7} still on the disc.",
@@ -1075,10 +1075,10 @@ I18N.add([
 "Mono-LP-nummers ({x1}) kunnen door dit programma niet worden geconverteerd."
 ],
 [
-"{x1}{x2} rewritten as SP, checked against the disc’s track list and put back in {x3} place. The LP originals were removed; a copy of each is in Saved copies on this PC until you remove it there. Titles, artists and albums were kept.",
-"{x1} réécrit(es) en SP, vérifié(es) d’après la liste des pistes du disque et remis(es) à {x3} place. Les originaux LP ont été supprimés ; une copie de chacun est dans Copies enregistrées sur ce PC jusqu’à ce que vous la supprimiez. Titres, artistes et albums ont été conservés.",
-"{x1} als SP neu geschrieben, anhand der Titelliste der Disc geprüft und an {x3} Stelle zurückgesetzt. Die LP-Originale wurden entfernt; eine Kopie jedes Titels liegt in Gespeicherte Kopien auf diesem PC, bis Sie sie dort entfernen. Titel, Interpreten und Alben wurden beibehalten.",
-"{x1} herschreven als SP, gecontroleerd aan de hand van de nummerlijst van de disc en teruggezet op {x3} plek. De LP-originelen zijn verwijderd; een kopie van elk staat in Opgeslagen kopieën op deze pc tot u ze daar verwijdert. Titels, artiesten en albums zijn behouden."
+"{x1}{x2} rewritten as SP, checked against the disc’s track list and put back in {x3} place. The LP originals were removed; a copy of each is listed under PC Cleanup on this PC until you remove it there. Titles, artists and albums were kept.",
+"{x1} réécrit(es) en SP, vérifié(es) d’après la liste des pistes du disque et remis(es) à {x3} place. Les originaux LP ont été supprimés ; une copie de chacun est dans Nettoyage du PC sur ce PC jusqu’à ce que vous la supprimiez. Titres, artistes et albums ont été conservés.",
+"{x1} als SP neu geschrieben, anhand der Titelliste der Disc geprüft und an {x3} Stelle zurückgesetzt. Die LP-Originale wurden entfernt; eine Kopie jedes Titels liegt in PC-Bereinigung auf diesem PC, bis Sie sie dort entfernen. Titel, Interpreten und Alben wurden beibehalten.",
+"{x1} herschreven als SP, gecontroleerd aan de hand van de nummerlijst van de disc en teruggezet op {x3} plek. De LP-originelen zijn verwijderd; een kopie van elk staat in Pc opschonen op deze pc tot u ze daar verwijdert. Titels, artiesten en albums zijn behouden."
 ],
 [
 "{x1}{x2} ({x3} as SP) did not fit and were taken off this disc. They are saved on this PC as SP-ready audio, waiting for a second disc: take this disc out, put a standard disc with room in the recorder, then press the button below (or any time later, also after closing the program).",
@@ -1105,10 +1105,10 @@ I18N.add([
 "{x1} als SP) zijn op deze pc opgeslagen en wachten op een tweede standaarddisc met ruimte. Plaats die disc en druk op Schrijven; de nummers worden toegevoegd na alles wat er al op staat."
 ],
 [
-"The {x1} tracks were already removed from the first disc, so this PC copy is the only one left. Only discard it if you do not need them (a copy of each LP original is also in Saved copies).",
-"Les {x1} pistes ont déjà été retirées du premier disque ; cette copie du PC est donc la seule qui reste. Ne la supprimez que si vous n’en avez pas besoin (une copie de chaque original LP est aussi dans Copies enregistrées).",
-"Die {x1} Titel wurden bereits von der ersten Disc entfernt, daher ist diese PC-Kopie die einzige, die übrig ist. Verwerfen Sie sie nur, wenn Sie sie nicht brauchen (eine Kopie jedes LP-Originals liegt auch in Gespeicherte Kopien).",
-"De {x1} nummers zijn al van de eerste disc verwijderd, dus deze pc-kopie is de enige die over is. Gooi haar alleen weg als u ze niet nodig hebt (een kopie van elk LP-origineel staat ook in Opgeslagen kopieën)."
+"The {x1} tracks were already removed from the first disc, so this PC copy is the only one left. Only discard it if you do not need them (a copy of each LP original is also listed under PC Cleanup).",
+"Les {x1} pistes ont déjà été retirées du premier disque ; cette copie du PC est donc la seule qui reste. Ne la supprimez que si vous n’en avez pas besoin (une copie de chaque original LP est aussi dans Nettoyage du PC).",
+"Die {x1} Titel wurden bereits von der ersten Disc entfernt, daher ist diese PC-Kopie die einzige, die übrig ist. Verwerfen Sie sie nur, wenn Sie sie nicht brauchen (eine Kopie jedes LP-Originals liegt auch in PC-Bereinigung).",
+"De {x1} nummers zijn al van de eerste disc verwijderd, dus deze pc-kopie is de enige die over is. Gooi haar alleen weg als u ze niet nodig hebt (een kopie van elk LP-origineel staat ook in Pc opschonen)."
 ],
 [
 "{x1} converted tracks ({x2} as SP) are saved on this PC. Put a standard disc with room in the recorder, then press Write.",

@@ -260,7 +260,7 @@ class NetMdEditMixin:
             keep_tmp = True
             folder = self._rescue_keep(tmp, outs, fmt, tracks[0])
             return {'error': msg + ' The original was already deleted from the disc, but nothing is lost: the cut parts are in ' + folder +
-                    ' (drag them onto the disc with Add tracks from PC), and a copy of the whole original is in Saved copies.', 'originalDeleted': True}
+                    ' (drag them onto the disc with Add tracks from PC), and a copy of the whole original is listed under PC Cleanup.', 'originalDeleted': True}
         try:
             # 1. the audio of the track(s), as WAV on this PC
             srcs = []

@@ -621,6 +621,7 @@
   <div class="spacer"></div>
   <button id="undoTop" class="hidden" title="Undo last change: restore the disc's track index as it was before the last rename, move, group or similar change (not available after a delete)">↶ Undo last change</button>
   <button id="settingsBtn" title="Settings: switch the automatic disc lookup and the missing-details prompt on or off">⚙ Settings</button>
+  <button id="copiesBtn" title="See what this program keeps on your computer (copies, casting files, extracted audio) and keep or remove each item">PC Cleanup</button>
   <button id="dataBtn" title="Back up or restore this app's data (lyrics, catalogue, settings)">Backup…</button>
   <button id="castBtnTop"title="Choose where to play before you press play: this PC, a Sonos room or a Google TV">🔊 This PC</button>
   <div class="pill" title="Change the look of the app"><label for="themeSel" style="color:var(--muted)">Theme</label>
@@ -931,7 +932,6 @@
         <span class="hint">Double-click a title, artist, album, group or the disc name to rename it</span>
         <div class="spacer"></div>
         <button id="catBtn" title="Every disc this app has loaded (Hi-MD or standard), kept on this PC so you can search it without the disc">Disc catalogue…</button>
-        <button id="copiesBtn" title="Everything the program keeps on this computer: copies, casting files, extracted audio. Keep or remove each one">Saved copies…</button>
         <button id="colReset" title="Put the track list columns back to their automatic widths" style="display:none">Reset columns</button>
       </div>
       <div id="trackWrap" style="overflow:auto"><table id="trackTable">
@@ -1464,7 +1464,7 @@ function openSettings() {
     ['spatialTvLyrics', 'Show the lyrics on a Google TV during 5.1 surround', 'While a spatial track plays as 5.1 surround on a Google TV, the TV shows the track’s cover, title and timed lyrics, with the same 5.1 sound. It needs timed lyrics for the track; without them the TV shows the still picture. Switched off: always the still picture. The Lyrics button in the player bar switches this too, and restarts the playing track on the TV from the same place. (The surround display and the track time are not drawn on this screen.)'],
     ['spatialTvGapless', 'Play an album straight through on a Google TV, with no pause between tracks', 'While 5.1 surround plays on a Google TV, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no gap (a recording that flows from track to track stays gapless). The tracks stay separate in the list and the TV still shows each track’s own lyrics; track numbers and marks are not changed. Switched off: each track is sent on its own, which starts sooner but pauses for several seconds between tracks. Only used when the Play mode is Play on or Stay in group.'],
     ['spatialTvHls', 'Start the album on a Google TV after the first track', 'The TV starts as soon as the first track is ready, and the other tracks are read and added to the same continuous stream while it plays, still with no gap between tracks. The TV cannot skip ahead to a track that has not been added yet. Switched off, or if your TV will not take this kind of stream (the program then says so in the log), the whole rest of the album is read from the disc first (about half a minute per track, once) and sent as one finished video. Needs the setting above.'],
-    ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before. “Saved copies…” above the track list shows them one by one, where you can keep or remove each.'],
+    ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before. “PC Cleanup” at the top of the window shows them one by one, where you can keep or remove each.'],
     ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
     ['sonosQueue', 'Play on without a pause between tracks on a Sonos room', 'While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.'],
     ['allowPatch', 'Use the temporary firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
@@ -3918,7 +3918,7 @@ const helpText = () => ({
     ['Split one long file first', 'If you have one long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split), add it on its own: the Add window then shows “This is one long recording: split it into tracks first”. Tick it and paste or type the tracks, one per line, with each track’s length (or its start time). If the file carries chapter marks, they are filled in for you. The program cuts the file on this PC into one lossless file per track (a 5.1 or 7.1 file stays 5.1 or 7.1 and gets its own spatial version), moves each cut to the quietest moment within 2 seconds of the listed time, and then adds all the tracks to the disc in one go. The original file is not changed, and nothing is written to the disc until you press Add.'],
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
     ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
-    ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “Saved copies…”.'],
+    ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “PC Cleanup”.'],
     ['Rip CD', [
       "Copies an audio CD from this PC’s drive onto the disc.",
       "• Put the CD in the drive and press “Rip CD…”.",
@@ -4326,7 +4326,7 @@ const helpText = () => ({
       '• A standard (SP / LP) disc has no picture, so its video shows the title and lyrics only.',
     ]],
     ['Albums without a pause', 'With the play mode on Play on or Stay in group, a Google TV playing 5.1 gets the following tracks as one continuous stream, and a Sonos room is handed the next track before the current one ends. Both can be switched off in Settings.'],
-    ['What is saved on this PC', 'What is read from the disc or made for casting is kept so the next play starts quickly. “Saved copies…” above the track list shows it disc by disc: remove items, or tick Keep.'],
+    ['What is saved on this PC', 'What is read from the disc or made for casting is kept so the next play starts quickly. “PC Cleanup” at the top of the window shows it disc by disc: remove items, or tick Keep.'],
   ]],
   r2r: ['Recorder to recorder', [
     ['Recorder to recorder', [
@@ -4337,9 +4337,9 @@ const helpText = () => ({
       '• A recorder that cannot send audio back by itself is read with the temporary firmware patch; unplug and replug it when asked.',
     ]],
   ]],
-  saved: ['Saved copies and data', [
-    ['Saved copies and data', [
-      '“Saved copies…” above the track list shows what this program keeps on your computer, with the size and the folder of each part.',
+  saved: ['PC Cleanup', [
+    ['PC Cleanup', [
+      '“PC Cleanup” at the top of the window shows what this program keeps on your computer, with the size and the folder of each part.',
       '• Copies of standard-disc tracks, files read or made for casting (disc by disc), audio taken out of video files, working copies of discs, left-over files and downloads.',
       '• Tick items and press “Remove ticked”. You are asked first, with a warning when something may be the only copy. No disc is touched.',
       '• Tick Keep and the program’s own clean-ups leave that item alone: deleting saved copies, a new album video, the next extraction, or deleting a track that has a saved copy.',
@@ -4395,11 +4395,11 @@ const helpText = () => ({
       'Tick “Spread over two discs” to keep everything. The ticked tracks, in disc order, that fit stay on this disc and are rewritten in place. The rest are copied to this PC and removed from this disc first (which also makes the room), then kept as SP-ready audio until you insert a second standard disc.',
       '• A note under the Recorder card offers “Write to this disc” whenever a standard disc is loaded, also after the program has been closed and opened again. The tracks are added as SP after anything already on that disc, and the PC copy is deleted only once the disc’s track list shows them all.',
       '• The second disc needs room for them: an 80-minute disc holds 80 minutes of SP. More than one disc’s worth cannot be spread over two.',
-      '• Until the second disc is written, the tracks for it exist only on this PC (a copy of each LP original is also in Saved copies). “Discard…” on the note deletes them, after a warning.',
+      '• Until the second disc is written, the tracks for it exist only on this PC (a copy of each LP original is also listed under PC Cleanup). “Discard…” on the note deletes them, after a warning.',
     ]],
     ['The two steps', [
       '1. Every ticked track is copied to this PC as FLAC and checked against the disc’s playing time. Nothing on the disc changes until all are safe. On an MZ-NH700 this needs the patch download and an unplug and replug afterwards.',
-      '2. Each track in turn: a copy of the LP audio goes to Saved copies; the SP version is written (next to the original, or, when the disc is too full, after the original is deleted); the disc’s track list is read back and checked; the SP track is put in the original’s place; the LP original is removed. The recorder makes SP from the decoded sound, so there is one more generation of small quality loss. It does not make an LP track sound better.',
+      '2. Each track in turn: a copy of the LP audio is kept and listed under PC Cleanup; the SP version is written (next to the original, or, when the disc is too full, after the original is deleted); the disc’s track list is read back and checked; the SP track is put in the original’s place; the LP original is removed. The recorder makes SP from the decoded sound, so there is one more generation of small quality loss. It does not make an LP track sound better.',
     ]],
     ['If something goes wrong', [
       '• Tracks already converted stay converted if a later one fails or you press Stop after this track.',
@@ -5296,7 +5296,7 @@ async function openEditPlan(op, nums, params) {
   if (roomByDeleting) parts.push(el('div', { className: 'notice warn' }, el('b', { textContent: 'There is not enough room on the disc for the new tracks while the original is still on it.' }),
     el('div', { textContent: 'They can be saved on this PC first, and the original then deleted from the disc to make room for them. Nothing is deleted until the new tracks are safely saved on this PC, and you will be asked once more before it happens. (When the new tracks fit next to the original, the original is never deleted.)' })));
   else if (delFirst) parts.push(el('div', { className: 'notice warn' }, el('b', { textContent: 'There is no room next to the original, so it will be deleted from the disc first.' }),
-      el('div', { textContent: 'A copy of the whole track is saved on this PC and its length checked before anything is deleted. The new tracks are then written and checked. If writing fails, the cut parts are kept in a folder on this PC and the copy stays in Saved copies. Do not unplug the recorder while it works.' })),
+      el('div', { textContent: 'A copy of the whole track is saved on this PC and its length checked before anything is deleted. The new tracks are then written and checked. If writing fails, the cut parts are kept in a folder on this PC and the copy stays listed under PC Cleanup. Do not unplug the recorder while it works.' })),
     el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, sure, el('span', { textContent: 'I understand that the original will be deleted from the disc.' })));
   else if (r.netmd && r.writeProtected) parts.push(el('div', { className: 'notice warn', textContent: 'The disc is write-protected. Slide the tab on the cartridge so the small window is closed, put the disc back, press the reload button and try again.' }));
   else if (r.netmd && !r.fits) parts.push(el('div', { className: 'notice warn', textContent: 'There is not enough free space on the disc for the new track' + (r.outs.length > 1 ? 's' : '') + ' while the original' + (nums.length > 1 ? 's are' : ' is') + ' still on it. Delete something you no longer need first (the original can only be deleted after the new tracks are written), then try again.' }));
@@ -5426,14 +5426,14 @@ async function runEdit(op, nums, params) {
   }
   await load();
   if (params && params.autoName) {                              // Auto split & name: on to naming the new tracks (they were just written, so their audio is already on this PC)
-    toast('Written: ' + r.new.length + (r.new.length === 1 ? ' track' : ' tracks') + (r.spatial ? ', with ' + r.spatial + ' spatial audio version' + (r.spatial > 1 ? 's' : '') + ' stored' : '') + (r.originalDeleted ? '. The original was deleted; a copy stays in Saved copies until you remove it' : '') + '. Now identifying…', false, 12000);
+    toast('Written: ' + r.new.length + (r.new.length === 1 ? ' track' : ' tracks') + (r.spatial ? ', with ' + r.spatial + ' spatial audio version' + (r.spatial > 1 ? 's' : '') + ' stored' : '') + (r.originalDeleted ? '. The original was deleted; a copy stays listed under PC Cleanup until you remove it' : '') + '. Now identifying…', false, 12000);
     if (r.spatialError) toast('The spatial audio was NOT carried across: ' + r.spatialError, true, 60000);
     identifyNewAuto(r.new); return;
   }
   if (r.originalDeleted) {
     openSheet(el('h2', { textContent: 'Done' }),
       el('div', { className: 'notice', textContent: (r.new.length > 1 ? 'The new tracks are at positions ' : 'The new track is at position ') + (r.new.length > 2 ? r.new[0] + ' to ' + r.new[r.new.length - 1] : r.new.join(' and ')) +
-        ', written to the disc and checked against its track list. The original was deleted to make room. A copy of the whole original is kept on this PC: remove it in Saved copies… when you no longer need it.' + spatialLine(r) }),
+        ', written to the disc and checked against its track list. The original was deleted to make room. A copy of the whole original is kept on this PC: remove it under PC Cleanup when you no longer need it.' + spatialLine(r) }),
       el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
     return;
   }
@@ -5755,7 +5755,7 @@ async function openLpSp() {
     summary];
   if (plan.mono.length) parts.push(el('div', { className: 'notice', textContent: 'Mono LP track' + (plan.mono.length > 1 ? 's ' : ' ') + plan.mono.join(', ') + ' cannot be converted by this app.' }));
   if (plan.needsExploit) parts.push(el('div', { className: 'notice warn', textContent: 'The tracks marked “needs the patch download” are read with a temporary firmware patch (this recorder cannot send audio back by itself). It is slow, and you will be asked to unplug and replug the recorder afterwards.' }));
-  parts.push(el('div', { className: 'notice', textContent: 'SP is made by the recorder from the decoded sound, so there is one more generation of small quality loss; converting does not make an LP track sound better. A checked copy of every track is made on this PC first, and a copy of each LP original is kept in Saved copies. Do not unplug the recorder until it finishes. Writing takes about as long as each track plays.' }));
+  parts.push(el('div', { className: 'notice', textContent: 'SP is made by the recorder from the decoded sound, so there is one more generation of small quality loss; converting does not make an LP track sound better. A checked copy of every track is made on this PC first, and a copy of each LP original is kept and listed under PC Cleanup. Do not unplug the recorder until it finishes. Writing takes about as long as each track plays.' }));
   go.onclick = () => { const k = split.keep.slice(), s = split.spill.slice(); closeSheet(); runLpSp(k, s, plan.needsExploit && exploitCb.checked); };
   parts.push(el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   openFloat(...parts);
@@ -5796,12 +5796,12 @@ async function runLpSp(keep, spill, exploit) {
   await lpSpSpillRefresh();
   const done = (r && r.done) || [];
   if (r.error) {
-    errorSheet(r.cancelled ? 'Stopped' : 'It didn’t finish', r.error, { kept: 'The copies of the tracks are on this PC (Saved copies, and the folder named above if an original was already deleted).', onClose: () => load() });
+    errorSheet(r.cancelled ? 'Stopped' : 'It didn’t finish', r.error, { kept: 'The copies of the tracks are on this PC (listed under PC Cleanup, and the folder named above if an original was already deleted).', onClose: () => load() });
     return;
   }
   const parts = [el('h2', { textContent: 'Done' }),
     el('div', { className: 'notice', textContent: done.length + (done.length === 1 ? ' track was' : ' tracks were') + ' rewritten as SP, checked against the disc’s track list and put back in ' + (done.length === 1 ? 'its' : 'their') + ' place. ' +
-      'The LP originals were removed; a copy of each is in Saved copies on this PC until you remove it there. Titles, artists and albums were kept.' })];
+      'The LP originals were removed; a copy of each is listed under PC Cleanup on this PC until you remove it there. Titles, artists and albums were kept.' })];
   if (r.spill) {
     parts.push(el('div', { className: 'notice warn', textContent: r.spill + (r.spill === 1 ? ' track' : ' tracks') + ' (' + len(r.spillSeconds) + ' as SP) did not fit and were taken off this disc. They are saved on this PC as SP-ready audio, waiting for a second disc: take this disc out, put a standard disc with room in the recorder, then press the button below (or any time later, also after closing the program).' }));
     parts.push(el('div', { className: 'row' }, el('button', { textContent: 'Later', onclick: closeSheet }), el('button', { className: 'primary', textContent: 'The second disc is in: write the tracks', onclick: () => { closeSheet(); lpSpSpillGo(); } })));
@@ -5818,7 +5818,7 @@ async function lpSpSpillRefresh() {
   $('lpSpSpillText').textContent = p.tracks + (p.tracks === 1 ? ' converted track (' : ' converted tracks (') + len(p.seconds) + ' as SP) are saved on this PC, waiting for a second standard disc with room. Insert that disc and press Write; the tracks are added after anything already on it.';
   $('lpSpSpillGo').onclick = () => lpSpSpillGo();
   $('lpSpSpillDrop').onclick = () => openFloat(el('h2', { textContent: 'Throw the saved tracks away?' }),
-    el('div', { className: 'notice warn', textContent: 'The ' + p.tracks + ' tracks were already removed from the first disc, so this PC copy is the only one left. Only discard it if you do not need them (a copy of each LP original is also in Saved copies).' }),
+    el('div', { className: 'notice warn', textContent: 'The ' + p.tracks + ' tracks were already removed from the first disc, so this PC copy is the only one left. Only discard it if you do not need them (a copy of each LP original is also listed under PC Cleanup).' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Keep them', onclick: closeSheet }),
       el('button', { className: 'danger', textContent: 'Discard the saved tracks', onclick: async () => { await api().lpsp_discard(); closeSheet(); lpSpSpillRefresh(); toast('Saved tracks deleted'); } })));
 }
@@ -6628,7 +6628,7 @@ async function openVideoAudio(file, paths, meta, opts) {
     el('div', { className: 'row', style: 'justify-content:flex-start' }, lookup), src, pickHost, list,
     el('div', { className: 'eyebrow', textContent: 'Where the audio files are kept while they are added' }), el('div', { style: 'display:flex;gap:8px;align-items:center' }, where,
       el('button', { textContent: 'Choose folder…', onclick: async () => { const r = await api().mkv_pick_folder(); if (r.path) { saveTo = r.path; drawWhere(); } } }), el('button', { textContent: 'Use Temp', onclick: () => { saveTo = ''; drawWhere(); } })), space,
-    el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this, unless you keep them under “Saved copies…”; a folder you choose is left alone.' }),
+    el('div', { className: 'notice', textContent: 'The video file itself is never changed. In the Temp folder the audio files are cleared the next time you use this, unless you keep them under “PC Cleanup”; a folder you choose is left alone.' }),
     el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), el('button', { textContent: 'Add it as it is', title: 'Skip this: add the first audio stream of the file as one track', onclick: asIs }), go));
   floatSheet(true);
   drawNames(); drawWhere();
@@ -10043,7 +10043,7 @@ $('copiesBtn').addEventListener('click', async () => {
     ticked.clear(); r = n; render(); toast(n.failed ? 'Removed, except files that are in use.' : 'Removed.');
   };
   render();
-  openSheet(el('h2', { textContent: 'Saved copies and data' }),
+  openSheet(el('h2', { textContent: 'PC Cleanup' }),
     el('div', { className: 'sub', textContent: 'What this program keeps on this computer. Tick items to remove them, or tick Keep so that automatic clean-ups leave them alone.' }),
     helpLink('saved'), total, out, el('div', { className: 'row' }, remove, el('button', { textContent: 'Close', onclick: closeSheet })));
   floatSheet(true);

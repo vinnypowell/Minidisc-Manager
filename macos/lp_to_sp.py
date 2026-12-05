@@ -10,7 +10,7 @@ Steps (the page calls them in this order):
   2. lpsp_run: tracks for the second disc are deleted from this disc first (their PC copy is checked, and it frees the room), then each track
      that stays is rewritten as SP in its own place: the SP version is written next to the original when the disc has room, otherwise after the
      original was deleted, the disc's track list is read back and checked, the SP track is put in the original's place, and the LP original is
-     removed. A copy of every LP original also goes to Saved copies.
+     removed. A copy of every LP original is also kept (listed under PC Cleanup).
   3. lpsp_spill_write: the tracks for the second disc are written, as SP, to the next standard disc the user inserts (kept on this PC until then,
      also after the program is closed).
 Not done on a disc with named groups (the recorder's group ranges cannot be moved safely), on write-protected discs, or on mono LP tracks."""

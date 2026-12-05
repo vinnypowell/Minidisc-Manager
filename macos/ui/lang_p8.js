@@ -2006,10 +2006,10 @@ I18N.add(
 "Het nieuwe nummer zou langer zijn dan een disc in deze modus kan bevatten."
 ],
 [
-"{x1} The original was already deleted from the disc, but nothing is lost: the cut parts are in {x2} (drag them onto the disc with Add tracks from PC), and a copy of the whole original is in Saved copies.",
-"{x1} L’original avait déjà été supprimé du disque, mais rien n’est perdu : les parties coupées sont dans {x2} (faites-les glisser sur le disque avec Ajouter des pistes depuis le PC), et une copie de tout l’original est dans Copies enregistrées.",
-"{x1} Das Original wurde bereits von der Disc gelöscht, aber nichts geht verloren: Die geschnittenen Teile liegen in {x2} (ziehen Sie sie mit Titel vom PC hinzufügen auf die Disc), und eine Kopie des ganzen Originals liegt in Gespeicherte Kopien.",
-"{x1} Het origineel was al van de disc verwijderd, maar er gaat niets verloren: de geknipte delen staan in {x2} (sleep ze met Nummers van de pc toevoegen naar de disc) en een kopie van het hele origineel staat in Opgeslagen kopieën."
+"{x1} The original was already deleted from the disc, but nothing is lost: the cut parts are in {x2} (drag them onto the disc with Add tracks from PC), and a copy of the whole original is listed under PC Cleanup.",
+"{x1} L’original avait déjà été supprimé du disque, mais rien n’est perdu : les parties coupées sont dans {x2} (faites-les glisser sur le disque avec Ajouter des pistes depuis le PC), et une copie de tout l’original est dans Nettoyage du PC.",
+"{x1} Das Original wurde bereits von der Disc gelöscht, aber nichts geht verloren: Die geschnittenen Teile liegen in {x2} (ziehen Sie sie mit Titel vom PC hinzufügen auf die Disc), und eine Kopie des ganzen Originals liegt in PC-Bereinigung.",
+"{x1} Het origineel was al van de disc verwijderd, maar er gaat niets verloren: de geknipte delen staan in {x2} (sleep ze met Nummers van de pc toevoegen naar de disc) en een kopie van het hele origineel staat in Pc opschonen."
 ],
 [
 "This recorder can only send audio back with the patch download.",

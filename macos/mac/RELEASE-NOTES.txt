@@ -5,7 +5,7 @@ MiniDisc Manager for Mac - version 0.53.0
 * NEW: click a track's slice of the disc picture for a window about it, with Play and "Draw the waveform".
 * NEW: "Colour by: Track | Format" colours the disc picture by track or by recorded format, with a key.
 * NEW: Disc usage and Time left are tidy lists that fold. Time left now covers every recording mode (ATRAC3+ 352 / 256 / 64 / 48, LP2, LP4, MP3 320 to 128, PCM) and spatial copies for 5.1, 7.1 and 7.1.4.
-* NEW: "Saved copies..." shows everything the program keeps on the computer (track copies, casting files, extracted audio, working copies, downloads), with Keep and Remove for each item.
+* NEW: "PC Cleanup" (top bar, between Settings and Backup) shows everything the program keeps on the computer (track copies, casting files, extracted audio, working copies, downloads), with Keep and Remove for each item.
 * Fix: taking the audio out of a long video file now shows real progress (it could look stuck and warn wrongly), and closing the program stops it.
 * Fix: a message in the Identify window asked you to tick a box that no longer exists.
 * "How it works" and the translations were brought up to date, with new topics for Recorder to recorder and Saved copies and data.
