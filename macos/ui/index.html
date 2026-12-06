@@ -361,6 +361,8 @@
   #vizCanvas.xtall { height: 278px; border: none; box-shadow: none; background: transparent; }          /* the surround channels display: a wide room needs the height too */          /* the round VU dials get more room, so they come out larger */
   /* the "screen" of the visualiser and of the deck time display under it: the same dark glass, so they read as one retro machine display */
   :root { --screen: linear-gradient(180deg, rgba(0, 0, 0, .52), rgba(0, 0, 0, .34)); --screen-edge: inset 0 0 22px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); }
+  #waveStrip { width: 100%; height: 46px; display: block; margin-top: 6px; border-radius: 10px; background: var(--screen); border: 1px solid var(--line); cursor: pointer; }
+  #waveStrip.hidden { display: none; }
   #vizCanvas { width: 100%; height: 130px; display: block; border-radius: 12px; background: var(--screen); border: 1px solid var(--line); box-shadow: var(--screen-edge); }
   .viz-tools { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--muted); }
   .viz-tools label { display: inline-flex; align-items: center; gap: 6px; }
@@ -595,6 +597,7 @@
 <script src="lang_p29.js"></script>
 <script src="lang_p30.js"></script>
 <script src="lang_p31.js"></script>
+<script src="lang_p32.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -609,6 +612,7 @@
 <script src="lang_es_p29.js"></script>
 <script src="lang_es_p30.js"></script>
 <script src="lang_es_p31.js"></script>
+<script src="lang_es_p32.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -668,6 +672,7 @@
             <button id="vizPop" class="primary" title="Open the Visualiser and the track that is playing in a window of their own (the other cards use the space)">⧉ Pop Out Playing Disc Information</button>
           </div>
           <canvas id="vizCanvas"></canvas>
+          <canvas id="waveStrip" class="hidden" title="The shape of the track that is playing. The lit part has played; click to jump to that place."></canvas>
         </div>
       </section>
       <section class="card untitled deck-card" id="deckCard" data-card="deck">
@@ -2019,7 +2024,7 @@ function nowCover() {
 const isPlaying = () => playingRemote ? remote.state === 'playing' : (!audio.paused && !broken);
 function stopPlayer() {
   try { if (nowNum) dbg('stopPlayer: track ' + nowNum + ' stopped by ' + String(new Error().stack).split('\n').slice(2, 5).map(x => x.trim().replace(/^at /, '').slice(0, 90)).join(' < ')); } catch (e) { /* log only */ }
-  playToken++; broken = false; audio.pause(); audio.removeAttribute('src'); audio.load();
+  playToken++; broken = false; audio.pause(); audio.removeAttribute('src'); audio.load(); waveClear();
   if (playingRemote && nowNum) { remoteStopPolling(); remote.state = 'ready'; remoteRequest('stop', nowNum - 1, 0); }   // the recorder / speaker stops too
   playingRemote = false; $('vol').style.display = ''; $('vol').value = localVol;      // a remote-controlled track hides the slider; playing here needs it back
   setStatus('');
@@ -2182,7 +2187,7 @@ async function playTrack(t, auto) {                                  // auto: th
   dbg('click track=' + t.number + ' -> ' + (toggle ? (audio.paused ? 'resume' : 'pause') : 'RESTART') + ' (nowNum=' + nowNum + ' src=' + !!audio.getAttribute('src') + ' broken=' + broken + ')');
   if (toggle) { audio.paused ? audio.play().catch(() => {}) : audio.pause(); return; }
   const token = ++playToken; broken = false;
-  audio.pause(); audio.removeAttribute('src');
+  audio.pause(); audio.removeAttribute('src'); waveClear();
   nowNum = t.number; $('player').classList.remove('hidden');
   $('npTitle').textContent = t.number + '. ' + (t.title === '(untitled)' ? 'Untitled' : t.title) + (t.artist ? ' — ' + t.artist : '');
   $('seek').value = 0; $('tcur').textContent = '0:00'; $('ttot').textContent = len(t.seconds);
@@ -2210,6 +2215,7 @@ async function playTrack(t, auto) {                                  // auto: th
   }
   if (r.error) { dbg('play_prepare ERROR: ' + r.error); broken = true; setStatus(r.error); toast(r.error, true); markNow(); return; }
   audio.src = r.url; audio.play().catch(() => {});
+  waveLoad(r.url, token);
 }
 // Diagnostics for playback problems: written to app.log next to the app.
 function dbg(text) { try { api().log(text); } catch (e) { /* page not ready */ } }
@@ -2394,8 +2400,50 @@ function deckTimes() {
   $('dkDRemBox').classList.toggle('na', !normal);
   $('dkDRemBox').title = normal ? 'How much of the disc is left, from here to the last track' : 'Only shown in “Play on” mode, when the disc plays through in order';
 }
+// ---- The narrow waveform under the Visualiser: the track's shape, lit up as it plays (the pop-out draws its own copy from the same peaks) ----
+const waveCv = $('waveStrip'), wave = { peaks: null, key: 0 };
+function waveClear() { wave.peaks = null; wave.key++; wave.timer && clearTimeout(wave.timer); wave.timer = 0; waveDraw(); }
+async function waveLoad(url, token, tries) {                      // the track must be fully read first, so this asks again until it is ready
+  tries = tries || 0;
+  let r = null;
+  const secs = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (trackMap.get(nowNum) || {}).seconds || 0;
+  try { r = await api().play_peaks(url, secs); } catch (e) { r = null; }
+  if (token !== playToken) return;
+  if (r && r.peaks) { wave.peaks = r.peaks; wave.key++; waveDraw(); if (popOut.on) popPush(); if (!r.partial) return; }
+  if (r && (r.pending || r.partial) && tries < 400) wave.timer = setTimeout(() => waveLoad(url, token, tries + 1), 3000);
+}
+function waveDraw() {
+  const show = !!(wave.peaks && wave.peaks.length);
+  waveCv.classList.toggle('hidden', !show);
+  if (!show) return;
+  const dpr = window.devicePixelRatio || 1, W = Math.round(waveCv.clientWidth * dpr), H = Math.round(waveCv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (waveCv.width !== W || waveCv.height !== H) { waveCv.width = W; waveCv.height = H; }
+  const g = waveCv.getContext('2d');
+  const pos = isFinite(audio.duration) && audio.duration > 0 ? Math.min(1, audio.currentTime / audio.duration) : 0;
+  viz.accent = vizAccentNow();                                    // the strip has the colours of the chosen Visualiser (Accent, Rainbow, Fire, Ice, ...)
+  waveRender(g, W, H, wave.peaks, pos, vizColor);
+}
+function waveRender(g, W, H, peaks, pos, colorOf) {
+  g.clearRect(0, 0, W, H);
+  const n = Math.max(1, Math.floor(W / 3)), mid = H / 2, x0 = Math.round(pos * W);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * peaks.length / n), b = Math.max(a + 1, Math.floor((i + 1) * peaks.length / n));
+    let v = 0; for (let k = a; k < b && k < peaks.length; k++) v = Math.max(v, peaks[k]);
+    const h = Math.max(2, v * (H - 6)), x = Math.round(i * W / n);
+    g.fillStyle = colorOf(v, i, n); g.globalAlpha = x <= x0 ? 1 : 0.35;                                  // the part already played is bright, the rest is dimmed
+    g.fillRect(x, mid - h / 2, Math.max(1, Math.round(W / n) - 1), h);
+  }
+  g.globalAlpha = 1; g.fillStyle = '#fff'; g.fillRect(Math.min(W - 2, x0), 0, 2, H);                       // where the track is now
+}
+waveCv.addEventListener('click', ev => {
+  const r = waveCv.getBoundingClientRect(); if (!r.width || !wave.peaks) return;
+  $('seek').value = Math.round(1000 * Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width))); $('seek').dispatchEvent(new Event('change'));
+});
+new ResizeObserver(() => waveDraw()).observe(waveCv);
+$('vizColor').addEventListener('change', () => { waveDraw(); });
 audio.addEventListener('timeupdate', () => {
-  deckTimes();
+  deckTimes(); waveDraw();
   $('tcur').textContent = clock(audio.currentTime);
   if (!seeking && isFinite(audio.duration) && audio.duration > 0) $('seek').value = Math.round(1000 * audio.currentTime / audio.duration);
 });
@@ -9385,6 +9433,10 @@ function drawSurround(g, W, H, dpr, bars) {
     const target = Math.min(1, Math.pow(lin, 1.6) * vizSet.gain);                               // the curve pulls quiet channels down and loud ones apart
     sl.lv[c] += (target - sl.lv[c]) * (target > sl.lv[c] ? 0.6 : 0.2);
     sl.db[c] += (db - sl.db[c]) * 0.3;                                              // the figure shown beside the speaker: smoothed a little so it can be read
+    sl.dbPk = sl.dbPk || []; sl.dbPkAt = sl.dbPkAt || []; sl.dbPkT = sl.dbPkT || []; sl.dbShow = sl.dbShow || [];
+    const dtp = Math.min(0.2, (now - (sl.dbPkT[c] || now)) / 1000); sl.dbPkT[c] = now;
+    if (sl.dbPk[c] === undefined || sl.db[c] >= sl.dbPk[c]) { sl.dbPk[c] = sl.db[c]; sl.dbPkAt[c] = now; } else if (now - sl.dbPkAt[c] > 2000) sl.dbPk[c] = Math.max(sl.db[c], sl.dbPk[c] - 8 * dtp);
+    sl.dbShow[c] = vizSet.peaks ? sl.dbPk[c] : sl.db[c];                            // Peak marks on: the figure is the held peak (rises at once, stays 2 s, then falls about 8 dB a second), so it stops flickering
     const v = sl.lv[c];
     if (v >= sl.pk[c]) { sl.pk[c] = v; sl.pkAt[c] = now; } else if (now - sl.pkAt[c] > 900) sl.pk[c] = Math.max(v, sl.pk[c] - 0.012);
     if (bars === 'h') return;                                                     // the horizontal version is drawn below, one row per channel
@@ -9424,13 +9476,13 @@ function drawSurround(g, W, H, dpr, bars) {
     }
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const lab = height ? name : (SURROUND_NAMES[name] || name), up = height ? /^TF/.test(name) : (!low && (SURROUND_POS[name] || [0, 0])[1] < -0.2);
-    const nm = I18N.t(lab), silent = sl.db[c] < -57, dbt = silent ? '\u2212\u221e dB' : Math.round(sl.db[c]).toString().replace('-', '\u2212') + ' dB';          // e.g. "-23 dB", or minus infinity for silence
+    const nm = I18N.t(lab), silent = sl.dbShow[c] < -57, dbt = silent ? '\u2212\u221e dB' : Math.round(sl.dbShow[c]).toString().replace('-', '\u2212') + ' dB';          // e.g. "-23 dB", or minus infinity for silence
     const f1 = Math.round(13 * k * dpr) + 'px system-ui, sans-serif', f2 = 'bold ' + Math.round(17 * k * dpr) + 'px system-ui, sans-serif', gap = 8 * k * dpr;
     g.font = f1; const w1 = g.measureText(nm).width; g.font = f2; const w2 = g.measureText(dbt).width;
     const pp = SURROUND_POS[name] || [0, 0], inward = false, rr = height ? r * 1.12 : r;
     const ly = inward ? y : y + (up ? -(rr + 13 * k * dpr) : (rr + 13 * k * dpr));
     const lx = inward ? (pp[0] < 0 ? x + rr + 9 * k * dpr : x - rr - 9 * k * dpr - (w1 + gap + w2)) : x - (w1 + gap + w2) / 2;
-    g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 4 * k * dpr;                    // a dark outline behind the text keeps it legible
+    g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 2.5 * k * dpr;                    // a dark outline behind the text keeps it legible
     g.font = f1; g.strokeText(nm, lx, ly); g.fillStyle = 'rgba(220,226,238,.92)'; g.fillText(nm, lx, ly);
     g.font = f2; g.strokeText(dbt, lx + w1 + gap, ly); g.fillStyle = silent ? 'rgba(220,226,238,.5)' : '#ffffff'; g.fillText(dbt, lx + w1 + gap, ly);
   });
@@ -9439,7 +9491,7 @@ function drawSurround(g, W, H, dpr, bars) {
     const top = 24 * dpr, gap = 3.8 * dpr, rh = Math.min(34 * dpr, (H - top - 6 * dpr - (n - 1) * gap) / n), y0 = top + Math.max(0, (H - top - 6 * dpr - n * rh - (n - 1) * gap) / 2);
     const labW = 120 * dpr, dbW = 84 * dpr, bx = 10 * dpr + labW, bw = Math.max(20 * dpr, W - bx - dbW - 10 * dpr);
     sl.names.forEach((name, c) => {
-      const v = sl.lv[c], y = y0 + c * (rh + gap), col = vizColor(v, c, n), silent = sl.db[c] < -57;
+      const v = sl.lv[c], y = y0 + c * (rh + gap), col = vizColor(v, c, n), silent = sl.dbShow[c] < -57;
       const nm = I18N.t(name === 'LFE' ? (SURROUND_NAMES[name] || name) : (SURROUND_POS[name] && SURROUND_POS[name][2] ? name : (SURROUND_NAMES[name] || name)));
       g.fillStyle = 'rgba(18,24,36,.88)'; g.fillRect(bx, y, bw, rh);                  // the empty track
       if (v > 0.005) {
@@ -9449,10 +9501,10 @@ function drawSurround(g, W, H, dpr, bars) {
       g.fillStyle = 'rgba(18,24,36,.38)'; for (let s = 1; s < 10; s++) g.fillRect(bx + bw * s / 10 - 0.5 * dpr, y, 1 * dpr, rh);      // the segments of a level meter
       if (vizSet.peaks && sl.pk[c] > 0.03) { g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(bx + bw * sl.pk[c] - 1 * dpr, y, 2 * dpr, rh); }
       g.strokeStyle = 'rgba(150,160,180,.35)'; g.lineWidth = 1 * dpr; g.strokeRect(bx, y, bw, rh);
-      g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 4 * dpr;
+      g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 2.5 * dpr;
       g.textAlign = 'right'; g.font = Math.round(Math.min(14 * dpr, rh * 0.6)) + 'px system-ui, sans-serif';
       g.strokeText(nm, bx - 8 * dpr, y + rh / 2); g.fillStyle = 'rgba(220,226,238,.92)'; g.fillText(nm, bx - 8 * dpr, y + rh / 2);
-      const dbt = silent ? '−∞ dB' : Math.round(sl.db[c]).toString().replace('-', '−') + ' dB';
+      const dbt = silent ? '−∞ dB' : Math.round(sl.dbShow[c]).toString().replace('-', '−') + ' dB';
       g.textAlign = 'left'; g.font = 'bold ' + Math.round(Math.min(17 * dpr, rh * 0.72)) + 'px system-ui, sans-serif';
       g.strokeText(dbt, bx + bw + 8 * dpr, y + rh / 2); g.fillStyle = silent ? 'rgba(220,226,238,.5)' : '#ffffff'; g.fillText(dbt, bx + bw + 8 * dpr, y + rh / 2);
     });
@@ -9469,14 +9521,14 @@ function drawSurround(g, W, H, dpr, bars) {
     const dx = cx + sl.dot[0] * Rx, dy = cy + sl.dot[1] * Ys, cap = I18N.t('Sound centre');
     g.font = Math.round(11.5 * k * dpr) + 'px system-ui, sans-serif'; g.textBaseline = 'middle';
     const cw = g.measureText(cap).width, left = dx + 14 * dpr + cw > W - 4 * dpr, tx0 = left ? dx - 14 * dpr - cw : dx + 14 * dpr;     // flips to the left near the right edge
-    g.textAlign = 'left'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 3.5 * k * dpr; g.strokeText(cap, tx0, dy);
+    g.textAlign = 'left'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(14,19,30,.92)'; g.lineWidth = 2.5 * k * dpr; g.strokeText(cap, tx0, dy);
     g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(cap, tx0, dy);
   }
   g.restore();
 }
 function vizDraw() {
   viz.raf = 0;
-  const dpr = popOut.on ? popOut.dpr : (window.devicePixelRatio || 1), W = Math.round(vizCv.clientWidth * dpr), H = Math.round(vizCv.clientHeight * dpr);
+  const dpr = popOut.on ? popOut.dpr : (window.devicePixelRatio || 1), W = popOut.on && popOut.pw ? popOut.pw : Math.round(vizCv.clientWidth * dpr), H = popOut.on && popOut.ph ? popOut.ph : Math.round(vizCv.clientHeight * dpr);          // in the pop-out: exactly the pixels of its canvas, so nothing is stretched (stretching makes text soft)
   if (!W || !H || !viz.ctx || vizSet.style === 'off') return;
   if (vizCv.width !== W || vizCv.height !== H) { vizCv.width = W; vizCv.height = H; viz.clear = true; }
   const g = vizG, style = vizSet.style;
@@ -9599,7 +9651,7 @@ const popHold = el('div', { id: 'vizPopHold' });
 const t_ = s => (window.I18N ? I18N.t(s) : s);
 function popLabels() {
   const t = t_;
-  return { display: t('Display'), colour: t('Colour'), sens: t('Sensitivity'), peaks: t('Peak marks'), dock: t('Dock back'), prev: t('Previous track'), stop: t('Stop'), pp: t('Play / pause'), next: t('Next track'),
+  return { display: t('Display'), colour: t('Colour'), sens: t('Sensitivity'), peaks: t('Peak marks'), waveTip: t('The shape of the track that is playing. The lit part has played; click to jump to that place.'), dock: t('Dock back'), prev: t('Previous track'), stop: t('Stop'), pp: t('Play / pause'), next: t('Next track'),
     waiting: t('Waiting for the main window…'), idle: t('Nothing is playing'), title: t('Visualiser and track playing'),
     tvLyrics: t('TV lyrics'), tvLyricsTip: t('While a spatial track plays as 5.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place.'),
     chan: t('Channels'), chanTip: t('The volume of each channel of a spatial track (headphone mix and Google TV sound)'), chReset: t('Reset all to 0 dB'), tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
@@ -9626,6 +9678,7 @@ function popState(full) {
       dEl: $('dkDEl').dataset.v || '', dRem: $('dkDRem').dataset.v || '', dTot: $('dkDTot').dataset.v || '', dRemNa: $('dkDRemBox').classList.contains('na'), ink: $('deckTimes').style.getPropertyValue('--deck-ink') } : null,
     viz: { style: vizSet.style, color: vizSet.color, gain: vizSet.gain, peaks: vizSet.peaks }, styles: VIZ_STYLES, colors: VIZ_COLORS, labels: popLabels(), vars: popVars(),
     scheme: getComputedStyle(document.documentElement).colorScheme || '' };
+  if (full || wave.key !== popOut.waveKey) { m.wave = wave.peaks || null; popOut.waveKey = wave.key; }                 // the peaks are sent when they change
   if (full || key !== popOut.coverKey) { m.cover = cover; popOut.coverKey = key; }                // the picture can be large: only sent when it changes
   const lk = ok && lyr.data && lyr.num === nowNum && !lyr.hidden ? lyr.num + ':' + lyr.data.lines.length + ':' + (lyr.data.synced ? 1 : 0) + ':' + (lyr.data.source || '') : '';
   if (full || lk !== popOut.lyrKey) {                                                           // the lines are sent when the track or its lyrics change
@@ -9655,7 +9708,7 @@ function popMessage(ev) {
   const m = ev.data;
   if (!m || !popOut.on) return;
   if (m.t === 'hello') { popPush(true); lyrOffDiscPush(); }
-  else if (m.t === 'size') { popOut.w = Math.max(40, m.w | 0); popOut.h = Math.max(40, m.h | 0); popOut.dpr = Math.max(1, Math.min(3, Number(m.dpr) || 1)); popSizeCanvas(); }
+  else if (m.t === 'size') { popOut.w = Math.max(40, m.w | 0); popOut.h = Math.max(40, m.h | 0); popOut.dpr = Math.max(1, Math.min(3, Number(m.dpr) || 1)); popOut.pw = m.pw | 0; popOut.ph = m.ph | 0; popSizeCanvas(); }
   else if (m.t === 'cmd') { const id = { prev: 'prevT', pp: 'pp', next: 'nextT', stop: 'stopT' }[m.c]; if (id && !$(id).disabled) $(id).click(); }
   else if (m.t === 'vol') { $('vol').value = Math.max(0, Math.min(100, Number(m.v) || 0)); $('vol').dispatchEvent(new Event('input')); }
   else if (m.t === 'seek') { $('seek').value = Math.max(0, Math.min(1000, Number(m.v) || 0)); $('seek').dispatchEvent(new Event('change')); }

@@ -2,14 +2,69 @@
 
 Reads the track from the disc into a temporary folder, measures it and deletes it again: nothing is kept and nothing on the disc changes.
 Progress goes through the same messages as the split editor (onEditProgress), and edit_cancel stops it."""
+import array
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 
 from mdm_common import wav_data_bytes
 
 
 class TrackWaveMixin:
+    def play_peaks(self, url, seconds=0, buckets=700):
+        """The narrow waveform under the Visualiser: the loudest point in each slice of the track that plays on this PC. `url` is the address
+        play_prepare gave. `seconds` is the track's length: while the track is still being read from the disc, the part read so far is drawn
+        and the rest is flat ({peaks, partial: True}). Returns {peaks: [0..1]}, {pending: True} when nothing can be drawn yet, or {error}.
+        Reads the PC's temporary copy only (decoded at 4 kHz mono; nothing is kept)."""
+        name = str(url or '').split('?')[0].rstrip('/').rsplit('/', 1)[-1]
+        st = self._streams.get(name)
+        if st is None:
+            return {'error': 'That track is no longer playing.'}
+        if st.get('failed') or st.get('cancelled'):
+            return {'error': 'The track could not be read.'}
+        path = st.get('path')
+        try:
+            seconds = float(seconds or 0)
+        except (TypeError, ValueError):
+            seconds = 0
+        done = bool(st.get('done'))
+        if not path or not os.path.isfile(path) or (not done and (seconds <= 0 or os.path.getsize(path) < 200000)):
+            return {'pending': True}
+        cache = getattr(self, '_wave_cache', None)
+        if cache is None:
+            cache = self._wave_cache = {}
+        key = (name, os.path.getsize(path))
+        if done and key in cache:
+            return {'peaks': cache[key]}
+        exe = getattr(sys.modules.get('save_pc'), 'FFMPEG_EXE', None) or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime', 'ffmpeg.exe')
+        if not os.path.exists(exe):
+            return {'error': 'The bundled decoder is missing.'}
+        try:
+            r = subprocess.run([exe, '-hide_banner', '-loglevel', 'error', '-i', path, '-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', 'pipe:1'],
+                               capture_output=True, timeout=180, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {'error': str(exc)}
+        a = array.array('h')
+        a.frombytes(r.stdout[:len(r.stdout) // 2 * 2])
+        if not a:
+            return {'pending': True} if not done else {'error': 'No sound could be read.'}
+        buckets = max(50, min(2000, int(buckets)))
+        per = (seconds * 4000.0 if not done and seconds > 0 else float(len(a))) / buckets
+        out = []
+        for i in range(buckets):
+            s0, s1 = int(i * per), max(int(i * per) + 1, int((i + 1) * per))
+            out.append(max(map(abs, a[s0:s1])) if s0 < len(a) else 0)
+        top = max(out) or 1
+        peaks = [round(v / top, 3) for v in out]
+        if not done:
+            return {'peaks': peaks, 'partial': True}
+        if len(cache) > 6:
+            cache.clear()
+        cache[key] = peaks
+        return {'peaks': peaks}
+
     def track_wave(self, index, number, use_exploit=False):
         """Returns {peaks: [0..1], exploitUsed} for one track, or {error} / {cancelled}. `use_exploit`: the firmware-patch download, for a
         standard disc in a recorder that cannot send audio back by itself."""

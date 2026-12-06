@@ -1,3 +1,12 @@
+MiniDisc Manager for Mac - version 0.57.0
+====================================================================
+
+* NEW: a narrow waveform under the Visualiser (and under the display in the pop-out window) while a track plays on this Mac. It shows the shape of the track in the Visualiser's colours; the part already played is bright, a white line marks the position, and a click jumps there. It starts to fill in while the track is still being read from the disc.
+* Surround channels display: with Peak marks ticked the dB figures show the held peak (rise at once, stay 2 seconds, fall slowly) instead of flickering. Channel names and figures are drawn sharper, and the pop-out no longer stretches its picture by a pixel or two.
+* Wikipedia lookups go at one request every 2.5 seconds and, when Wikipedia asks for a pause, wait and try again by themselves.
+* "Listen" (lyrics made by listening) gives up on a track the disc stops sending for 2 minutes and goes on with the next one; two stalls in a row stop it with a note.
+
+
 MiniDisc Manager for Mac - version 0.56.0
 ====================================================================
 

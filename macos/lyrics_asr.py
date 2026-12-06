@@ -97,6 +97,13 @@ def estimate_offset(heard_lrc, stored_lrc, window=ALIGN_SECONDS):
     return round(final, 1), len(inliers), len(deltas)
 
 
+STALL_SECONDS = 120                                          # no new audio from the disc for this long: the read is stuck
+
+
+class StallError(RuntimeError):
+    pass
+
+
 class AsrMixin:
     # -- the recogniser itself -------------------------------------------------------------------
     def lyrics_asr_status(self):
@@ -180,6 +187,7 @@ class AsrMixin:
         st = self._streams.get(res['url'].rsplit('/', 1)[-1])
         if not st:
             raise RuntimeError('The track could not be read.')
+        grown, last = time.time(), -1
         while not st['done']:
             if self._edit_cancel:
                 raise RuntimeError('Cancelled.')
@@ -189,6 +197,12 @@ class AsrMixin:
                 have = os.path.getsize(st['path'])
             except OSError:
                 have = 0
+            if have != last:
+                grown, last = time.time(), have
+            elif time.time() - grown > STALL_SECONDS:             # the disc has stopped sending: give up on this track so the others can go on
+                self.log('listening: track %s sent nothing for %d s, skipped' % (number, STALL_SECONDS))
+                self._cancel_extract()
+                raise StallError('The disc stopped sending this track (nothing arrived for %d minutes), so it was skipped.' % (STALL_SECONDS // 60))
             self._edit_tell(phase='reading', n=n, count=count, name=label, done=have, total=st.get('total') or 0)
             time.sleep(0.4)
         return st['path']
@@ -209,7 +223,7 @@ class AsrMixin:
         lang = language if re.fullmatch(r'[a-z]{2,3}|auto', str(language)) else 'auto'
         self._edit_cancel = False
         tell, done, failed = self._edit_tell, [], []
-        tmp = tempfile.mkdtemp(prefix='mdm-asr-')
+        tmp, stalls = tempfile.mkdtemp(prefix='mdm-asr-'), 0
         try:
             for i, t in enumerate(tracks):
                 label = t['title'] if t['title'] != '(untitled)' else 'Track %d' % t['number']
@@ -224,10 +238,15 @@ class AsrMixin:
                         raise RuntimeError('No words could be made out (an instrumental, or the singing is too buried in the music).')
                     self._ly_put(t, text, 'whisper', synced=True)
                     done.append(t['number'])
+                    stalls = 0
                 except RuntimeError as exc:
                     if str(exc) == 'Cancelled.' or self._edit_cancel:
                         return dict(self.lyrics_status(), cancelled=True, done=done, failed=failed)
                     failed.append({'number': t['number'], 'error': str(exc)})
+                    stalls = stalls + 1 if isinstance(exc, StallError) else 0
+                    if stalls >= 2:                                   # two in a row: the disc or the USB link is the trouble, not one track
+                        failed[-1]['error'] += ' The disc stopped answering twice in a row, so the rest was left alone. Check the USB lead and try again.'
+                        break
                 finally:
                     for f in os.listdir(tmp):
                         try:

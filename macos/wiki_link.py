@@ -12,6 +12,7 @@ import shutil
 import tempfile
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -24,6 +25,30 @@ SONG_FILE = os.path.join(USER_DIR, 'wiki_songs.json')         # the same for son
 DISC_NAME = 'WIKI.JSN'
 WINDOW_FILE = os.path.join(USER_DIR, 'wiki-window.json')      # where the article window was and how big, when last closed
 UA = 'MiniDiscManager/1.0 (personal use)'
+GAP = 2.5                                                     # seconds between two requests to Wikipedia (it answers "too many requests" to a faster pace)
+_last = [0.0]
+
+
+def fetch(req):
+    """The answer of one Wikipedia request, at most one every GAP seconds. When Wikipedia asks for a pause (429) it waits as long as it asks
+    (at most a minute) and tries again, twice, before giving up (then the error is raised as before)."""
+    for attempt in range(3):
+        wait = _last[0] + GAP - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _last[0] = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read(2000000).decode('utf-8'))
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or attempt == 2:
+                raise
+            try:
+                pause = float(exc.headers.get('Retry-After') or 0)
+            except (TypeError, ValueError):
+                pause = 0
+            time.sleep(min(60.0, max(10.0 * (attempt + 1), pause)))
+            _last[0] = time.time()
 LANGS = ('en', 'fr', 'de', 'nl', 'es')
 LINK = re.compile(r'https://[a-z][a-z\-]{1,11}(\.m)?\.wikipedia\.org/wiki/[^\s<>"\'\\]+')
 ALBUM_WORDS = re.compile(r'\b(album|albums|[aá]lbum|ep|soundtrack|compilation|mixtape|studioalbum|livealbum|kompilation|soundtrackalbum|verzamelalbum|recopilatorio)\b|album\b')
@@ -91,8 +116,7 @@ def search(artist, album, lang, song=False):
                                         'gsrsearch': ('%s %s' % (name, artist)).strip(), 'prop': 'description|extracts|info',
                                         'exintro': 1, 'explaintext': 1, 'exlimit': 8, 'inprop': 'url'})
         req = urllib.request.Request('https://%s.wikipedia.org/w/api.php?%s' % (code, query), headers={'User-Agent': UA})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            data = json.loads(r.read(2000000).decode('utf-8'))
+        data = fetch(req)
         url = pick((data.get('query') or {}).get('pages') or [], artist, album, song)
         if url:
             return url
@@ -109,8 +133,7 @@ def versions(url):
     query = urllib.parse.urlencode({'action': 'query', 'format': 'json', 'formatversion': 2, 'titles': title, 'redirects': 1,
                                     'prop': 'langlinks', 'lllimit': 500, 'llprop': 'url'})
     req = urllib.request.Request('https://%s.wikipedia.org/w/api.php?%s' % (code, query), headers={'User-Agent': UA})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        data = json.loads(r.read(2000000).decode('utf-8'))
+    data = fetch(req)
     for p in (data.get('query') or {}).get('pages') or []:
         for link in p.get('langlinks') or []:
             if link.get('lang') in LANGS and link_ok(link.get('url')):
@@ -332,8 +355,6 @@ class WikiMixin:
         """Looks up [(field, artist, name)] one after the other, telling the page. Returns (found, names not found, trouble text)."""
         found, missing, trouble = 0, [], ''
         for n, (field, artist, name) in enumerate(jobs):
-            if n:
-                time.sleep(1)                                 # Wikipedia refuses requests that come too fast
             if self._wiki_stop:
                 break
             self._wiki_tell(i=n, total=len(jobs), name=name, field=field)
@@ -342,8 +363,6 @@ class WikiMixin:
             try:
                 if not url:
                     url, new = search(artist, name, lang, field == 'song'), True
-                    if url:
-                        time.sleep(1)
                 if url:
                     if new:                                   # kept even if asking for the other languages fails
                         self._wiki_remember(artist, name, url, field)
