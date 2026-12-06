@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.55.0
+====================================================================
+
+* NEW: Discogs links for albums, under the Wikipedia link in Disc Information, opening in the same small window. Found through MusicBrainz (the best matching album; a Discogs search when there is none). A new Discogs tab in Disc Extras lists them, with Find all, Paste, Change and Remove. Stored on a Hi-MD disc as well as on the Mac; the backup includes them. Looking one up sends the album and artist name to MusicBrainz.
+* NEW: "Discogs account..." lets you paste your own Discogs access token (kept on this Mac only) so albums are searched on Discogs itself; the Search by hand lookup then works with Discogs again.
+* NEW: Settings switch "Look up albums on Wikipedia and Discogs automatically".
+
+
 MiniDisc Manager for Mac - version 0.54.0
 ====================================================================
 

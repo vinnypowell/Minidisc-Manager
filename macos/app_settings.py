@@ -9,6 +9,7 @@ from mdm_paths import USER_DIR
 
 SETTINGS_FILE = os.path.join(USER_DIR, 'app-settings.json')
 DEFAULTS = {
+    'autoWiki': True,                    # after tracks are added or named, the albums that have no Wikipedia link yet are looked up (album and artist names are sent)
     'autoLookupCommercial': True,        # a pre-recorded (commercial) standard disc is looked up online by itself when it is inserted
     'askConvert': True,                  # a standard disc with audio in a Hi-MD-capable recorder shows the "can be converted to Hi-MD" note under the Recorder card
     'askLpToSp': True,                   # a standard disc with LP2 / LP4 tracks shows the "convert to SP" note under the Recorder card

@@ -691,6 +691,7 @@
         <div id="coverBox" class="cover-box hidden">
           <img id="coverImg" class="hidden" alt="Disc image" title="The picture stored on this disc">
           <button id="coverWiki" type="button" class="cover-wiki hidden"></button>
+          <button id="coverDiscogs" type="button" class="cover-wiki hidden"></button>
           <button id="coverAdd" class="cover-add" title="Store a picture on the disc; it shows here whenever the disc is loaded">+ Disc image</button>
           <button id="coverFind" class="cover-find" title="Suggest album art from free online databases (Cover Art Archive, iTunes, Deezer), using the disc name or the artist and album of the tracks">Find online…</button>
           <button id="coverSearch" class="cover-find hidden" title="Search MusicBrainz and Discogs yourself by artist and album, pick the right release, and fill in the artist, album and album art from it.">Search by hand…</button>
@@ -858,6 +859,11 @@
           <div class="eyebrow">Wikipedia</div>
           <div class="tool-buttons"><button id="wikiLinks" title="The Wikipedia articles for the albums and songs on this disc: open them, find it, paste your own or remove it">Wikipedia links…</button></div>
           <div class="tool-text">A Wikipedia link for each album and each song, kept on this PC and, on a Hi-MD disc, on the disc too. <a href="#" class="help-link" data-help="wiki">ⓘ How it works…</a></div>
+        </div>
+<div class="tool-group g-discogs">
+          <div class="eyebrow">Discogs</div>
+          <div class="tool-buttons"><button id="discogsLinks" title="The Discogs pages for the albums on this disc: open them, find them, paste your own or remove them">Discogs links…</button> <button id="discogsAccount" title="Link your own Discogs account (an access token), so albums are searched on Discogs itself">Discogs account…</button></div>
+          <div class="tool-text">A Discogs link for each album: the best matching album page, kept on this PC and, on a Hi-MD disc, on the disc too. <a href="#" class="help-link" data-help="discogs">ⓘ How it works…</a></div>
         </div>
           </div>
           <div class="tool-col">
@@ -1380,7 +1386,7 @@ async function load(noSync) {
 const ASK_OFF_KEY = 'mdm.askMissingOff', ASK_DISCS_KEY = 'mdm.askMissingDiscs';
 const askedThisRun = new Set();
 // App settings (the Settings button): kept by the program in app-settings.json. appSettings is the page's copy; both are on until switched off.
-let appSettings = { keepCastCopies: true, castCopiesStartup: true, castCopiesAsk: 'ask', allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
+let appSettings = { autoWiki: true, keepCastCopies: true, castCopiesStartup: true, castCopiesAsk: 'ask', allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
 async function appSettingsLoad() {
   try {
     let s = await api().get_app_settings();
@@ -1459,6 +1465,7 @@ async function spatialOptions(t) {                                              
 }
 function openSettings() {
   const rows = [
+    ['autoWiki', 'Look up albums on Wikipedia and Discogs automatically', 'After tracks are added or named, the program finds the Wikipedia article and the Discogs page for each album that has no link yet, which sends the album and artist names to Wikipedia and MusicBrainz. Switched off: use “Find on Wikipedia”, “Find on Discogs” or “Find all missing links” yourself.'],
     ['autoLookupCommercial', 'Look up pre-recorded discs automatically', 'When a pre-recorded (commercial) standard disc is inserted, the program searches online (MusicBrainz, Discogs) for the artist, album and album art, then looks for lyrics. Only track names and lengths are sent. Switched off: use "Look up online" or "Search by hand" on the disc yourself.'],
     ['askLpToSp', 'Suggest converting LP tracks to SP', 'When a standard disc with LP2 / LP4 tracks is inserted, a note under the Recorder card says that players without LP support play them as silence and offers to rewrite them as SP. Switched off: no note; Convert LP2/4 Disc to SP stays in the Disc Conversion card.'],
     ['autoAlign', 'Fine-tune lyric timing automatically when lyrics are found', 'After lyrics are found, a speech recogniser listens to the start of each track and sets the lyric timing to match (a minute or more per track, and it needs the free speech helper). Off: lyrics are only found; use “Fine-tune timing…” on a track when you want it.'],
@@ -2713,17 +2720,23 @@ function drawWave(canvas, peaks, colour) {
 // on a Hi-MD disc, stored on the disc too (WIKI.JSN).
 const wikiLang = () => document.documentElement.getAttribute('lang') || 'en';
 async function wikiAuto() {                                     // after tracks were added or named: look up the albums that have no link yet
-  if (!curDisc || !curDisc.tracks.some(t => t.album)) return '';
+  if (appSettings.autoWiki === false || !curDisc || !curDisc.tracks.some(t => t.album)) return '';
   try {
     const r = await api().wiki_find(current, wikiLang());
-    if (r.error) { api().log('wiki: ' + r.error); return ''; }
-    if (r.found) wikiCover(true);
-    return r.found ? (r.saved ? ' The Wikipedia link is stored on the disc.' : ' The Wikipedia link is kept on this PC.') : '';
+    if (r.error) api().log('wiki: ' + r.error);
+    let d = {}; try { d = await api().discogs_find(current); } catch (e) { /* the Wikipedia link is kept */ }
+    if (d.error) api().log('discogs: ' + d.error);
+    if (r.found || d.found) wikiCover(true);
+    const disc = r.saved || d.saved;
+    if (r.found && d.found) return disc ? ' The Wikipedia and Discogs links are stored on the disc.' : ' The Wikipedia and Discogs links are kept on this PC.';
+    if (d.found) return disc ? ' The Discogs link is stored on the disc.' : ' The Discogs link is kept on this PC.';
+    return r.found ? (disc ? ' The Wikipedia link is stored on the disc.' : ' The Wikipedia link is kept on this PC.') : '';
   } catch (e) { return ''; }
 }
 // The album's Wikipedia link under the album art. With several albums on the disc it follows the playing track; stopped, it opens the list.
 let wikiAlbumLinks = [];
 async function wikiCover(reread) {
+  discogsCover(reread);
   const b = $('coverWiki');
   if (reread) { try { wikiAlbumLinks = await api().wiki_albums(current, wikiLang()) || []; } catch (e) { wikiAlbumLinks = []; } }
   const names = new Set((curDisc ? curDisc.tracks : []).map(t => (t.album || '').toLowerCase().trim()).filter(Boolean));
@@ -2828,6 +2841,126 @@ function openWikiLinks(said) {
     bar, note, el('div', { className: 'row' }, findAll, close));
 }
 $('wikiLinks').addEventListener('click', () => openWikiLinks());
+
+// The Discogs link of an album: found through MusicBrainz (Discogs itself no longer allows searching without an account), shown under the
+// Wikipedia link, opened in the same small window.
+let discogsAlbumLinks = [];
+async function discogsCover(reread) {
+  const b = $('coverDiscogs');
+  if (reread) { try { discogsAlbumLinks = await api().discogs_albums(current) || []; } catch (e) { discogsAlbumLinks = []; } }
+  const names = new Set((curDisc ? curDisc.tracks : []).map(t => (t.album || '').toLowerCase().trim()).filter(Boolean));
+  const playing = discogsAlbumLinks.find(a => a.numbers.includes(nowNum));
+  const one = playing || (names.size === 1 ? discogsAlbumLinks[0] : null);
+  b.classList.toggle('hidden', !one && !(discogsAlbumLinks.length && !nowNum));
+  if (b.classList.contains('hidden')) return;
+  b.textContent = one ? (one.search ? 'Discogs search: ' : 'Discogs: ') + one.name : 'Discogs: ' + discogsAlbumLinks.length + (discogsAlbumLinks.length === 1 ? ' album…' : ' albums…');
+  b.title = one ? one.url : 'The Discogs links of the albums on this disc';
+  b.onclick = () => one ? api().discogs_open(one.url) : openDiscogsLinks();
+  $('coverBox').classList.remove('hidden');
+}
+function discogsBox(num, label) {
+  const box = el('div', label ? { className: 'wiki-line' } : { style: 'margin:10px 0' });
+  const heading = () => el('b', { textContent: label, title: label });
+  const draw = async said => {
+    let w; try { w = await api().discogs_for(current, num); } catch (e) { w = {}; }
+    if (!w.name) { box.replaceChildren(); return; }
+    if (said !== undefined) discogsCover(true);
+    const note = el('div', { className: 'sub', textContent: said || (w.url && w.search ? 'No exact page was known, so this is a search on Discogs.' : '') });
+    const run = async (text, job) => {
+      if (uploading) return;
+      uploading = true; note.textContent = text;
+      let r; try { r = await job(); } catch (e) { r = { error: 'That did not work.' }; }
+      uploading = false;
+      return r;
+    };
+    const paste = () => {
+      const input = el('input', { type: 'text', value: w.url || '', placeholder: 'https://www.discogs.com/master/…', style: 'width:100%' });
+      box.replaceChildren(heading(), input, el('div', { className: 'row' },
+        el('button', { textContent: 'Save link', onclick: async () => { const r = await run('Saving the link…', () => api().discogs_set(current, num, input.value)); if (r) draw(r.error || ''); } }),
+        w.url ? el('button', { className: 'danger', textContent: 'Remove link', onclick: async () => { const r = await run('Removing the link…', () => api().discogs_set(current, num, '')); if (r) draw(r.error || ''); } }) : '',
+        el('button', { textContent: 'Back', onclick: () => draw() })), note);
+    };
+    const buttons = w.url
+      ? [el('button', { textContent: 'Open Discogs', title: w.url, onclick: () => api().discogs_open(w.url) }),
+         el('button', { textContent: 'Change link…', onclick: paste }),
+         !w.onDisc && !(curDisc && curDisc.netmd) ? el('button', { textContent: 'Save to disc', onclick: async () => { const r = await run('Saving the link…', () => api().discogs_set(current, num, w.url)); if (r) draw(r.error || ''); } }) : '']
+      : [el('button', { textContent: 'Find on Discogs', onclick: async () => {
+           const r = await run('Looking up Discogs…', () => api().discogs_find(current, num));
+           if (r) draw(r.error || (r.found ? '' : 'Nothing was found. Search Discogs yourself, then paste the link.'));
+         } }),
+         el('button', { textContent: 'Search Discogs', onclick: () => api().discogs_search_page(w.artist, w.name) }),
+         el('button', { textContent: 'Paste link…', onclick: paste })];
+    box.replaceChildren(heading(), el('div', { className: 'row' }, ...buttons), note);
+  };
+  draw();
+  return box;
+}
+function openDiscogsLinks(said) {
+  if (typeof said !== 'string') said = '';
+  if (!curDisc) { toast('Load a disc first.', true); return; }
+  if (uploading) return;
+  const albums = new Map();
+  for (const t of curDisc.tracks) {
+    const key = (t.album || '').toLowerCase().replace(/^the /, '').replace(/\s+/g, ' ').trim();
+    if (key && !albums.has(key)) albums.set(key, t);
+  }
+  if (!albums.size) { toast('No track on this disc has an album name yet. Name them first (Disc Extras, Identify).', true); return; }
+  const note = el('div', { className: 'sub', textContent: said });
+  const bar = el('progress', { max: 1, value: 0, style: 'width:100%;display:none' });
+  const close = el('button', { textContent: 'Close', onclick: closeSheet });
+  const findAll = el('button', { textContent: 'Find all missing links', onclick: async () => {
+    if (uploading) return;
+    uploading = true; findAll.disabled = true; bar.style.display = 'block'; note.textContent = 'Looking up Discogs…';
+    close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().wiki_cancel(); };
+    window.onWikiProgress = e => {
+      if (e.saving) { bar.value = 1; close.disabled = true; note.textContent = 'Saving the links to the disc… Do not unplug the recorder.'; return; }
+      bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': album “' + e.name + '”';
+    };
+    let r; try { r = await api().discogs_find_all(current); } catch (e) { r = { error: 'That did not work.' }; }
+    window.onWikiProgress = null; uploading = false;
+    const found = r.found || 0, warn = !!(r.error || r.saveError);
+    const msg = (found ? 'Found ' + found + (found === 1 ? ' Discogs link.' : ' Discogs links.') : 'No new Discogs links were found.')
+      + (r.saved ? ' The links are stored on the disc.' : r.saveError ? ' They could not be written to the disc: ' + r.saveError : netmd && found ? ' They are kept on this PC.' : '')
+      + (r.stopped ? ' Stopped early.' : '') + (r.error ? ' ' + r.error : '');
+    closeSheet(); toast(msg, warn, 7000); load(true);
+  } });
+  openFloat(el('h2', { textContent: 'Discogs links' }),
+    el('div', { style: 'max-height:52vh;overflow:auto' }, ...[...albums.values()].map(t => discogsBox(t.number, t.album))),
+    bar, note, el('div', { className: 'row' }, findAll, close));
+}
+$('discogsLinks').addEventListener('click', () => openDiscogsLinks());
+
+// Discogs account: the user's own access token, kept on this PC only. With it albums are searched on Discogs itself.
+function openDiscogsAccount() {
+  if (uploading) return;
+  const note = el('div', { className: 'sub' });
+  const input = el('input', { type: 'password', placeholder: 'Paste your access token here', style: 'width:100%', autocomplete: 'off', spellcheck: false });
+  const status = el('div', { className: 'meta' });
+  const link = el('button', { textContent: 'Link account' }), unlink = el('button', { className: 'danger', textContent: 'Unlink account' });
+  const show = async () => {
+    let a = {}; try { a = await api().discogs_account(); } catch (e) { /* shown as not linked */ }
+    status.textContent = a.linked ? 'Your Discogs account is linked.' + (a.user ? ' (' + a.user + ')' : '') : 'No Discogs account is linked.';
+    unlink.style.display = a.linked ? '' : 'none'; link.textContent = a.linked ? 'Replace token' : 'Link account';
+  };
+  const send = async text => {
+    if (uploading) return;
+    uploading = true; note.textContent = text ? 'Checking the token…' : 'Removing the token…';
+    let r; try { r = await api().discogs_set_token(text); } catch (e) { r = { error: 'That did not work.' }; }
+    uploading = false; input.value = '';
+    note.textContent = r.error || (r.linked ? 'The account is linked. Albums are now searched on Discogs itself.' : 'The account is unlinked.');
+    show();
+  };
+  link.onclick = () => { if (input.value.trim()) send(input.value.trim()); else note.textContent = 'Paste the token first.'; };
+  unlink.onclick = () => send('');
+  openFloat(el('h2', { textContent: 'Discogs account' }),
+    el('div', { className: 'sub', textContent: 'Without an account the app finds Discogs pages through MusicBrainz, which works for most albums. If you have a Discogs account you can link it: the app then searches Discogs itself, which finds more albums. Nothing is posted to your account.' }),
+    el('div', { className: 'sub', style: 'margin-top:6px', textContent: 'On discogs.com open Settings, then Developers, press “Generate new token” and copy the token.' }),
+    el('div', { className: 'row', style: 'margin:8px 0' }, el('button', { textContent: 'Open Discogs settings', onclick: () => api().discogs_token_page() })),
+    input, status, el('div', { className: 'row', style: 'margin-top:6px' }, link, unlink, el('button', { textContent: 'Close', onclick: closeSheet })), note,
+    el('div', { className: 'sub', textContent: 'The token is kept on this PC only. It is not stored on discs or in backups.' }));
+  show();
+}
+$('discogsAccount').addEventListener('click', openDiscogsAccount);
 function openTrackInfo(num) {
   const d = curDisc, t = trackMap.get(num);
   if (uploading || !d || !t) return;
@@ -4157,9 +4290,27 @@ const helpText = () => ({
       'A Hi-MD disc works in any Hi-MD recorder, including the MZ-NH700.',
     ]],
   ]],
+  discogs: ['Discogs links', [
+    ['A link for each album', [
+      'The app finds the Discogs page of an album from its album and artist names, after you add tracks or name them, or when you press “Find all missing links”.',
+      'Discogs no longer lets programs search without an account, so the page is found through MusicBrainz, which lists the Discogs page of most albums. The best matching album is used, and the link is its “master” page: the album as a whole, not one of its many pressings.',
+      'If MusicBrainz does not know a Discogs page for the album, the link is a Discogs search for it, so you land in the right neighbourhood. The button then says “Discogs search”.',
+      'The link is under the album art in Disc Information, below the Wikipedia link, and opens in the same small window as the Wikipedia articles.',
+      'If it is the wrong album, use “Change link…” and paste the right Discogs address, or “Remove link”.',
+    ]],
+    ['Your Discogs account', [
+      'Without an account the app finds Discogs pages through MusicBrainz. If you have a Discogs account, press “Discogs account…”, make a token on Discogs (Settings, Developers, “Generate new token”) and paste it. The app then searches Discogs itself, which finds more albums.',
+      'The token is kept on this PC only, not on discs or in backups. “Unlink account” removes it. Nothing is posted to your account.',
+    ]],
+    ['Where the link is kept', [
+      'On a Hi-MD disc the link is stored on the disc (WIKI.JSN, beside the Wikipedia links) and on this PC. A standard disc cannot hold it, so it is kept on this PC only.',
+      'Looking up a link sends the album and artist name to MusicBrainz. The automatic lookup is switched off together with the Wikipedia one in Settings.',
+    ]],
+  ]],
   wiki: ['Wikipedia links', [
     ['A link for each album', [
       'The app looks up the Wikipedia article for an album from its album and artist names. This happens after you add tracks or name them.',
+      'The automatic lookup can be switched off in Settings.',
       'Songs are looked up when you ask: “Find on Wikipedia” in a track’s window, or “Find all missing links”. Many songs have no article of their own.',
       'A track whose song has a link shows a small W in the track list, beside the YT button; press it to open the article.',
       'The link opens in the app’s language when Wikipedia has the article in it, and otherwise in English. A link you paste is used in every language.',
@@ -7142,7 +7293,7 @@ async function startAdd(paths, meta, opts) {                                  //
     } finally { uploading = false; }
   }
   let wiki = '';
-  if (rows.some(x => albumAll || x.f.album)) {                                 // the new albums' Wikipedia links
+  if (appSettings.autoWiki !== false && rows.some(x => albumAll || x.f.album)) {   // the new albums' Wikipedia links
     uploading = true;
     try {
       openFloat(el('h2', { textContent: 'Looking up Wikipedia…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
@@ -8586,7 +8737,7 @@ function makeTabs(cardId, classes, remember, names) {                 // names: 
 }
 makeTabs('recordCard', ['g-add', 'g-r2r', 'g-label', 'g-jcard'], 'mdm.tab.record', { 'g-add': 'Add tracks', 'g-r2r': 'Recorder to recorder', 'g-label': 'Disc Stickers', 'g-jcard': 'Disc J-Cards' });
 makeTabs('mgmtCard', ['g-arrange', 'g-fade', 'g-groups', 'g-autosplit', 'g-clone', 'g-remove', 'g-format'], 'mdm.tab.mgmt');
-makeTabs('extrasCard', ['g-identify', 'g-lyrics', 'g-video', 'g-wiki', 'g-check', 'g-tracks', 'g-copyout', 'g-package'], 'mdm.tab.extras');
+makeTabs('extrasCard', ['g-identify', 'g-lyrics', 'g-video', 'g-wiki', 'g-discogs', 'g-check', 'g-tracks', 'g-copyout', 'g-package'], 'mdm.tab.extras');
 
 // ---- Collapsible cards: click a card title to fold the card down to just its title (remembered per card) ------------------
 document.querySelectorAll('section.card').forEach((card, i) => {

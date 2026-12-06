@@ -197,12 +197,14 @@ class WikiMixin:
         os.replace(path + '.tmp', path)
 
     def _wiki_on_load(self, fs):
-        self._wiki_disc, self._wiki_disc_songs = [], []
+        self._wiki_disc, self._wiki_disc_songs, self._dg_disc = [], [], []
         try:
             ent = next((e for e in fs.listdir('/') if not e['dir'] and e['short'].upper() == DISC_NAME), None)
             if ent and 0 < ent['size'] <= 1500000:
                 data = json.loads(bytes(fs.read_file('/' + DISC_NAME)).decode('utf-8'))
                 self._wiki_disc, self._wiki_disc_songs = clean(data.get('albums')), clean(data.get('songs'), 'song')
+                import discogs_link                                              # (imported here: it uses this module's helpers)
+                self._dg_disc = discogs_link.clean(data.get('discogs'))          # the albums' Discogs links share the file
         except Exception as exc:
             self.log('wiki links on the disc could not be read: %s' % exc)
 
@@ -245,22 +247,22 @@ class WikiMixin:
                     item = {'artist': artist, field: name, 'url': e['url']}
                     item.update((k, e[k]) for k in ('langs', 'own') if k in e)
                     wanted[field].append(item)
-        albums, songs = wanted['album'], wanted['song']
-        if albums == list(self._wiki_disc) and songs == list(self._wiki_disc_songs):
+        albums, songs, discogs = wanted['album'], wanted['song'], self._dg_wanted(index)
+        if albums == list(self._wiki_disc) and songs == list(self._wiki_disc_songs) and discogs == list(self._dg_disc):
             return {'saved': False}
         folder = tempfile.mkdtemp(prefix='mdm-wiki-')
         try:
             args = {'backupDir': os.path.join(BACKUP_DIR, 'wiki_latest')}
-            if albums or songs:
+            if albums or songs or discogs:
                 args['file'] = os.path.join(folder, DISC_NAME)
                 with open(args['file'], 'w', encoding='utf-8', newline='\n') as f:
-                    json.dump({'app': 'MiniDiscManager', 'version': 1, 'albums': albums, 'songs': songs}, f, ensure_ascii=False)
+                    json.dump({'app': 'MiniDiscManager', 'version': 1, 'albums': albums, 'songs': songs, 'discogs': discogs}, f, ensure_ascii=False)
             res = {'error': 'not tried'}
             for attempt in range(3):                          # a recorder can stay busy for a few seconds after a write
                 with self._lock:
-                    res = self._run_helper('wiki_set' if albums or songs else 'wiki_remove', args)
+                    res = self._run_helper('wiki_set' if albums or songs or discogs else 'wiki_remove', args)
                 if 'error' not in res:
-                    self._wiki_disc, self._wiki_disc_songs = albums, songs
+                    self._wiki_disc, self._wiki_disc_songs, self._dg_disc = albums, songs, discogs
                     return {'saved': True}
                 time.sleep(2.5)
             self.log('wiki save failed: %s' % res['error'])
@@ -419,11 +421,15 @@ class WikiMixin:
             webbrowser.open(link)
             return {'ok': True, 'popupError': '%s: %s' % (type(exc).__name__, exc)}
 
-    def _wiki_window(self, link):
+    def _wiki_window(self, link, title='Wikipedia'):
         import webview
         if self._wiki_win is not None:
             try:
                 self._wiki_win.load_url(link)
+                try:
+                    self._wiki_win.set_title(title)
+                except Exception:
+                    pass
                 self._wiki_win.restore()
                 self._wiki_win.show()
                 return
@@ -438,7 +444,7 @@ class WikiMixin:
         pos = {}
         if 'x' in geom and 'y' in geom and popout._on_screen(geom['x'], geom['y'], w, h):
             pos = {'x': geom['x'], 'y': geom['y']}
-        win = webview.create_window('Wikipedia', link, width=w, height=h, min_size=(360, 320), text_select=True, zoomable=True, **pos)
+        win = webview.create_window(title, link, width=w, height=h, min_size=(360, 320), text_select=True, zoomable=True, **pos)
 
         def resized(*a):
             if len(a) >= 2 and a[0] >= 360 and a[1] >= 320:     # a minimised window reports a tiny size: not kept

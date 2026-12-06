@@ -1,8 +1,11 @@
 """Discogs lookups for disc_lookup.py: a second source for albums MusicBrainz does not have (obscure pressings, compilations, bootlegs).
 
-Uses Discogs' public database API without an account (it allows about 25 requests a minute that way, so requests are spaced out). Only words
+Discogs now only answers searches that come with a personal access token (the user's own, pasted in the Discogs tab of Disc Extras and kept on this PC
+in discogs-token.txt, never in a backup or on a disc); without one the searches here fail, and discogs_link.py finds album links through MusicBrainz instead.
+Requests are spaced out (25 a minute without a token, 60 with one). Only words
 (artist, album, track titles) are sent. Releases come back in the same shape as cdrip.release_flat, plus 'source': 'discogs' and 'image'."""
 import json
+import os
 import re
 import threading
 import time
@@ -11,13 +14,27 @@ import urllib.parse
 import urllib.request
 
 import cdrip
+from mdm_paths import USER_DIR
 
 _lock = threading.Lock()
 _last = [0.0]
 GAP = 2.5                                              # seconds between requests: stays under the 25-a-minute limit for clients without a key
 
 
-def _get(url, tries=3):
+TOKEN_FILE = os.path.join(USER_DIR, 'discogs-token.txt')
+
+
+def token():
+    """The user's Discogs access token, or ''."""
+    try:
+        with open(TOKEN_FILE, 'r', encoding='ascii') as f:
+            text = f.read(200).strip()
+    except (OSError, ValueError):
+        return ''
+    return text if re.fullmatch(r'[A-Za-z0-9]{20,100}', text) else ''
+
+
+def _get(url, tries=3, key=None):
     """The parsed JSON at a Discogs API address, None when it is not there (404). Raises cdrip.CdError when Discogs cannot be reached."""
     err = None
     for attempt in range(tries):
@@ -27,7 +44,7 @@ def _get(url, tries=3):
                 time.sleep(wait)
             _last[0] = time.time()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': cdrip.USER_AGENT, 'Accept': 'application/json'}), timeout=25) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=_headers(key)), timeout=25) as r:
                 return json.loads(r.read(6_000_000).decode('utf-8'))
         except urllib.error.HTTPError as e:
             if e.code == 404:
@@ -40,6 +57,14 @@ def _get(url, tries=3):
             err = str(getattr(e, 'reason', e))
             time.sleep(1.5)
     raise cdrip.CdError('Discogs could not be reached (%s).' % err)
+
+
+def _headers(key=None):
+    h = {'User-Agent': cdrip.USER_AGENT, 'Accept': 'application/json'}
+    key = key if key is not None else token()
+    if key:
+        h['Authorization'] = 'Discogs token=' + key
+    return h
 
 
 _NUMBERED = re.compile(r'\s*\(\d+\)$')                  # Discogs tells two artists of the same name apart as "Name (2)"
