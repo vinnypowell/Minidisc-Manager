@@ -14,4 +14,4 @@ I18N.add([
    "Imprima al 100 % (tamaño real), no «ajustar a la página». Un papel de 130–170 g/m² es adecuado para el librito. La tarjeta trasera mide 106 × 101,5 mm: doble por las marcas cortas (a 12 mm de cada lado) para formar una U plana. Corte por las marcas de las esquinas; no se añade sangrado de 3 mm, así que deje un margen pequeño al recortar."],
   ["• Commercially pressed MiniDiscs came in a different case. Choose “Case: commercially pressed MiniDisc” to get the front cover (72.9 × 104.9 mm, or a 145.8 × 104.9 mm folded 4-page booklet with the track list) and the rear tray card (106 × 101.5 mm: 12 mm spine, 82 mm back, 12 mm spine). Fold the tray card on the short marks into a flat U.",
    "• Los MiniDiscs comerciales venían en otra caja. Elija «Caja: MiniDisc comercial prensado» para obtener la portada (72,9 × 104,9 mm, o un librito de 4 páginas doblado de 145,8 × 104,9 mm con la lista de pistas) y la tarjeta trasera de la bandeja (106 × 101,5 mm: lomo de 12 mm, trasera de 82 mm, lomo de 12 mm). Doble la tarjeta por las marcas cortas para formar una U plana."]
-]);
+], 'es');

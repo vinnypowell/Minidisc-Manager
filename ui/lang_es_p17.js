@@ -30,4 +30,4 @@ I18N.add([
    "La tipografía de la pantalla de letra en el televisor (la misma elección que en Ajustes). Una pista 5.1 que está sonando se reinicia en el televisor desde el mismo punto; si no, se aplica desde la próxima pista."],
   ["Lyrics timing: if the lit line comes too early, press − (later); too late, press + (earlier)",
    "Sincronía de la letra: si la línea iluminada llega demasiado pronto, pulse − (más tarde); demasiado tarde, + (más pronto)"],
-]);
+], 'es');

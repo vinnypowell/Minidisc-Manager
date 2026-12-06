@@ -197,7 +197,7 @@ class WikiMixin:
         os.replace(path + '.tmp', path)
 
     def _wiki_on_load(self, fs):
-        self._wiki_disc, self._wiki_disc_songs, self._dg_disc = [], [], []
+        self._wiki_disc, self._wiki_disc_songs, self._dg_disc, self._dgs_disc = [], [], [], []
         try:
             ent = next((e for e in fs.listdir('/') if not e['dir'] and e['short'].upper() == DISC_NAME), None)
             if ent and 0 < ent['size'] <= 1500000:
@@ -205,6 +205,7 @@ class WikiMixin:
                 self._wiki_disc, self._wiki_disc_songs = clean(data.get('albums')), clean(data.get('songs'), 'song')
                 import discogs_link                                              # (imported here: it uses this module's helpers)
                 self._dg_disc = discogs_link.clean(data.get('discogs'))          # the albums' Discogs links share the file
+                self._dgs_disc = discogs_link.clean_songs(data.get('discogsSongs'))   # so do the Discogs links of single tracks
         except Exception as exc:
             self.log('wiki links on the disc could not be read: %s' % exc)
 
@@ -247,22 +248,22 @@ class WikiMixin:
                     item = {'artist': artist, field: name, 'url': e['url']}
                     item.update((k, e[k]) for k in ('langs', 'own') if k in e)
                     wanted[field].append(item)
-        albums, songs, discogs = wanted['album'], wanted['song'], self._dg_wanted(index)
-        if albums == list(self._wiki_disc) and songs == list(self._wiki_disc_songs) and discogs == list(self._dg_disc):
+        albums, songs, discogs, dsongs = wanted['album'], wanted['song'], self._dg_wanted(index), self._dgs_wanted(index)
+        if albums == list(self._wiki_disc) and songs == list(self._wiki_disc_songs) and discogs == list(self._dg_disc) and dsongs == list(self._dgs_disc):
             return {'saved': False}
         folder = tempfile.mkdtemp(prefix='mdm-wiki-')
         try:
             args = {'backupDir': os.path.join(BACKUP_DIR, 'wiki_latest')}
-            if albums or songs or discogs:
+            if albums or songs or discogs or dsongs:
                 args['file'] = os.path.join(folder, DISC_NAME)
                 with open(args['file'], 'w', encoding='utf-8', newline='\n') as f:
-                    json.dump({'app': 'MiniDiscManager', 'version': 1, 'albums': albums, 'songs': songs, 'discogs': discogs}, f, ensure_ascii=False)
+                    json.dump({'app': 'MiniDiscManager', 'version': 1, 'albums': albums, 'songs': songs, 'discogs': discogs, 'discogsSongs': dsongs}, f, ensure_ascii=False)
             res = {'error': 'not tried'}
             for attempt in range(3):                          # a recorder can stay busy for a few seconds after a write
                 with self._lock:
-                    res = self._run_helper('wiki_set' if albums or songs or discogs else 'wiki_remove', args)
+                    res = self._run_helper('wiki_set' if albums or songs or discogs or dsongs else 'wiki_remove', args)
                 if 'error' not in res:
-                    self._wiki_disc, self._wiki_disc_songs, self._dg_disc = albums, songs, discogs
+                    self._wiki_disc, self._wiki_disc_songs, self._dg_disc, self._dgs_disc = albums, songs, discogs, dsongs
                     return {'saved': True}
                 time.sleep(2.5)
             self.log('wiki save failed: %s' % res['error'])

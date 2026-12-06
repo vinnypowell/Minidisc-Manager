@@ -266,7 +266,7 @@ class NetMdMixin:
                 with open(os.path.join(stage, 'label.jpg'), 'wb') as f:
                     f.write(label_jpg)
             manifest = {'complete': True, 'version': 1, 'when': datetime.datetime.now().isoformat(timespec='seconds'), 'discTitle': disc_title,
-                        'label': 'label.jpg' if label_jpg else None, 'sourceId': disc_id, 'groups': [{'first': g['first'], 'last': g['last'], 'title': g['title']} for g in groups],
+                        'label': 'label.jpg' if label_jpg else None, 'sourceId': disc_id, 'links': self._pkg_links(items, True), 'groupart': self._pkg_groupart(groups, disc_id), 'groups': [{'first': g['first'], 'last': g['last'], 'title': g['title']} for g in groups],
                         'skipped': everything - len(tracks),
                         'cover': 'cover.jpg' if cover else None, 'tracks': items, 'bytes': sum(os.path.getsize(os.path.join(stage, x['file'])) for x in items) + sp_bytes,
                         'spatialBytes': sp_bytes, 'seconds': sum(x['seconds'] for x in items), 'needBytes': sum(x['blocks'] for x in items) * 16384 + sp_bytes}

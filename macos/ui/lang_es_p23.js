@@ -40,4 +40,4 @@ I18N.add([
    "Preparando el audio espacial a partir del archivo…"],
   ["Remove the spatial version of “{x1}” from the disc? The stereo track stays and plays as before. This frees {x2}. Do not unplug the recorder.",
    "¿Quitar del disco la versión espacial de «{x1}»? La pista estéreo se queda y suena como antes. Esto libera {x2}. No desconectes la grabadora."]
-]);
+], 'es');

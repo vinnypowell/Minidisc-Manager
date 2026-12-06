@@ -10,4 +10,4 @@ I18N.add([
    "Vertical (2 × 3 in)"],
   ["Landscape (3 × 2 in)",
    "Horizontal (3 × 2 in)"],
-]);
+], 'es');

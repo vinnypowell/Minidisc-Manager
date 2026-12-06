@@ -21,4 +21,4 @@ I18N.add([
   ["You can change this in Settings (When I stop a cast with saved copies).", "Puedes cambiarlo en Ajustes (Cuando detengo una transmisión con copias guardadas)."],
   ["To make the next play of a disc start quickly, the program keeps what it read from your discs for casting on this PC.", "Para que la próxima reproducción de un disco empiece enseguida, el programa guarda en este PC lo que leyó de tus discos para transmitir."],
   ["You can delete them now; they are read from the disc again the next time you cast.", "Puedes borrarlas ahora; se volverán a leer del disco la próxima vez que transmitas."],
-]);
+], 'es');

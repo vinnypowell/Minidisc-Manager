@@ -23,4 +23,4 @@ I18N.add([
   ["HMSA Opus 7.1 lettering (20 discs)", "Rotulado HMSA Opus 7.1 (20 discos)"],
   ["HMSA Opus 7.1 lettering (10 discs)", "Rotulado HMSA Opus 7.1 (10 discos)"],
   ["MiniDisc logo and the HMSA Opus 7.1 chip on the low front wall, as a second-colour part.", "Logo MiniDisc y la etiqueta HMSA Opus 7.1 en la pared baja frontal, como pieza de segundo color."],
-]);
+], 'es');

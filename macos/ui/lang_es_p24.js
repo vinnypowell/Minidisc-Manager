@@ -35,4 +35,4 @@ I18N.add([
   ["this disc", "este disco"],
   ["The new channel volumes will be used from the next track.", "Los nuevos volúmenes de los canales se usarán desde la pista siguiente."],
   ["The new channel volumes will be used from the next spatial track you play.", "Los nuevos volúmenes de los canales se usarán desde la próxima pista espacial que reproduzcas."],
-]);
+], 'es');

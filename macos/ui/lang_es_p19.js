@@ -12,4 +12,4 @@ I18N.add([
    "Pasar de una pista a otra sin pausa en una sala Sonos"],
   ["While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.",
    "Mientras una pista suena en una sala Sonos, la siguiente se lee del disco y se entrega a la sala, que pasa a ella por sí sola en cuanto termina la pista. Una grabación que fluye de una pista a otra se mantiene sin cortes (la propia sala decide lo limpio que es el empalme; funciona mejor con pistas PCM y ATRAC3plus). Desactivado: cada pista solo se inicia cuando ha terminado la anterior, lo que deja una pausa. Se usa cuando el modo de reproducción es Seguir o Quedarse en el grupo."],
-]);
+], 'es');

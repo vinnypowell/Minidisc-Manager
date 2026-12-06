@@ -6,4 +6,4 @@ I18N.add([
   ["Reading each spatial file back from the disc takes about as long as writing it. Switched on: that read-back is skipped (the disc itself is still checked). It is the same switch as in Settings.", "Volver a leer cada archivo espacial del disco tarda casi lo mismo que escribirlo. Activado: se omite esa relectura (el propio disco se sigue comprobando). Es el mismo interruptor que en Ajustes."],
   ["CHECK OFF", "COMPROBACIÓN DESACTIVADA"],
   ["CHECK ON", "COMPROBACIÓN ACTIVADA"],
-]);
+], 'es');

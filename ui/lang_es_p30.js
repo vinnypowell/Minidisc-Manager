@@ -70,4 +70,4 @@ I18N.add([
   ["This link is kept on this PC.", "Este enlace se guarda en este PC."],
   ["Looking up Wikipedia…", "Consultando Wikipedia…"],
   ["No article was clearly this album. Search Wikipedia yourself, then paste the link.", "Ningún artículo era claramente este álbum. Búscalo en Wikipedia y pega el enlace."]
-]);
+], 'es');

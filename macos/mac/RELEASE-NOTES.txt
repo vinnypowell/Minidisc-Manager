@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.56.0
+====================================================================
+
+* NEW: Discogs links for single tracks, for discs that mix artists: "Track links..." in the Discogs tab of Disc Extras (and "Discogs: this track" in a track's own window) finds the Discogs page of the ticked tracks one after the other. An album's own link is never replaced by a track's. Stored on a Hi-MD disc (WIKI.JSN) as well as on the Mac; disc packages and clones carry them.
+* NEW: Disc usage lists the Wikipedia links and the Discogs links on the disc as separate items.
+* FIXED: about 100 texts (Google TV, spatial audio, channel volumes, Settings and help) were shown in Spanish to French users and in English to Spanish users; every language now has its own. Spanish now matches French, German and Dutch.
+
+
 MiniDisc Manager for Mac - version 0.55.0
 ====================================================================
 

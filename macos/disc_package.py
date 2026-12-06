@@ -14,6 +14,8 @@ import zipfile
 
 import webview
 import lyrics
+import wiki_link
+import discogs_link
 from mdm_paths import BACKUP_DIR, CLONE_DIR
 
 PACKAGE_KIND = 'disc-package'
@@ -32,9 +34,84 @@ def _sha(path):
 
 class PackageMixin:
     # -- what travels with the tracks -------------------------------------------------------------
+    def _pkg_links(self, tracks, use_disc=False):
+        """The Wikipedia (albums, songs) and Discogs links of the albums and songs in `tracks`: this PC's entry first, else (with use_disc) the one on the
+        Hi-MD disc now loaded. Returns {'albums': [], 'songs': [], 'discogs': []}."""
+        out = {'albums': [], 'songs': [], 'discogs': [], 'discogsSongs': []}
+        try:
+            dsk = {'albums': list(self._wiki_disc), 'songs': list(self._wiki_disc_songs), 'discogs': list(self._dg_disc), 'discogsSongs': list(self._dgs_disc)} if use_disc else {'albums': [], 'songs': [], 'discogs': [], 'discogsSongs': []}
+            for artist, name in wiki_link.albums_of(tracks):
+                e = wiki_link.find_entry(self._wiki_read('album'), artist, name) or wiki_link.find_entry(dsk['albums'], artist, name)
+                if e and e.get('url'):
+                    out['albums'].append(e)
+                g = discogs_link.find_entry(self._dg_read(), artist, name) or discogs_link.find_entry(dsk['discogs'], artist, name)
+                if g and g.get('url'):
+                    out['discogs'].append(g)
+            for k in dict.fromkeys(x for x in (wiki_link.song_of(t) for t in tracks) if x):
+                g = wiki_link.find_entry(self._dgs_read(), k[0], k[1], 'song') or wiki_link.find_entry(dsk['discogsSongs'], k[0], k[1], 'song')
+                if g and g.get('url'):
+                    out['discogsSongs'].append(g)
+                e = wiki_link.find_entry(self._wiki_read('song'), k[0], k[1], 'song') or wiki_link.find_entry(dsk['songs'], k[0], k[1], 'song')
+                if e and e.get('url'):
+                    out['songs'].append(e)
+        except Exception as exc:
+            self.log('links for the copy could not be gathered: %s' % exc)
+        return out
+
+    def _pkg_groupart(self, groups, disc_id):
+        """{group name: picture} for the groups being copied: the pictures stored on the source disc (GROUPART.JSN), then this PC's own for it."""
+        try:
+            names = {g['title'] for g in groups if g.get('title')}
+            art = dict(getattr(self, '_ga_disc', None) or {})
+            art.update(self._ga_read().get(disc_id) or {})
+            return {n: art[n] for n in names if n in art}
+        except Exception as exc:
+            self.log('group pictures for the copy could not be gathered: %s' % exc)
+            return {}
+
+    @staticmethod
+    def _pkg_count(links):
+        return sum(len(v) for v in (links or {}).values() if isinstance(v, list))
+
+    def _pkg_links_merge(self, links):
+        """Adds links from a package or a copy to this PC's own (what this PC already has, including a link the user removed, is kept)."""
+        n = 0
+        if not isinstance(links, dict):
+            return 0
+        for field, key in (('album', 'albums'), ('song', 'songs')):
+            items = wiki_link.clean(links.get(key), field)
+            have = self._wiki_read(field)
+            for e in items:
+                if e['url'] and wiki_link.find_entry(have, e['artist'], e[field], field) is None:
+                    self._wiki_remember(e['artist'], e[field], e['url'], field, e.get('langs') or None, bool(e.get('own')))
+                    have = self._wiki_read(field)
+                    n += 1
+        have = self._dg_read()
+        for e in discogs_link.clean(links.get('discogs')):
+            mine = discogs_link.find_entry(have, e['artist'], e['album']) if e['url'] else None
+            upgrade = mine is not None and mine.get('search') and not mine.get('own') and mine['url'] and not e.get('search')     # a real page beats a search link
+            if e['url'] and (mine is None or upgrade):
+                self._dg_remember(e['artist'], e['album'], e['url'], bool(e.get('search')), bool(e.get('own')))
+                have = self._dg_read()
+                n += 1
+        have = self._dgs_read()
+        for e in discogs_link.clean_songs(links.get('discogsSongs')):
+            mine = discogs_link.find_entry(have, e['artist'], e['song'], 'song') if e['url'] else None
+            upgrade = mine is not None and mine.get('search') and not mine.get('own') and mine['url'] and not e.get('search')
+            if e['url'] and (mine is None or upgrade):
+                self._dgs_remember(e['artist'], e['song'], e['url'], bool(e.get('search')), bool(e.get('own')))
+                have = self._dgs_read()
+                n += 1
+        return n
+
     def _pkg_extras(self, m):
         """Lyrics, video links and group pictures of the tracks in the saved copy `m`, from this PC's own stores."""
-        out = {'lyrics': [], 'videos': [], 'groupart': {}}
+        out = {'lyrics': [], 'videos': [], 'groupart': {}, 'links': {}}
+        links = self._pkg_links(m['tracks'])                                   # this PC's entries ...
+        for key, mine in (m.get('links') or {}).items():                       # ... plus those read from the source disc when it was copied
+            if key in links and isinstance(mine, list):
+                links[key] += [e for e in mine if e not in links[key]]
+        out['links'] = links
         ly, vd = self._ly_read(), self._video_read()
         for it in m['tracks']:
             title, artist, secs = it.get('title') or '', it.get('artist') or '', it['seconds']
@@ -47,7 +124,8 @@ class PackageMixin:
             if v and v not in out['videos']:
                 out['videos'].append(v)
         if m.get('type') != 'netmd' and m.get('sourceId'):
-            art = self._ga_read().get(m['sourceId']) or {}
+            art = dict(m.get('groupart') or {})                                # the pictures the source disc itself held when it was read ...
+            art.update(self._ga_read().get(m['sourceId']) or {})               # ... and this PC's own for it (these win)
             names = {g['title'] for g in m.get('groups', []) if g.get('title')}
             out['groupart'] = {n: art[n] for n in names if n in art}
         return out
@@ -103,7 +181,7 @@ class PackageMixin:
         header = {'app': 'MiniDiscManager', 'kind': PACKAGE_KIND, 'version': PACKAGE_VERSION, 'created': datetime.datetime.now().isoformat(timespec='seconds'),
                   'type': m.get('type') or 'himd', 'title': m.get('discTitle') or '', 'tracks': len(m['tracks']), 'seconds': m['seconds'], 'bytes': m['bytes'],
                   'hasCover': bool(m.get('cover')), 'hasLabel': bool(m.get('label')), 'lyrics': len(extras['lyrics']), 'videos': len(extras['videos']),
-                  'groupPictures': len(extras['groupart'])}
+                  'groupPictures': len(extras['groupart']), 'links': self._pkg_count(extras['links'])}
         tmp = path + '.part'
         total = sum(os.path.getsize(p) for _, p in files) or 1
         done = 0
@@ -127,7 +205,7 @@ class PackageMixin:
                 pass
             return {'error': 'The package could not be written: %s' % exc}
         return {'ok': True, 'path': path, 'bytes': os.path.getsize(path), 'tracks': len(m['tracks']), 'lyrics': len(extras['lyrics']), 'videos': len(extras['videos']),
-                'groupPictures': len(extras['groupart']), 'label': bool(m.get('label')), 'cover': bool(m.get('cover'))}
+                'groupPictures': len(extras['groupart']), 'links': self._pkg_count(extras['links']), 'label': bool(m.get('label')), 'cover': bool(m.get('cover'))}
 
     # -- opening a package ------------------------------------------------------------------------
     def package_pick(self):
@@ -182,7 +260,7 @@ class PackageMixin:
         free = shutil.disk_usage(CLONE_DIR).free
         return {'ok': True, 'title': h.get('title') or '', 'type': h.get('type') or 'himd', 'tracks': h.get('tracks'), 'seconds': h.get('seconds'), 'bytes': need,
                 'created': h.get('created') or '', 'hasCover': bool(h.get('hasCover')), 'hasLabel': bool(h.get('hasLabel')), 'lyrics': h.get('lyrics', 0),
-                'videos': h.get('videos', 0), 'groupPictures': h.get('groupPictures', 0), 'freeBytes': free, 'fits': free > need * 1.05 + 200 * 1000 * 1000,
+                'videos': h.get('videos', 0), 'groupPictures': h.get('groupPictures', 0), 'links': h.get('links', 0), 'freeBytes': free, 'fits': free > need * 1.05 + 200 * 1000 * 1000,
                 'pending': bool(self._clone_manifest())}
 
     def package_import(self, path, replace=False):
@@ -238,9 +316,11 @@ class PackageMixin:
                         if f.read(3) != b'\xff\xd8\xff':
                             raise RuntimeError('The disc picture in the package is not a picture file.' if key == 'cover' else 'The disc label in the package is not a picture file.')
             added = self._pkg_merge(extras)
+            added['links'] = self._pkg_links_merge(extras.get('links'))
             groupart = {str(k): v for k, v in (extras.get('groupart') or {}).items() if isinstance(v, str) and v.startswith('data:image/')}
             with open(os.path.join(CLONE_DIR, 'extras.json'), 'w', encoding='utf-8') as f:
-                json.dump({'groupart': groupart, 'videos': bool(extras.get('videos')), 'lyrics': bool(extras.get('lyrics'))}, f, ensure_ascii=False)
+                json.dump({'groupart': groupart, 'videos': bool(extras.get('videos')), 'lyrics': bool(extras.get('lyrics')),
+                           'links': extras.get('links') if isinstance(extras.get('links'), dict) else {}}, f, ensure_ascii=False)
             m['fromPackage'] = os.path.basename(path)
             tmp = os.path.join(CLONE_DIR, 'manifest.tmp')                    # the manifest goes in last: only then does the copy count as waiting
             with open(tmp, 'w', encoding='utf-8') as f:
@@ -292,24 +372,38 @@ class PackageMixin:
                     r = self._run_helper('label_set', {'file': src, 'backupDir': os.path.join(BACKUP_DIR, 'clone_label')})
                 if 'error' in r:
                     notes.append('disc label: ' + str(r['error']))
-            if ex.get('groupart') or ex.get('lyrics') or ex.get('videos'):
+            links = {k: list((ex.get('links') or {}).get(k) or []) + list((m.get('links') or {}).get(k) or []) for k in ('albums', 'songs', 'discogs', 'discogsSongs')}
+            self._pkg_links_merge(links)                                    # the links of the copy join this PC's own, then go onto the disc below
+            # A package's own lyrics, videos and group pictures were merged into this PC's stores when it was opened; a plain copy's came from the source
+            # disc when that was loaded. So what the PC holds for these tracks is what belongs on the new disc.
+            have = self._pkg_extras(m)
+            groupart = dict(m.get('groupart') or {})
+            groupart.update(ex.get('groupart') or {})
+            groupart.update(have['groupart'])
+            himd = m.get('type') != 'netmd'                                 # a standard disc cannot hold these files
+            has_links = himd and self._pkg_count(have['links']) > 0
+            if himd and (groupart or have['lyrics'] or have['videos'] or has_links):
                 self.load(int(index))                                       # the new disc: its tracks and its key
-            if ex.get('groupart') and self._disc_key:
+            if himd and groupart and self._disc_key:
                 art = self._ga_read()
-                art.setdefault(self._disc_key, {}).update(ex['groupart'])
+                art.setdefault(self._disc_key, {}).update(groupart)
                 self._ga_write(art)
                 r = self.groupart_save_disc(index)
                 if 'error' in r:
                     notes.append('group pictures: ' + str(r['error']))
-            if ex.get('lyrics'):
+            if himd and have['lyrics']:
                 r = self.lyrics_save_disc(index)
                 if 'error' in r:
                     notes.append('lyrics: ' + str(r['error']))
-            if ex.get('videos'):
+            if himd and have['videos']:
                 self.load(int(index))
                 r = self.tracklist_sync(index)
                 if isinstance(r, dict) and 'error' in r:
                     notes.append('track list: ' + str(r['error']))
+            if has_links:                                                   # Wikipedia + Discogs links: /WIKI.JSN on a Hi-MD disc
+                r = self._wiki_save(index)
+                if isinstance(r, dict) and 'error' in r:
+                    notes.append('links: ' + str(r['error']))
         except Exception as exc:                                            # nothing here may undo a verified clone
             notes.append(str(exc))
         return '; '.join(notes)

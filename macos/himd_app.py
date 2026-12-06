@@ -76,7 +76,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.55.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.56.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -352,6 +352,16 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
                         k = {'LYRICS.TXT': 'lyrics', 'COVER.JPG': 'cover', 'LABEL.JPG': 'label', 'JCARD.PDF': 'jcard', 'TRACKS.CSV': 'list', 'GROUPART.JSN': 'groupart', 'WIKI.JSN': 'wiki'}.get(e['short'].upper())
                         if k and not e['dir']:
                             extras[k] = e['size']
+                except Exception:
+                    pass
+                try:                                                   # WIKI.JSN also holds the Discogs links: show their share of its bytes as "Discogs", the rest as "Wikipedia"
+                    if extras.get('wiki'):
+                        import json as _json
+                        dg = list(getattr(self, '_dg_disc', ()) or ()) + list(getattr(self, '_dgs_disc', ()) or ())
+                        db = min(extras['wiki'], len(_json.dumps(dg, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))) if dg else 0
+                        if db:
+                            extras['discogs'] = db
+                            extras['wiki'] = max(0, extras['wiki'] - db)
                 except Exception:
                     pass
                 try:                                                   # video links live inside TRACKS.CSV: show their bytes as "Video", the rest as "Track list"

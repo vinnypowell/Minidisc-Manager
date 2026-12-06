@@ -16,9 +16,10 @@ import urllib.request
 import webbrowser
 
 from mdm_paths import USER_DIR
-from wiki_link import UA, bare, find_entry, norm
+from wiki_link import UA, bare, find_entry, norm, plain, song_of
 
 LINK_FILE = os.path.join(USER_DIR, 'discogs.json')            # [{artist, album, url, search?, own?}]; url '' = the user removed it, so it is not looked up again
+SONG_FILE = os.path.join(USER_DIR, 'discogs_songs.json')       # [{artist, song, url, search?, own?}]: the Discogs page of single tracks
 MB = 'https://musicbrainz.org/ws/2/'
 LINK = re.compile(r'https://(www\.)?discogs\.com/(master|release|search|[a-z\-]+/(master|release))[/?][^\s<>"\'\\]*')
 GOOD_TYPES = ('album', 'ep', 'single')
@@ -48,6 +49,26 @@ def clean(data):
                 item['own'] = True
             out.append(item)
     return out[:500]
+
+
+def song_search_url(artist, song):
+    """Discogs' own search for the track: the fallback when no page is known."""
+    words = ('%s %s' % (artist or '', plain(song))).strip()
+    return 'https://www.discogs.com/search/?' + urllib.parse.urlencode({'q': words, 'type': 'release'})
+
+
+def clean_songs(data):
+    """The usable entries of a file of track links (from this PC or from a disc)."""
+    out = []
+    for e in data if isinstance(data, list) else []:
+        if isinstance(e, dict) and isinstance(e.get('song'), str) and e['song'].strip():
+            item = {'artist': str(e.get('artist') or '')[:200], 'song': e['song'][:200], 'url': link_ok(e.get('url'))}
+            if e.get('search'):
+                item['search'] = True
+            if e.get('own'):
+                item['own'] = True
+            out.append(item)
+    return out[:2000]
 
 
 def _get(path, tries=3):
@@ -129,6 +150,77 @@ def find(artist, album):
         if best:
             return best, False
     return search_url(artist, album), True
+
+
+def api_find_song(artist, song):
+    """The Discogs page of a release (its master when it has one) that holds this track, from Discogs' own search (needs the user's token), or ''.
+    The artist must match when one is known. Never raises: any trouble means 'not found'."""
+    import discogs
+    if not discogs.token():
+        return ''
+    title = plain(song)
+    try:
+        params = {'type': 'release', 'per_page': '15', 'track': title}
+        if artist:
+            params['artist'] = artist
+        data = discogs._get('https://api.discogs.com/database/search?' + urllib.parse.urlencode(params)) or {}
+    except Exception:
+        return ''
+    who = norm(artist)
+    for r in data.get('results') or []:
+        who_name = str(r.get('title') or '').partition(' - ')[0]
+        if who and who not in norm(who_name):
+            continue
+        if not who and not r.get('title'):
+            continue
+        if str(r.get('master_id') or '').isdigit() and r.get('master_id'):
+            return link_ok('https://www.discogs.com/master/%s' % r['master_id'])
+        if str(r.get('id') or '').isdigit():
+            return link_ok('https://www.discogs.com/release/%s' % r['id'])
+    return ''
+
+
+def song_candidates(artist, song):
+    """MusicBrainz release groups of recordings that clearly are this track, best first: [id]."""
+    title = plain(song)
+    query = 'recording:"%s"' % title.replace('"', ' ')
+    if artist:
+        query += ' AND artist:"%s"' % artist.replace('"', ' ')
+    data = _get('recording/?' + urllib.parse.urlencode({'query': query, 'limit': 10}))
+    want, who = norm(title), norm(artist)
+    ranked = []
+    for rec in data.get('recordings') or []:
+        if norm(rec.get('title')) != want:
+            continue
+        credit = norm(' '.join('%s %s' % (c.get('name', ''), (c.get('artist') or {}).get('name', '')) for c in rec.get('artist-credit') or []))
+        if who and who not in credit:
+            continue
+        for rel in rec.get('releases') or []:
+            g = rel.get('release-group') or {}
+            if not g.get('id'):
+                continue
+            kind = str(g.get('primary-type') or '').casefold()
+            ranked.append((int(rec.get('score') or 0) + (30 if kind in GOOD_TYPES else 0) - (15 if g.get('secondary-types') else 0), g['id']))
+    out = []
+    for _, gid in sorted(ranked, key=lambda x: -x[0]):
+        if gid not in out:
+            out.append(gid)
+    return out[:3]
+
+
+def find_song(artist, song):
+    """(url, is_search): the Discogs page of the track, else Discogs' search for it. Raises OSError when MusicBrainz cannot be reached."""
+    direct = api_find_song(artist, song)
+    if direct:
+        return direct, False
+    for gid in song_candidates(artist, song):
+        time.sleep(1.1)
+        data = _get('release-group/%s?inc=url-rels' % urllib.parse.quote(str(gid)))
+        links = [link_ok((r.get('url') or {}).get('resource')) for r in data.get('relations') or [] if 'discogs.com' in str((r.get('url') or {}).get('resource'))]
+        best = next((u for u in links if u and '/master/' in u), None)
+        if best:
+            return best, False
+    return song_search_url(artist, song), True
 
 
 class DiscogsMixin:
@@ -310,4 +402,140 @@ class DiscogsMixin:
     def discogs_search_page(self, artist, album):
         """Opens Discogs' own search in the browser, for the user to find the page."""
         webbrowser.open(search_url(artist, album))
+        return {'ok': True}
+
+    # -- single tracks: a mixed disc has no one album to look up ------------------------------------
+    _dgs_disc = ()                                            # the 'discogsSongs' entries of /WIKI.JSN on the Hi-MD disc last loaded
+
+    def _dgs_read(self):
+        try:
+            with open(SONG_FILE, 'r', encoding='utf-8') as f:
+                return clean_songs(json.load(f))
+        except (OSError, ValueError):
+            return []
+
+    def _dgs_remember(self, artist, song, url, search=False, own=False):
+        items = [e for e in self._dgs_read() if (norm(e['artist']), norm(e['song'])) != (norm(artist), norm(song))]
+        item = {'artist': artist, 'song': song, 'url': url}
+        if search:
+            item['search'] = True
+        if own:
+            item['own'] = True
+        items.append(item)
+        with open(SONG_FILE + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(items, f, ensure_ascii=False)
+        os.replace(SONG_FILE + '.tmp', SONG_FILE)
+
+    def _dgs_entry(self, index, artist, song):
+        """This PC's entry wins (it holds the user's own choice), else the disc's."""
+        e = find_entry(self._dgs_read(), artist, song, 'song')
+        return e if e is not None else (None if self._is_netmd(index) else find_entry(list(self._dgs_disc), artist, song, 'song'))
+
+    def _dgs_wanted(self, index):
+        """The track entries to store on the disc: those of the tracks on it."""
+        out = []
+        for artist, name in self._wiki_all('song'):
+            e = self._dgs_entry(index, artist, name)
+            if e and e['url']:
+                item = {'artist': artist, 'song': name, 'url': e['url']}
+                item.update((k, e[k]) for k in ('search', 'own') if k in e)
+                out.append(item)
+        return out
+
+    def discogs_song_for(self, index, number):
+        """{'name', 'artist', 'url', 'search', 'onDisc', 'albumUrl'} for a track; {} when it has no title. albumUrl is the Discogs link of its album, if any."""
+        key = self._wiki_key(number, 'song')
+        if not key:
+            return {}
+        artist, name = key
+        e = self._dgs_entry(index, artist, name)
+        on = None if self._is_netmd(index) else find_entry(list(self._dgs_disc), artist, name, 'song')
+        url = e['url'] if e else ''
+        album = self.discogs_for(index, number) or {}
+        return {'artist': artist, 'name': name, 'url': url, 'search': bool(e and e.get('search')), 'onDisc': bool(url and on and on['url'] == url),
+                'albumUrl': album.get('url') or '', 'albumName': album.get('name') or ''}
+
+    def _dgs_look(self, index, jobs):
+        """Looks up [(artist, song)] one after the other, telling the page. Returns (found, trouble text)."""
+        found, trouble = 0, ''
+        for n, (artist, name) in enumerate(jobs):
+            if n:
+                time.sleep(1.1)
+            if self._wiki_stop:
+                break
+            self._wiki_tell(i=n, total=len(jobs), name=name, field='song')
+            try:
+                url, is_search = find_song(artist, name)
+            except OSError as exc:
+                self.log('discogs track search failed: %s' % exc)
+                trouble = 'MusicBrainz (which knows the Discogs pages) could not be reached. Check the internet connection and try again.'
+                break
+            self._dgs_remember(artist, name, url, search=is_search)
+            found += 1
+        return found, trouble
+
+    def discogs_songs_state(self, index):
+        """[{number, has}] for every titled track: whether it has a Discogs link of its own (the page ticks the ones that have none)."""
+        out = []
+        for t in self._tracks:
+            key = song_of(t)
+            if key:
+                e = self._dgs_entry(index, *key)
+                out.append({'number': t['number'], 'has': bool(e and e['url'] and not e.get('search'))})
+        return out
+
+    def discogs_songs_find_all(self, index, numbers=None):
+        """The ticked tracks (`numbers`), else every track without a link, one after the other, then ONE write to a Hi-MD disc. A track the user pasted a
+        link for is never looked up again. An album's own Discogs link is not touched. Returns {found, saved, stopped, error?, saveError?}."""
+        self._wiki_stop = False
+        if numbers is None:
+            todo = [a for a in self._wiki_all('song') if self._dgs_entry(index, *a) is None]
+        else:
+            todo = []
+            for n in numbers:
+                key = self._wiki_key(n, 'song')
+                e = self._dgs_entry(index, *key) if key else None
+                if key and key not in todo and not (e and e.get('own')):
+                    todo.append(key)
+        found, trouble = self._dgs_look(index, todo)
+        if not self._is_netmd(index):
+            self._wiki_tell(saving=True)
+        res = self._wiki_save(index)
+        out = {'found': found, 'saved': bool(res.get('saved')), 'stopped': self._wiki_stop}
+        if res.get('error'):
+            out['saveError'] = res['error']
+        if trouble:
+            out['error'] = trouble
+        return out
+
+    def discogs_song_find(self, index, number):
+        """Looks up one track, then stores the link on a Hi-MD disc."""
+        key = self._wiki_key(number, 'song')
+        if not key:
+            return {'error': 'This track has no title, so there is nothing to look up.'}
+        self._wiki_stop = False
+        found, trouble = self._dgs_look(index, [key])
+        out = dict(self._wiki_save(index), found=found)
+        if trouble and not found:
+            out['error'] = trouble
+        return out
+
+    def discogs_song_set(self, index, number, url):
+        """The user's own Discogs link for a track ('' removes it)."""
+        key = self._wiki_key(number, 'song')
+        if not key:
+            return {'error': 'This track has no title, so it cannot be given a link.'}
+        if str(url or '').strip() and not link_ok(url):
+            return {'error': 'That is not a Discogs address. It starts like https://www.discogs.com/master/'}
+        link = link_ok(url)
+        e = self._dgs_entry(index, *key)
+        if link and e and e['url'] == link:
+            self._dgs_remember(key[0], key[1], link, e.get('search', False), e.get('own', False))     # "Save to disc": keeps it as it was
+        else:
+            self._dgs_remember(key[0], key[1], link, own=bool(link))
+        return self._wiki_save(index)
+
+    def discogs_song_search_page(self, artist, song):
+        """Opens Discogs' own search for a track in the browser, for the user to find the page."""
+        webbrowser.open(song_search_url(artist, song))
         return {'ok': True}

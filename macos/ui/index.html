@@ -862,8 +862,8 @@
         </div>
 <div class="tool-group g-discogs">
           <div class="eyebrow">Discogs</div>
-          <div class="tool-buttons"><button id="discogsLinks" title="The Discogs pages for the albums on this disc: open them, find them, paste your own or remove them">Discogs links…</button> <button id="discogsAccount" title="Link your own Discogs account (an access token), so albums are searched on Discogs itself">Discogs account…</button></div>
-          <div class="tool-text">A Discogs link for each album: the best matching album page, kept on this PC and, on a Hi-MD disc, on the disc too. <a href="#" class="help-link" data-help="discogs">ⓘ How it works…</a></div>
+          <div class="tool-buttons"><button id="discogsLinks" title="The Discogs pages for the albums on this disc: open them, find them, paste your own or remove them">Discogs links…</button> <button id="discogsSongLinks" title="The Discogs pages of single tracks, for discs that mix different artists: find them one by one or all at once, paste your own or remove them">Track links…</button> <button id="discogsAccount" title="Link your own Discogs account (an access token), so albums are searched on Discogs itself">Discogs account…</button></div>
+          <div class="tool-text">A Discogs link for each album: the best matching album page, kept on this PC and, on a Hi-MD disc, on the disc too. “Track links…” does the same for single tracks, for discs that mix artists. <a href="#" class="help-link" data-help="discogs">ⓘ How it works…</a></div>
         </div>
           </div>
           <div class="tool-col">
@@ -1332,6 +1332,7 @@ async function load(noSync) {
     if (ex.spatial != null) vals.append(part('Spatial (HMSA)', fmtSize(ex.spatial), d.spatialOrphans ? el('button', { className: 'sp-btn', textContent: 'TIDY', title: 'Remove the spatial files on this disc that no track uses any more (' + d.spatialOrphans + ')', onclick: tidySpatial }) : null));
     if (ex.list != null) vals.append(part('Track list', fmtSize(ex.list)));
     if (ex.wiki != null) vals.append(part('Wikipedia', fmtSize(ex.wiki)));
+    if (ex.discogs != null) vals.append(part('Discogs', fmtSize(ex.discogs)));
   }
   sp.classList.toggle('hidden', !vals.childNodes.length);
   requestAnimationFrame(() => $('usedBar').style.width = (100 * used / d.total).toFixed(1) + '%');
@@ -2934,14 +2935,15 @@ async function discogsCover(reread) {
   b.onclick = () => one ? api().discogs_open(one.url) : openDiscogsLinks();
   $('coverBox').classList.remove('hidden');
 }
-function discogsBox(num, label) {
+function discogsBox(num, label, field = 'album') {          // field: 'album' or 'song' (a single track; the album's own link is never touched)
+  const song = field === 'song';
   const box = el('div', label ? { className: 'wiki-line' } : { style: 'margin:10px 0' });
   const heading = () => el('b', { textContent: label, title: label });
   const draw = async said => {
-    let w; try { w = await api().discogs_for(current, num); } catch (e) { w = {}; }
+    let w; try { w = song ? await api().discogs_song_for(current, num) : await api().discogs_for(current, num); } catch (e) { w = {}; }
     if (!w.name) { box.replaceChildren(); return; }
-    if (said !== undefined) discogsCover(true);
-    const note = el('div', { className: 'sub', textContent: said || (w.url && w.search ? 'No exact page was known, so this is a search on Discogs.' : '') });
+    if (said !== undefined && !song) discogsCover(true);
+    const note = el('div', { className: 'sub', textContent: said || (w.url && w.search ? 'No exact page was known, so this is a search on Discogs.' : song && !w.url && w.albumUrl ? 'This track has no page of its own. Its album’s Discogs page stays as it is.' : '') });
     const run = async (text, job) => {
       if (uploading) return;
       uploading = true; note.textContent = text;
@@ -2952,47 +2954,58 @@ function discogsBox(num, label) {
     const paste = () => {
       const input = el('input', { type: 'text', value: w.url || '', placeholder: 'https://www.discogs.com/master/…', style: 'width:100%' });
       box.replaceChildren(heading(), input, el('div', { className: 'row' },
-        el('button', { textContent: 'Save link', onclick: async () => { const r = await run('Saving the link…', () => api().discogs_set(current, num, input.value)); if (r) draw(r.error || ''); } }),
-        w.url ? el('button', { className: 'danger', textContent: 'Remove link', onclick: async () => { const r = await run('Removing the link…', () => api().discogs_set(current, num, '')); if (r) draw(r.error || ''); } }) : '',
+        el('button', { textContent: 'Save link', onclick: async () => { const r = await run('Saving the link…', () => song ? api().discogs_song_set(current, num, input.value) : api().discogs_set(current, num, input.value)); if (r) draw(r.error || ''); } }),
+        w.url ? el('button', { className: 'danger', textContent: 'Remove link', onclick: async () => { const r = await run('Removing the link…', () => song ? api().discogs_song_set(current, num, '') : api().discogs_set(current, num, '')); if (r) draw(r.error || ''); } }) : '',
         el('button', { textContent: 'Back', onclick: () => draw() })), note);
     };
     const buttons = w.url
       ? [el('button', { textContent: 'Open Discogs', title: w.url, onclick: () => api().discogs_open(w.url) }),
          el('button', { textContent: 'Change link…', onclick: paste }),
-         !w.onDisc && !(curDisc && curDisc.netmd) ? el('button', { textContent: 'Save to disc', onclick: async () => { const r = await run('Saving the link…', () => api().discogs_set(current, num, w.url)); if (r) draw(r.error || ''); } }) : '']
-      : [el('button', { textContent: 'Find on Discogs', onclick: async () => {
-           const r = await run('Looking up Discogs…', () => api().discogs_find(current, num));
+         !w.onDisc && !(curDisc && curDisc.netmd) ? el('button', { textContent: 'Save to disc', onclick: async () => { const r = await run('Saving the link…', () => song ? api().discogs_song_set(current, num, w.url) : api().discogs_set(current, num, w.url)); if (r) draw(r.error || ''); } }) : '']
+      : [el('button', { textContent: song ? 'Find this track on Discogs' : 'Find on Discogs', onclick: async () => {
+           const r = await run('Looking up Discogs…', () => song ? api().discogs_song_find(current, num) : api().discogs_find(current, num));
            if (r) draw(r.error || (r.found ? '' : 'Nothing was found. Search Discogs yourself, then paste the link.'));
          } }),
-         el('button', { textContent: 'Search Discogs', onclick: () => api().discogs_search_page(w.artist, w.name) }),
-         el('button', { textContent: 'Paste link…', onclick: paste })];
+         el('button', { textContent: 'Search Discogs', onclick: () => song ? api().discogs_song_search_page(w.artist, w.name) : api().discogs_search_page(w.artist, w.name) }),
+         el('button', { textContent: 'Paste link…', onclick: paste }),
+         song && w.albumUrl ? el('button', { textContent: 'Open album page', title: w.albumUrl, onclick: () => api().discogs_open(w.albumUrl) }) : ''];
     box.replaceChildren(heading(), el('div', { className: 'row' }, ...buttons), note);
   };
   draw();
   return box;
 }
-function openDiscogsLinks(said) {
+function openDiscogsLinks(said, field = 'album') {
   if (typeof said !== 'string') said = '';
+  const song = field === 'song';
   if (!curDisc) { toast('Load a disc first.', true); return; }
   if (uploading) return;
   const albums = new Map();
   for (const t of curDisc.tracks) {
-    const key = (t.album || '').toLowerCase().replace(/^the /, '').replace(/\s+/g, ' ').trim();
+    const key = ((song ? (t.title === '(untitled)' ? '' : t.artist + ' ' + t.title) : t.album) || '').toLowerCase().replace(/^the /, '').replace(/\s+/g, ' ').trim();
     if (key && !albums.has(key)) albums.set(key, t);
   }
-  if (!albums.size) { toast('No track on this disc has an album name yet. Name them first (Disc Extras, Identify).', true); return; }
+  if (!albums.size) { toast(song ? 'No track on this disc has a title yet. Name them first (Disc Extras, Identify).' : 'No track on this disc has an album name yet. Name them first (Disc Extras, Identify).', true); return; }
   const note = el('div', { className: 'sub', textContent: said });
   const bar = el('progress', { max: 1, value: 0, style: 'width:100%;display:none' });
   const close = el('button', { textContent: 'Close', onclick: closeSheet });
-  const findAll = el('button', { textContent: 'Find all missing links', onclick: async () => {
+  const ticks = [];                                               // song mode: a tick box for each track
+  const tickMissing = async () => {
+    let st = []; try { st = await api().discogs_songs_state(current) || []; } catch (e) { st = []; }
+    const has = new Map(st.map(x => [x.number, x.has]));
+    ticks.forEach(x => { x.cb.checked = !has.get(x.num); });
+  };
+  if (song) setTimeout(tickMissing, 0);
+  const findAll = el('button', { textContent: song ? 'Find the ticked tracks' : 'Find all missing links', title: song ? 'Looks up each ticked track one after the other. An album’s own Discogs link is never replaced.' : '', onclick: async () => {
     if (uploading) return;
+    const numbers = song ? ticks.filter(x => x.cb.checked).map(x => x.num) : null;
+    if (song && !numbers.length) { note.textContent = 'Tick the tracks to look up first.'; return; }
     uploading = true; findAll.disabled = true; bar.style.display = 'block'; note.textContent = 'Looking up Discogs…';
     close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().wiki_cancel(); };
     window.onWikiProgress = e => {
       if (e.saving) { bar.value = 1; close.disabled = true; note.textContent = 'Saving the links to the disc… Do not unplug the recorder.'; return; }
-      bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': album “' + e.name + '”';
+      bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': ' + (song ? 'track' : 'album') + ' “' + e.name + '”';
     };
-    let r; try { r = await api().discogs_find_all(current); } catch (e) { r = { error: 'That did not work.' }; }
+    let r; try { r = song ? await api().discogs_songs_find_all(current, numbers) : await api().discogs_find_all(current); } catch (e) { r = { error: 'That did not work.' }; }
     window.onWikiProgress = null; uploading = false;
     const found = r.found || 0, warn = !!(r.error || r.saveError);
     const msg = (found ? 'Found ' + found + (found === 1 ? ' Discogs link.' : ' Discogs links.') : 'No new Discogs links were found.')
@@ -3000,11 +3013,21 @@ function openDiscogsLinks(said) {
       + (r.stopped ? ' Stopped early.' : '') + (r.error ? ' ' + r.error : '');
     closeSheet(); toast(msg, warn, 7000); load(true);
   } });
-  openFloat(el('h2', { textContent: 'Discogs links' }),
-    el('div', { style: 'max-height:52vh;overflow:auto' }, ...[...albums.values()].map(t => discogsBox(t.number, t.album))),
+  openFloat(el('h2', { textContent: song ? 'Discogs track links' : 'Discogs links' }),
+    song ? el('div', { className: 'sub', textContent: 'For discs with tracks by different artists. Tick the tracks and press “Find the ticked tracks”: they are looked up one after the other. An album’s own Discogs link is never replaced by a track’s.' }) : '',
+    el('div', { style: 'max-height:52vh;overflow:auto' }, ...[...albums.values()].map(t => {
+      if (!song) return discogsBox(t.number, t.album);
+      const cb = el('input', { type: 'checkbox', title: 'Look this track up when “Find the ticked tracks” is pressed' });
+      ticks.push({ num: t.number, cb });
+      return el('div', { style: 'display:flex;gap:8px;align-items:flex-start' }, cb, el('div', { style: 'flex:1;min-width:0' }, discogsBox(t.number, t.number + '. ' + t.title, 'song')));
+    })),
+    song ? el('div', { className: 'row', style: 'justify-content:flex-start' }, el('button', { textContent: 'Tick all', onclick: () => ticks.forEach(x => { x.cb.checked = true; }) }),
+      el('button', { textContent: 'Tick none', onclick: () => ticks.forEach(x => { x.cb.checked = false; }) }),
+      el('button', { textContent: 'Tick tracks without a link', onclick: tickMissing })) : '',
     bar, note, el('div', { className: 'row' }, findAll, close));
 }
 $('discogsLinks').addEventListener('click', () => openDiscogsLinks());
+$('discogsSongLinks').addEventListener('click', () => openDiscogsLinks('', 'song'));
 // Discogs account: the user's own access token, kept on this PC only. With it albums are searched on Discogs itself.
 function openDiscogsAccount() {
   if (uploading) return;
@@ -3068,7 +3091,7 @@ function openTrackInfo(num) {
   openFloat(el('h2', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }),
     el('div', { style: 'display:grid;grid-template-columns:auto 1fr;gap:3px 16px;margin-bottom:10px' },
       ...facts.flatMap(([k, v]) => [el('span', { className: 'meta', textContent: k }), el('span', { textContent: v })])),
-    canvas, times, holder, note, wikiBox(num, 'song'), wikiBox(num),
+    canvas, times, holder, note, wikiBox(num, 'song'), wikiBox(num), discogsBox(num, 'Discogs: this track', 'song'),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Play', onclick: () => { if (uploading) return; closeSheet(); playTrack(t); } }),
       el('button', { textContent: 'Close', onclick: closeSheet })));
   if (trackWaves.has(key)) show(trackWaves.get(key));
@@ -4357,6 +4380,7 @@ const helpText = () => ({
       'If MusicBrainz does not know a Discogs page for the album, the link is a Discogs search for it, so you land in the right neighbourhood. The button then says “Discogs search”.',
       'The link is under the album art in Disc Information, below the Wikipedia link, and opens in the same small window as the Wikipedia articles.',
       'If it is the wrong album, use “Change link…” and paste the right Discogs address, or “Remove link”.',
+      'Discs that mix artists: “Track links…” finds the Discogs page of single tracks. Tick the tracks (or “Tick tracks without a link”) and press “Find the ticked tracks”: they are looked up one after the other. You can also do one track from its own window (click the track). An album’s Discogs link is never replaced by a track’s.',
     ]],
     ['Your Discogs account', [
       'Without an account the app finds Discogs pages through MusicBrainz. If you have a Discogs account, press “Discogs account…”, make a token on Discogs (Settings, Developers, “Generate new token”) and paste it. The app then searches Discogs itself, which finds more albums.',
@@ -4744,6 +4768,7 @@ const helpText = () => ({
     ]],
     ["What is written to the disc", [
       "On a Hi-MD disc the disc picture, label, group pictures, lyrics and track list are stored too, so the disc comes out as it was.",
+      "The Wikipedia and Discogs links of the albums and songs are stored too (on a Hi-MD disc they go into the disc’s WIKI.JSN file).",
       "A standard disc cannot hold pictures or files, so it gets the audio, titles and disc name.",
     ]],
     ["Good to know", [
@@ -6679,7 +6704,7 @@ const pkgLines = (lines, warn) => el('div', { className: 'notice' + (warn ? ' wa
 const pkgItems = o => {                 // what a package holds, one list item each: o = {tracks, cover, label, groupPictures, lyrics, videos}
   const n = (k, one, many) => o[k] ? (o[k] === 1 ? one : many.replace('{n}', o[k])) : '';
   const items = [n('tracks', '1 track', '{n} tracks'), o.cover ? 'The disc picture' : '', o.label ? 'The disc label' : '', n('groupPictures', '1 group picture', '{n} group pictures'),
-    n('lyrics', 'Lyrics for 1 track', 'Lyrics for {n} tracks'), n('videos', '1 video link', '{n} video links')].filter(Boolean);
+    n('lyrics', 'Lyrics for 1 track', 'Lyrics for {n} tracks'), n('videos', '1 video link', '{n} video links'), n('links', '1 Wikipedia or Discogs link', '{n} Wikipedia and Discogs links')].filter(Boolean);
   return el('ul', { style: 'margin:4px 0 0;padding-left:20px;display:grid;gap:2px' }, ...items.map(t => el('li', { textContent: t })));
 };
 async function pkgSave() {
@@ -7429,8 +7454,16 @@ async function runRip(p) {
   const gn = await groupNew(before, p.album, p.group);
   let ga = null;                                                  // the CD cover found or chosen in this window also becomes the new group's picture (kept on this PC)
   if (gn && gn.name && !gn.warn && p.groupCover) { ga = await api().groupart_from_cd(gn.name, p.groupCover); if (ga && !ga.error) gaApply(ga); }
+  let wikiNote = '';                                              // the new album's Wikipedia and Discogs links, like "Add tracks" does
+  if (appSettings.autoWiki !== false && p.album) {
+    uploading = true;
+    try {
+      openFloat(el('h2', { textContent: 'Looking up Wikipedia and Discogs…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+      await load(true); wikiNote = (await wikiAuto()).trim();
+    } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
+  }
   const rip = r.rip || {}, parts = [el('h2', { textContent: 'CD added' }),
-    el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' ripped and added to the disc.' }),
+    el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' ripped and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
     ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
   if (ga) parts.push(el('div', { className: 'notice' + (ga.error ? ' warn' : ''), textContent: ga.error ? 'The CD cover could not be set as the group’s picture: ' + ga.error : 'The CD cover is now the picture of the group “' + gn.name + '”. It is kept on this PC; “Save group pictures to the disc…” (Groups tab) copies it onto the disc.' }));
   if (rip.bad || rip.suspect) parts.push(el('div', { className: 'notice warn', textContent: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.' }));
@@ -7962,7 +7995,15 @@ async function openBandcamp(site = 'bandcamp') {
     const gn = await groupNew(before, album.value.trim() || commonAlbum(picked.map(x => x.item && x.item.album)), grp);
     let ga = null;                                                // the album picture of the recording also becomes the new group's picture (kept on this PC; radio has none)
     if (gn && gn.name && !gn.warn && !md && !isRadio) { ga = await api().groupart_from_site(gn.name, picked[0].id, site); if (ga && !ga.error && !ga.none) gaApply(ga); }
-    const parts = [el('h2', { textContent: 'Tracks added' }), el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' recorded from ' + NM + ' and added to the disc.' }),
+    let wikiNote = '';                                            // the new album's Wikipedia and Discogs links, like "Add tracks" does (not for radio: a station is no album)
+    if (appSettings.autoWiki !== false && !isRadio && (album.value.trim() || picked.some(x => x.item && x.item.album))) {
+      uploading = true;
+      try {
+        openFloat(el('h2', { textContent: 'Looking up Wikipedia and Discogs…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+        await load(true); wikiNote = (await wikiAuto()).trim();
+      } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
+    }
+    const parts = [el('h2', { textContent: 'Tracks added' }), el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' recorded from ' + NM + ' and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
       ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
     for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
     parts.push(el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
