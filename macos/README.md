@@ -1,6 +1,8 @@
 # MiniDisc Manager for macOS
 
-Version 0.57.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.58.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+
+**New in 0.58.0:** **surround sound from any stereo track**: **Add tracks from PC and create a Spatial 5.1 / 7.1 version…** creates a Spatial 5.1 or 7.1 copy of each stereo file as it is added to a Hi-MD disc. **Smart** separates the voice, drums, bass and the rest with an AI model that runs on your Mac (built in, no download, no internet) and places them around the room; **Standard** is a fast upmix. An estimate made from stereo, not a real surround recording. Also the waveform strip while casting and icons in the Recording card.
 
 **New in 0.55.0:** **Discogs links**: each album also gets a Discogs link under the Wikipedia link, opening in the same small window; found through MusicBrainz (the best matching album page, or a Discogs search when there is none). A new **Discogs** tab in Disc Extras lists them, with Find all, Paste, Change and Remove; stored on a Hi-MD disc beside the Wikipedia links and included in the backup. **Discogs account…** lets you paste your own Discogs access token (kept on this Mac only) so albums are searched on Discogs itself. A new setting switches the automatic Wikipedia and Discogs look-ups on or off.
 
@@ -11,7 +13,7 @@ Version 0.57.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 **Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.57.0-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.58.0-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

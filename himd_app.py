@@ -41,6 +41,7 @@ import cover_search
 import disc_edit
 import disc_lookup
 import folder_add
+import smart_surround
 import track_wave
 import discogs_link
 import wiki_link
@@ -76,7 +77,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.57.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.58.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -145,7 +146,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -1098,6 +1099,26 @@ def _start_failed(err):
         pass
 
 
+def _smart_selftest(argv):
+    """`MiniDisc Manager.exe --smart-selftest <stereo file> <out.wav> [5.1|7.1]`: makes the Smart surround file once and exits (0 = it worked). Used to check an
+    installed copy: that the separation tools and the model really are in the installation."""
+    import json
+    src, out = argv[0], argv[1]
+    mode = argv[2] if len(argv) > 2 else '7.1'
+    log = out + '.log'
+    try:
+        import smart_engine
+        ok, why = smart_engine.available()
+        res = smart_engine.make(src, out, mode) if ok else {'error': why}
+    except Exception as exc:
+        res = {'error': '%s: %s' % (type(exc).__name__, exc)}
+    with open(log, 'w', encoding='utf-8') as f:
+        json.dump(res, f)
+    return 0 if 'error' not in res else 1
+
+
 if __name__ == '__main__':
+    if '--smart-selftest' in sys.argv:
+        sys.exit(_smart_selftest(sys.argv[sys.argv.index('--smart-selftest') + 1:]))
     main()
 

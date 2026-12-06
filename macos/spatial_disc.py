@@ -49,6 +49,11 @@ class SpatialMixin:
                 s, n = info['seconds'], info['channels']
                 info['est'] = {'lossless': spatial.estimate_bytes(s, n, 'lossless'), 'low': spatial.estimate_bytes(s, n, 'opus', 'low'),
                                'medium': spatial.estimate_bytes(s, n, 'opus', 'medium'), 'high': spatial.estimate_bytes(s, n, 'opus', 'high')}
+            elif 'error' not in info and info.get('channels') == 2:
+                s = info['seconds']                                     # a stereo file: can be given a pseudo 5.1 / 7.1 version
+                info['upmix'] = {m: {'lossless': spatial.estimate_bytes(s, n, 'lossless'), 'low': spatial.estimate_bytes(s, n, 'opus', 'low'),
+                                     'medium': spatial.estimate_bytes(s, n, 'opus', 'medium'), 'high': spatial.estimate_bytes(s, n, 'opus', 'high')}
+                                 for m, n in spatial.UPMIX_MODES.items()}
             info['path'] = p
             out.append(info)
         return {'files': out}
@@ -70,19 +75,45 @@ class SpatialMixin:
                 info = spatial.probe(it['path'])
                 if 'error' in info:
                     raise spatial.SpatialError(info['error'])
-                layout = it.get('layout') or info['layout']
-                spatial.downmix(it['path'], down, layout)
+                fake = it.get('upmix') if it.get('upmix') in spatial.UPMIX_MODES and info.get('channels') == 2 else ''
+                src, layout, upinfo = it['path'], it.get('layout') or info['layout'], None
+                if fake:                                                  # pseudo surround: the recorder keeps the original stereo, the spatial copy is the upmix
+                    spatial.stereo_copy(it['path'], down)
+                    src, layout = os.path.join(folder, '%02d-up.wav' % i), fake
+                    self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='spatial')
+                    if it.get('method') == 'smart':                         # separate the track and place the parts (a few minutes; smart_worker.py)
+                        nm = os.path.basename(it['path'])
+                        self._smart_run(it['path'], src, fake, lambda st, fr: self._sp_say(phase='prepare', file=i, count=len(items), name=nm, step='smart', detail=st, frac=fr), self._sp_cancel)
+                        upinfo = {'smart': True, 'rear_db': 0.0, 'gap_db': 0.0}
+                        self._sp_log('smart %s: %s' % (fake, nm))
+                    else:
+                        upinfo = spatial.upmix(it['path'], src, fake, it.get('rear_db', 'auto'))
+                    if not upinfo.get('smart'):
+                        self._sp_log('pseudo %s: %s -> rear channels %+.1f dB%s' % (fake, os.path.basename(it['path']), upinfo['rear_db'],
+                                 '' if upinfo.get('gap_db') is None else ' (they came out %.1f dB below the front pair)' % upinfo['gap_db']))
+                else:
+                    spatial.downmix(it['path'], down, layout)
                 if self._sp_cancel.is_set():
                     raise spatial.SpatialError('Cancelled.')
                 self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='spatial')
-                r = spatial.encode(it['path'], hms, codec, quality, layout, it.get('title') or '', cancel=self._sp_cancel)
+                try:
+                    r = spatial.encode(src, hms, codec, quality, layout, it.get('title') or '', cancel=self._sp_cancel)
+                finally:
+                    if fake:
+                        self._rm(src)                                       # the multichannel WAV is not kept
                 done.append({'path': down, 'hms': hms, 'seconds': r['seconds'], 'bytes': r['bytes'], 'layout': layout, 'channels': r['channels'],
-                             'title': it.get('title') or '', 'codec': codec, 'quality': quality})
+                             'title': it.get('title') or '', 'codec': codec, 'quality': quality, 'upmix': upinfo})
         except Exception as exc:
             shutil.rmtree(folder, ignore_errors=True)
             return {'error': str(exc) if isinstance(exc, spatial.SpatialError) else 'Could not prepare the spatial audio: %s' % exc}
         self._sp_staged[token] = {'folder': folder, 'items': done}
-        return {'token': token, 'files': [{'path': d['path'], 'seconds': d['seconds'], 'bytes': d['bytes']} for d in done]}
+        return {'token': token, 'files': [{'path': d['path'], 'seconds': d['seconds'], 'bytes': d['bytes'], 'upmix': d.get('upmix')} for d in done]}
+
+    def _sp_log(self, text):
+        try:
+            self.log(text)
+        except Exception:
+            pass
 
     def spatial_cancel(self):
         self._sp_state()

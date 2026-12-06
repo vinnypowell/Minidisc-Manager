@@ -13,10 +13,10 @@ from mdm_common import wav_data_bytes
 
 
 class TrackWaveMixin:
-    def play_peaks(self, url, seconds=0, buckets=700):
+    def play_peaks(self, url, seconds=0, start=0, buckets=700):
         """The narrow waveform under the Visualiser: the loudest point in each slice of the track that plays on this PC. `url` is the address
         play_prepare gave. `seconds` is the track's length: while the track is still being read from the disc, the part read so far is drawn
-        and the rest is flat ({peaks, partial: True}). Returns {peaks: [0..1]}, {pending: True} when nothing can be drawn yet, or {error}.
+        and the rest is flat ({peaks, partial: True}). `start`: where the track begins inside the file, when one file holds several tracks (an album video). Returns {peaks: [0..1]}, {pending: True} when nothing can be drawn yet, or {error}.
         Reads the PC's temporary copy only (decoded at 4 kHz mono; nothing is kept)."""
         name = str(url or '').split('?')[0].rstrip('/').rsplit('/', 1)[-1]
         st = self._streams.get(name)
@@ -26,23 +26,23 @@ class TrackWaveMixin:
             return {'error': 'The track could not be read.'}
         path = st.get('path')
         try:
-            seconds = float(seconds or 0)
+            seconds, start = float(seconds or 0), max(0.0, float(start or 0))
         except (TypeError, ValueError):
-            seconds = 0
+            seconds, start = 0, 0.0
         done = bool(st.get('done'))
         if not path or not os.path.isfile(path) or (not done and (seconds <= 0 or os.path.getsize(path) < 200000)):
             return {'pending': True}
         cache = getattr(self, '_wave_cache', None)
         if cache is None:
             cache = self._wave_cache = {}
-        key = (name, os.path.getsize(path))
+        key = (name, os.path.getsize(path), start, seconds)
         if done and key in cache:
             return {'peaks': cache[key]}
         exe = getattr(sys.modules.get('save_pc'), 'FFMPEG_EXE', None) or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime', 'ffmpeg.exe')
         if not os.path.exists(exe):
             return {'error': 'The bundled decoder is missing.'}
         try:
-            r = subprocess.run([exe, '-hide_banner', '-loglevel', 'error', '-i', path, '-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', 'pipe:1'],
+            r = subprocess.run([exe, '-hide_banner', '-loglevel', 'error'] + (['-ss', '%.2f' % start] if start > 0 else []) + ['-i', path] + (['-t', '%.2f' % seconds] if seconds > 0 else []) + ['-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', 'pipe:1'],
                                capture_output=True, timeout=180, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         except (OSError, subprocess.SubprocessError) as exc:
             return {'error': str(exc)}

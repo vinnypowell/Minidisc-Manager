@@ -1,3 +1,12 @@
+MiniDisc Manager for Mac - version 0.58.0
+====================================================================
+
+* NEW: SURROUND SOUND FROM ANY STEREO TRACK. "Add tracks from PC and create a Spatial 5.1 / 7.1 version..." writes your stereo tracks to a Hi-MD disc and creates a Spatial 5.1 or 7.1 version of each (the recorder still plays the original stereo).
+* NEW: the Smart method listens to each track first: it separates the voice, drums, bass and the rest with an AI model that runs on your Mac (built into the app, no download, no internet), then places them around the room: lead vocal in the centre, the voice's width and the band behind you, rear speakers that take over as the music builds, short echoes of emphasised words in a rear speaker, a light bass channel, and steady loudness. The Standard method is a fast surround upmix with an automatic rear level.
+* The surround version plays in headphone surround, casts to a Google TV and saves as FLAC / Dolby Digital Plus like any spatial track. It is an estimate made from stereo, not a real surround mix.
+* The waveform strip under the Visualiser also shows while casting and follows the TV's position; small icons in front of each source button; a shorter message while spatial copies are written; Wikipedia look-ups at a gentler pace.
+
+
 MiniDisc Manager for Mac - version 0.57.0
 ====================================================================
 
