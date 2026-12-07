@@ -8,6 +8,48 @@ Version 0.59.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LI
 
 Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
 
+## How surround from stereo works
+
+A stereo recording has two channels; the voice and the instruments are already mixed together in them. To make a surround version, the **Smart** method works through these steps, all **on your own computer** (nothing is uploaded, and no internet is needed):
+
+**1. It analyses the track.** It measures, moment by moment, where a simple surround upmix of the same recording would put sound behind you. That gives it a guide to when the music opens out and when it draws in.
+
+**2. It splits the sound into its audio components.** An AI model, [Spleeter](https://github.com/deezer/spleeter) by Deezer (MIT licence, built into the program), listens to the recording and estimates which parts of the sound belong to:
+
+- the **voice**
+- the **piano**
+- the **drums**
+- the **bass**
+- **everything else** (guitars, strings, synths and so on)
+
+The model was trained by Deezer on recordings where those parts were available separately, and has learnt what each tends to sound like. Played together, the five parts add back up to the original recording.
+
+**3. It places the parts around the room.** The model only separates; where things go is decided by the program's own rules:
+
+| Part | Where it mostly goes |
+|---|---|
+| Lead voice | The centre speaker, with a little in front left and right |
+| The voice's width and echo | To the sides and behind |
+| Drums | In front |
+| Bass | In front, with the low notes also in the subwoofer channel (kept light) |
+| Piano | Mostly to the sides, with some in front and behind |
+| Everything else | Shared between front and surround, moving further back as the music builds |
+
+Now and then an emphasised word is echoed briefly in one of the rear speakers.
+
+**4. It keeps the loudness true to the original.** The surround version gets louder and quieter as your stereo recording does, and the peaks are kept 2 dB below full level.
+
+**5. It stores the result on the disc**, beside the track, as a Spatial 5.1 or 7.1 copy. The recorder still plays your original stereo, and your files on the computer are not changed. It takes about a minute a track or less.
+
+**What to expect**
+
+- It is **an estimate made from stereo, not a real surround mix**. A studio engineer works from the original multitrack tapes; this works from the finished two channels.
+- The separation is **not perfect**: a little of one instrument can come through with another. Instruments such as guitar and strings are not separated individually.
+- Results **vary from song to song**, so trust your ears.
+- Files that are **already 5.1 or 7.1 are not processed** this way: their own surround mix is used.
+
+The **Standard** method skips the splitting. It is a quicker surround upmix with the rear level measured and set for each track.
+
 ## New in 0.58.1
 
 **Fixed:** adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on *Checking the files…* in 0.58.0. **New:** Sony **.oma** files that are not copy-protected can be added; ATRAC3 and ATRAC3plus are copied to a Hi-MD disc unchanged (files made by SonicStage are usually protected, and are refused). The Google TV choice, Settings, tooltips and Help now say **5.1 / 7.1** where 7.1 applies. If you have 0.58.0, please update.
