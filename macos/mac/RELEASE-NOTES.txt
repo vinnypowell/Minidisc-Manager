@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.59.0
+====================================================================
+
+* Smart surround (5.1 / 7.1 from stereo) now uses Deezer's Spleeter model (MIT licence). It also picks out the piano, which is placed mostly at the sides, and it is much quicker.
+* The surround version now gets louder and quieter as the stereo original does, with 2 dB of headroom.
+* The download is smaller.
+
+
 MiniDisc Manager for Mac - version 0.58.1
 ====================================================================
 

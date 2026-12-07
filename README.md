@@ -2,7 +2,11 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.58.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.59.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.59.0
+
+Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
 
 ## New in 0.58.1
 
@@ -12,7 +16,7 @@ Version 0.58.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LI
 
 **Turn a stereo track into a Spatial 5.1 or 7.1 recording, on your own computer, while you add it to the disc.** Press **Add tracks from PC and create a Spatial 5.1 / 7.1 version…**, pick your stereo files, choose 5.1 or 7.1 and press Add. The recorder keeps playing the original stereo; the surround version is stored on the Hi-MD disc beside it as an ordinary spatial (HMSA) copy.
 
-- **Smart** (the default) *listens to each track first*. An AI separation model (HT-Demucs, built into the program and run on your own computer: no download, no account, no internet) splits the track into **voice, drums, bass and everything else**. The parts are then placed around the room: the **lead vocal in the centre**, the voice's width and the band **behind you**, **rear speakers that take over as the music builds**, **short echoes of emphasised words in a rear speaker**, a light bass channel, and a **steady loudness** so the takeover never makes the track jump louder and quieter. The placement was tuned by comparing it with a real commercial 5.1 mix.
+- **Smart** (the default) *listens to each track first*. An AI separation model (Deezer's Spleeter, built into the program and run on your own computer: no download, no account, no internet) splits the track into its **audio components: voice, piano, drums, bass and everything else**. The parts are then placed around the room: the **lead vocal in the centre**, the voice's width and the band **behind you**, the **piano mostly at the sides**, **rear speakers that take over as the music builds**, **short echoes of emphasised words in a rear speaker**, a light bass channel, and **loudness that follows the original**. The placement was tuned by comparing it with a real commercial 5.1 mix.
 - **Standard** is fast: a surround upmix with the rear level measured and set for each track.
 - The result is a full spatial track: it plays in **headphone surround** on the computer, **casts to a Google TV** (a 7.1 version as **Dolby Atmos**), and can be saved as **FLAC 5.1 / 7.1** or **Dolby Digital Plus 5.1**.
 - It is an estimate made from stereo, not a real surround recording, and says so wherever it appears.
@@ -23,6 +27,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.59.0:** Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
 - **0.58.1:** **Fixed:** adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on *Checking the files…* in 0.58.0. **New:** Sony **.oma** files that are not copy-protected can be added; ATRAC3 and ATRAC3plus are copied to a Hi-MD disc unchanged (files made by SonicStage are usually protected, and are refused). The Google TV choice, Settings, tooltips and Help now say **5.1 / 7.1** where 7.1 applies.
 - **0.58.0:** new: **surround sound from any stereo track**: **Add tracks from PC and create a Spatial 5.1 / 7.1 version…** creates a Spatial 5.1 or 7.1 copy of each stereo file as it is added to a Hi-MD disc. **Smart** separates the voice, drums, bass and the rest with an AI model that runs on your computer (built in, no download, no internet) and places them around the room, with rear speakers that take over as the music builds, short echoes of emphasised words in a rear speaker, a light bass channel and steady loudness; **Standard** is a fast upmix with an automatic rear level. It plays in headphone surround, casts to a Google TV (7.1 as Dolby Atmos) and saves as FLAC or Dolby Digital Plus. An estimate made from stereo, not a real surround recording. Also: the waveform strip while casting, icons in the Recording card, a shorter spatial-write message, gentler Wikipedia look-ups.
 - **0.57.0:** new: a **narrow waveform under the Visualiser** (and under the display in the pop-out window) while a track plays on the computer: the shape of the track in the Visualiser's colours, the part already played bright, a white line for where it is now, and a click anywhere on it jumps there; it starts to fill in while the track is still being read from the disc. **Surround channels display:** with Peak marks ticked the dB figures show the held peak (they rise at once, stay for two seconds, then fall slowly) instead of flickering; the channel names and figures are drawn sharper, and the pop-out no longer stretches its picture by a pixel or two. **Wikipedia look-ups** now go at one request every 2.5 seconds and, when Wikipedia asks for a pause, wait and try again by themselves. **Listen** (lyrics made by listening) gives up on a track that the disc stops sending for two minutes and goes on with the next one; two stalls in a row stop it with a note.
@@ -116,7 +121,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.58.1-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.59.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 

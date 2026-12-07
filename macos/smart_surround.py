@@ -1,5 +1,5 @@
 """Smart surround for the program: the pseudo 5.1 / 7.1 version that is made by separating the track (smart_engine.py runs inside the program;
-numpy + ONNX Runtime + the HT-Demucs model that is part of the installation). Nothing is kept per track: the multichannel file the engine writes is
+numpy + ONNX Runtime + Deezer's Spleeter model that is part of the installation). Nothing is kept per track: the multichannel file the engine writes is
 encoded at once and deleted by spatial_disc.spatial_prepare."""
 import spatial
 

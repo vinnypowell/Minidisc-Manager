@@ -44,6 +44,12 @@ VersionInfoDescription={#AppName} setup
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [InstallDelete]
+; 0.58.x carried another separation model: an upgrade must not leave it (or its licence notes) behind
+Type: filesandordirs; Name: "{app}\_internal\models\onnx"
+Type: files; Name: "{app}\LICENSES\python\demucs-onnx.txt"
+Type: files; Name: "{app}\LICENSES\python\ht-demucs.txt"
+Type: files; Name: "{app}\_internal\LICENSES\python\demucs-onnx.txt"
+Type: files; Name: "{app}\_internal\LICENSES\python\ht-demucs.txt"
 ; old copies of the page that versions up to 0.52.0 installed by mistake
 Type: files; Name: "{app}\_internal\ui\index.html.bak*"
 

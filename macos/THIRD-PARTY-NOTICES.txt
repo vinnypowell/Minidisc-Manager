@@ -54,8 +54,7 @@ clr_loader 0.3.1           MIT                               LICENSES\python\clr
 bottle 0.13.4              MIT                               LICENSES\python\bottle.txt
 proxy_tools 0.1.0          MIT (the package ships no licence text)   https://pypi.org/project/proxy_tools/
 onnxruntime 1.32.0         MIT                               LICENSES\python\onnxruntime.txt   (Smart surround: runs the separation model; its own third-party notices ship inside the package folder)
-demucs-onnx 0.3.5          MIT                               LICENSES\python\demucs-onnx.txt   (Smart surround: its way of cutting a track into overlapping pieces for the model is written out in smart_engine.py; the package itself is not included)
-HT-Demucs model (ONNX)     MIT (Meta's Demucs; ONNX conversion by StemSplit)   LICENSES\python\ht-demucs.txt   the file in the program's models folder, unchanged
+Spleeter 5stems model      MIT (Deezer SA)                   LICENSES\python\spleeter.txt   (Smart surround: Deezer's pre-trained separation model, converted to ONNX for this program; the file in the program's models folder)
 protobuf 7.36.2, flatbuffers 25.12.19   BSD-3-Clause, Apache-2.0 (parts of ONNX Runtime)   LICENSES\python\protobuf.txt
 numpy 2.5.3                BSD-3-Clause (and the licences of some bundled parts)   LICENSES\python\numpy.txt
 typing_extensions 4.16.0   PSF-2.0                           LICENSES\python\typing_extensions.txt

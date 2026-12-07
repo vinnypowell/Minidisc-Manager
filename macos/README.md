@@ -1,6 +1,8 @@
 # MiniDisc Manager for macOS
 
-Version 0.58.1 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.59.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+
+**New in 0.59.0:** Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
 
 **New in 0.58.1:** fixed: adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on *Checking the files…* in 0.58.0. new: Sony **.oma** files that are not copy-protected can be added; ATRAC3 and ATRAC3plus are copied to a Hi-MD disc unchanged (files made by SonicStage are usually protected, and are refused). The Google TV choice, Settings, tooltips and Help now say **5.1 / 7.1** where 7.1 applies.
 
@@ -15,7 +17,7 @@ Version 0.58.1 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 **Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.58.1-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.59.0-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

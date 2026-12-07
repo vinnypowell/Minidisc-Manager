@@ -35,10 +35,10 @@ $vi = "VSVersionInfo(ffi=FixedFileInfo(filevers=($($p[0]),$($p[1]),$($p[2]),0), 
       "StringStruct('ProductVersion','$Version')])]), VarFileInfo([VarStruct('Translation',[1033,1200])])])"
 Set-Content "$work\version_info.txt" $vi -Encoding utf8
 
-# Smart surround: the separation model (HT-Demucs as an ONNX file, about 160 MB) goes into the program folder, next to ONNX Runtime and its helper packages, so the
+# Smart surround: the separation model (Deezer's Spleeter as an ONNX file, about 100 MB) goes into the program folder, next to ONNX Runtime and its helper packages, so the
 # feature works at once after installing. The model is kept outside the source tree (it is large): see smart_engine.py for where a development copy lives.
-$smartModel = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\smart\models\onnx'
-if (-not (Get-ChildItem $smartModel -Recurse -Filter 'htdemucs*.onnx' -ErrorAction SilentlyContinue)) { throw "The Smart surround model was not found in $smartModel (see smart_engine.py)." }
+$smartModel = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\smart\spleeter'
+if (-not (Get-ChildItem $smartModel -Recurse -Filter 'spleeter5*.onnx' -ErrorAction SilentlyContinue)) { throw "The Smart surround model was not found in $smartModel (see smart_engine.py)." }
 & python -c "import onnxruntime, numpy" 2>$null
 if ($LASTEXITCODE -ne 0) { throw 'Smart surround needs the Python package onnxruntime in the build Python: pip install onnxruntime' }
 
@@ -48,7 +48,7 @@ Write-Host '1/3  PyInstaller: building the program folder...'
     --add-data "$app\runtime;runtime" --add-data "$app\helper;helper" --add-data "$app\ui;ui" `
     --add-data "$app\DRIVER-SETUP.html;." --add-data "$app\LICENSE.txt;." --add-data "$app\THIRD-PARTY-NOTICES.txt;." `
     --add-data "$app\README.txt;." --add-data "$app\MiniDisc-Manager-User-Manual.pdf;." --add-data "$app\SPATIAL-AUDIO.txt;." --add-data "$app\LICENSES;LICENSES" `
-    --add-data "$smartModel;models\onnx" --collect-all onnxruntime --hidden-import smart_engine `
+    --add-data "$smartModel;models\spleeter" --collect-all onnxruntime --hidden-import smart_engine `
     --collect-all webview --hidden-import clr_loader --exclude-module tkinter `
     "$app\himd_app.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }

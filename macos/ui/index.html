@@ -4674,7 +4674,7 @@ const helpText = () => ({
     ['Pseudo surround from a stereo file', [
       'The program can make a PSEUDO surround version of a stereo file when you add it. It is an estimate made from the stereo sound, not a real surround recording, and it is only for the surround playback of this program.',
       '• Press “Add tracks from PC and create a Spatial 5.1 / 7.1 version…” and pick stereo files. Choose Spatial 5.1 or Spatial 7.1 next to “Create”. Only the stereo files you leave ticked get one. The ordinary “Add tracks from PC…” adds files as they are: a real surround file keeps its own spatial version, and a stereo file stays stereo.',
-      '• Smart (the default) first separates each track into voice, drums, bass and the rest, then places them: the lead vocal in the centre, the voice’s width and the band behind you, rear speakers that take over as the music builds, short echoes of emphasised words in one rear speaker, a light bass channel and steady loudness. It takes a few minutes a track and runs on this computer. Standard is fast: a surround upmix with the rear level set for each track (or a fixed 0 to +12 dB under Rear channels).',
+      '• Smart (the default) first splits each track into its audio components, then places them: the lead vocal in the centre, the voice’s width and the band behind you, the piano mostly at the sides, rear speakers that take over as the music builds, short echoes of emphasised words in one rear speaker, a light bass channel and loudness that follows the original. It takes about a minute a track and runs on this computer. Standard is fast: a surround upmix with the rear level set for each track (or a fixed 0 to +12 dB under Rear channels).',
       '• The recorder keeps playing the original stereo, exactly as before. The surround version is stored like any other spatial copy and is listened to, cast and saved the same way. It needs room on the disc (the window shows how much).',
     ]],
     ['Adding one', [
@@ -7077,7 +7077,7 @@ async function startAdd(paths, meta, opts) {                                  //
   // Spatial (multichannel) sources: Hi-MD only. The recorder gets a stereo version; the spatial one is kept in a hidden file on the disc for this program.
   const spInfo = {}, upInfo = {};                                                     // path -> probe result, for the files with 6 or more channels / for stereo files that can be given a pseudo surround version
   if (!p.netmd) { try { const pr = await api().spatial_probe(good.map(f => f.path)); for (const x of (pr && pr.files) || []) { if (x.spatial) spInfo[x.path] = x; else if (x.upmix && opts && opts.upmix) upInfo[x.path] = x; } } catch (e) { /* no spatial files */ } }
-  let smartOK = false;                                                                // Smart surround (separating the voice, drums and bass first) is set up on this computer
+  let smartOK = false;                                                                // Smart surround (splitting the audio components first) is set up on this computer
   if (opts && opts.upmix && !p.netmd) { try { const st = await api().smart_status(); smartOK = !!(st && st.ready); } catch (e) { /* not available */ } }
   const spFiles = () => rows.filter(r => spInfo[r.f.path]);
   const spLayout = {};                                                                // path -> layout chosen
@@ -7251,7 +7251,7 @@ async function startAdd(paths, meta, opts) {                                  //
       el('div', { className: 'sub', textContent: 'Stereo files can be given a PSEUDO surround version before writing: it is made from the files you tick. It is an estimate made from the stereo sound (not a real surround recording): the middle of the mix goes to the centre, the ambience to the rear, the lows to the bass channel. The recorder still plays the original stereo.' }),
       ...(smartOK ? [el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('span', { textContent: 'Method' }),
         el('select', { onchange: ev => { upMethod = ev.target.value; try { localStorage.setItem('mdm.upmixMethod', upMethod); } catch (e) { /* no storage */ } rearBox.style.display = upMethod === 'smart' ? 'none' : ''; } },
-          el('option', { value: 'smart', textContent: 'Smart (separates the voice, drums and bass first; a few minutes a track)', selected: upMethod === 'smart' }),
+          el('option', { value: 'smart', textContent: 'Smart (splits the audio components first; about a minute a track)', selected: upMethod === 'smart' }),
           el('option', { value: 'standard', textContent: 'Standard (fast)', selected: upMethod === 'standard' })))] : []),
       el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
         el('span', { textContent: 'Create' }),
@@ -7305,7 +7305,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const isSp = x => !!spatial.info[x.f.path] || !!(spatial.up && spatial.up.info[x.f.path]);          // a real spatial file, or a stereo one that gets a pseudo surround version
     const spRows = rows.filter(isSp);
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
-    const SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'separating the voice, drums and bass', placing: 'placing the parts', writing: 'writing the surround file' };
+    const SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
     window.onSpatialProgress = m => { if (m.phase !== 'prepare') return;
       if (m.step === 'smart') { const f = Math.max(0, Math.min(1, m.frac || 0)); prog.set('Creating the Spatial version: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + ' (' + (SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)…', f, (m.file + f) / m.count); return; }
       prog.set('Preparing the spatial audio: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + (m.step === 'stereo' ? ' (the stereo version)' : ' (the spatial version)') + '…', 0); };

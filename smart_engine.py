@@ -1,9 +1,11 @@
-"""Smart surround engine: makes a pseudo 5.1 / 7.1 version of a stereo file by SEPARATING it (vocals, drums, bass, the rest) and placing the parts.
+"""Smart surround engine: makes a pseudo 5.1 / 7.1 version of a stereo file by SEPARATING it (vocals, piano, drums, bass, the rest) and placing the parts.
 
-Runs inside the program (numpy + ONNX Runtime + the HT-Demucs model, no PyTorch and nothing else); the model file is part of the installation (models\\onnx).
+Runs inside the program (numpy + ONNX Runtime + Deezer's Spleeter model, MIT licence, no TensorFlow); the model file is part of the installation
+(models\\spleeter).
 The placement (version "G" of the tests): lead vocal in the centre; the vocal's width, the band and a delayed copy of the band behind; bursts of rear
-takeover guided by where a plain upmix of the same track puts sound in its rears; short vocal throws to a rear on emphasised words; the bass channel kept
-light; the loudness held steady so the takeover does not make the track jump louder and quieter. It is an estimate of surround, not a real mix.
+takeover guided by where a plain upmix of the same track puts sound in its rears; the piano mostly at the sides; short vocal throws to a rear on emphasised words; the bass channel kept
+light; the loudness held steady so the takeover does not make the track jump louder and quieter; the whole mix then rises and falls as the stereo
+original does, and its peaks are kept 2 dB under full level. It is an estimate of surround, not a real mix.
 
     make(src, out_wav, '5.1' | '7.1', progress=fn(step, fraction), cancel=threading.Event)  ->  {'seconds', 'channels', 'layout'}
     available()  ->  (True, '') when numpy, ONNX Runtime and the model are all there, else (False, why)"""
@@ -19,7 +21,8 @@ import spatial
 
 RATE = 44100
 FF = spatial.FFMPEG
-MODEL_NAMES = ('htdemucs_fp16weights.onnx', 'htdemucs.onnx')
+PEAK = 10 ** (-2.0 / 20)                                              # headroom: no channel above -2 dBFS
+MODEL_NAMES = ('spleeter5_fp16weights.onnx',)
 
 
 class EngineError(RuntimeError):
@@ -35,10 +38,10 @@ class Cancelled(EngineError):
 # ---------------------------------------------------------------------------------------------------------------------------------------
 def _model_dirs():
     base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))              # an installed program carries the model in its own folder
-    yield os.path.join(base, 'models', 'onnx')
+    yield os.path.join(base, 'models', 'spleeter')
     try:
         from mdm_paths import ASR_DIR                                                      # a development copy: next to the speech recogniser's folder
-        yield os.path.join(os.path.dirname(ASR_DIR), 'smart', 'models', 'onnx')
+        yield os.path.join(os.path.dirname(ASR_DIR), 'smart', 'spleeter')
     except Exception:
         pass
 
@@ -125,8 +128,8 @@ def upmix_driver(src_wav, tmp_wav):
     return np.arange(m) * w + w // 2, np.clip((tl - lo) / max(hi - lo, 1.0), 0, 1), front
 
 
-N_SAMPLES = 343980                                                    # the model takes 7.8 s of stereo at a time (44.1 kHz)
-STEMS = ('drums', 'bass', 'other', 'vocals')
+N_FFT, HOP, N_FRAMES, N_BINS = 4096, 1024, 512, 1536             # the model looks at 512 frames (11.9 s) and the lowest 1536 bins (16.5 kHz) at a time
+STEMS = ('vocals', 'piano', 'drums', 'bass', 'other')             # the order of the model's outputs
 
 
 def read_wav(path):
@@ -140,8 +143,10 @@ def read_wav(path):
 
 
 def separate(wav_path, progress, cancel):
-    """The four parts (drums, bass, other, vocals) of a 44.1 kHz stereo WAV, by the HT-Demucs model run with ONNX Runtime. The model is cut into 7.8 s pieces
-    that overlap by a quarter and are joined with a triangular fade (the method of the demucs-onnx package, MIT licence, written out here)."""
+    """The five parts (vocals, piano, drums, bass, other) of a 44.1 kHz stereo WAV, by Deezer's Spleeter model run with ONNX Runtime. This is
+    Spleeter's own method written out in numpy: the short-time Fourier transform, the model's estimate of each part's loudness at every frequency,
+    ratio masks from those estimates (carried on above 16.5 kHz with their average, so nothing of the top end is lost), and back to sound.
+    The parts add up to the original."""
     import onnxruntime as ort
     path = model_file()
     if not path:
@@ -151,33 +156,37 @@ def separate(wav_path, progress, cancel):
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     sess = ort.InferenceSession(path, sess_options=opts, providers=['CPUExecutionProvider'])
     total = mix.shape[1]
-    overlap = N_SAMPLES // 4
-    stride = N_SAMPLES - overlap
-    n_chunks = max(1, (total + stride - 1) // stride)
-    window = np.ones(N_SAMPLES, dtype=np.float32)
-    fade = np.linspace(0, 1, overlap, dtype=np.float32)
-    window[:overlap], window[-overlap:] = fade, fade[::-1]
-    out = {nm: np.zeros((2, total), dtype=np.float32) for nm in STEMS}
-    weight = np.zeros(total, dtype=np.float32)
+    bins = N_FFT // 2 + 1
+    win = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(N_FFT) / N_FFT)).astype(np.float32)
+    x = np.concatenate([np.zeros((2, N_FFT), np.float32), mix], axis=1)
+    frames = (x.shape[1] + HOP - 1) // HOP
+    x = np.pad(x, ((0, 0), (0, (frames - 1) * HOP + N_FFT - x.shape[1])))
+    out = np.zeros((len(STEMS), 2, x.shape[1]), np.float32)
+    n_chunks = (frames + N_FRAMES - 1) // N_FRAMES
     for i in range(n_chunks):
         if cancel is not None and cancel.is_set():
             raise Cancelled('Cancelled.')
-        start = i * stride
-        end = min(start + N_SAMPLES, total)
-        chunk = mix[:, start:end]
-        if chunk.shape[1] < N_SAMPLES:
-            chunk = np.pad(chunk, ((0, 0), (0, N_SAMPLES - chunk.shape[1])), mode='constant')
-        stems = sess.run(['stems'], {'mix': chunk[np.newaxis, ...].astype(np.float32, copy=False)})[0][0]      # (4, 2, N)
-        w = window[:end - start]
-        for k, nm in enumerate(STEMS):
-            out[nm][:, start:end] += stems[k, :, :end - start] * w
-        weight[start:end] += w
+        first = i * N_FRAMES
+        n = min(N_FRAMES, frames - first)
+        spec = np.zeros((2, N_FRAMES, bins), np.complex64)
+        for c in range(2):
+            view = np.lib.stride_tricks.sliding_window_view(x[c, first * HOP:(first + n - 1) * HOP + N_FFT], N_FFT)[::HOP]
+            spec[c, :n] = np.fft.rfft(view * win, axis=1)
+        mag = np.abs(spec[:, :, :N_BINS]).transpose(1, 2, 0)[None].astype(np.float32)      # (1, frames, bins, 2)
+        est = sess.run(None, {sess.get_inputs()[0].name: mag})[0][0]                       # (part, frames, bins, 2)
+        power = est ** 2
+        denom = power.sum(0) + 1e-10
+        for k in range(len(STEMS)):
+            mask = (power[k] + 1e-10 / len(STEMS)) / denom
+            mask = np.concatenate([mask, np.repeat(mask.mean(axis=1, keepdims=True), bins - N_BINS, axis=1)], axis=1)
+            for c in range(2):
+                y = np.fft.irfft(spec[c, :n] * mask[:n, :, c], N_FFT, axis=1).astype(np.float32) * win * np.float32(2.0 / 3.0)
+                for j in range(n):
+                    a = (first + j) * HOP
+                    out[k, c, a:a + N_FFT] += y[j]
         if progress:
             progress('separating', 0.1 + 0.8 * (i + 1) / n_chunks)
-    weight = np.maximum(weight, 1e-8)
-    for nm in out:
-        out[nm] /= weight
-    return out
+    return {nm: out[k, :, N_FFT:N_FFT + total] for k, nm in enumerate(STEMS)}
 
 
 class Mix:
@@ -188,10 +197,12 @@ class Mix:
         self.Vm, (self.Vl, self.Vr) = mid(self.V), side(self.V)
         self.Dm, self.Om = mid(self.D), mid(self.O)
         self.Ol, self.Or = side(self.O)
+        self.P = S['piano']
+        self.Pl, self.Pr = side(self.P)
         self.plain = False
 
     def swell(self):
-        wide = np.sqrt(self.Ol ** 2 + self.Or ** 2 + 0.5 * (self.Vl ** 2 + self.Vr ** 2))
+        wide = np.sqrt((self.Ol + self.Pl) ** 2 + (self.Or + self.Pr) ** 2 + 0.5 * (self.Vl ** 2 + self.Vr ** 2))    # the piano counts with the band for the timing
         idx, e = env_db(wide)
         lo, hi = np.percentile(e, 25), np.percentile(e, 80)
         return idx, np.clip((e - lo) / max(hi - lo, 1.0), 0, 1)
@@ -248,6 +259,10 @@ class Mix:
                 else:
                     BL[a:b] += amt
                     SL[a:b] += 0.5 * amt
+        P = self.P                                                    # the piano has its own place: mostly the sides, some in front and behind
+        FL, FR = FL + 0.35 * P[0], FR + 0.35 * P[1]
+        SL, SR = SL + 1.2 * P[0], SR + 1.2 * P[1]
+        BL, BR = BL + 0.3 * P[0], BR + 0.3 * P[1]
         return np.stack([FL, FR, FC, LFE, BL, BR, SL, SR]).astype(np.float32)
 
     def final(self):
@@ -266,6 +281,18 @@ class Mix:
         _, pr = env_db(np.sqrt((ref ** 2).sum(0)), 1.0)
         d = smooth_ar(np.clip(pc - pr, -12, 12), 0.4, 1.5)             # steady loudness: undo the level changes the takeover itself causes
         return ch * (10 ** (curve(idx, -np.clip(d, -8, 8), ch.shape[1]) / 20))[None, :]
+
+
+def follow_dynamics(ch, src):
+    """Makes the surround mix as loud and quiet, section by section, as the stereo original `src` is: without this the loud sections came out about
+    2 dB more emphasised than in the original. One gain for all channels (so the balance stays), at most 4 dB either way, over about 1.5 s."""
+    idx, out_db = env_db(np.sqrt((ch ** 2).sum(0)), 1.0)
+    _, src_db = env_db(np.sqrt((src ** 2).sum(0)), 1.0)
+    diff = src_db - out_db
+    loud = src_db > np.percentile(src_db, 15)                         # the usual difference between the two is judged where there is real sound
+    corr = np.clip(diff - np.median(diff[loud]), -4, 4)
+    corr = mavg(np.where(src_db > -45, corr, 0.0), 30)                # near-silence is left alone
+    return ch * (10 ** (curve(idx, corr, ch.shape[1]) / 20)).astype(np.float32)[None, :]
 
 
 def make(src, out, mode, progress=None, cancel=None):
@@ -301,11 +328,12 @@ def make(src, out, mode, progress=None, cancel=None):
             f = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
             for i in (4, 5):
                 ch[i] *= 10 ** ((f - 6.0 - rmsdb(ch[i])) / 20)
+        ch = follow_dynamics(ch, sum(S.values()))                     # the parts add up to the original
         cur = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
         ch = ch * 10 ** ((front - cur) / 20)                          # the fronts as loud as the plain upmix's fronts
         pk = float(np.abs(ch).max())
-        if pk > 0.98:
-            ch = ch * (0.98 / pk)
+        if pk > PEAK:
+            ch = ch * (PEAK / pk)
         say('writing', 0.95)
         raw = os.path.join(tmp, 'mix.f32')
         ch.T.astype('<f4').tofile(raw)
