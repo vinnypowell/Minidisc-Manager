@@ -74,6 +74,7 @@ const NodeID3 = mod('node-id3');
 
 const { parseWav } = require('./wav');
 const atrac3 = require('./atrac3');
+const oma = require('./oma');
 
 const FORMATS = ['auto', 'pcm', 'mp3', 'lp2', 'lp4', 'at3p', 'hisp', 'hilp', 'hi48'];      // ATRAC3+: at3p 352 kbps, hisp (Hi-SP) 256 kbps, hilp (Hi-LP) 64 kbps, hi48 48 kbps (online encoder)
 const MP3_RATES = [128, 192, 256, 320];
@@ -135,6 +136,14 @@ function inspectFile(file) {
         const secs = probeSeconds(file), tags = ffmpegTags(file);
         return { path: file, kind: 'audio', label: ext.slice(1) || 'audio', bytes: fs.statSync(file).size, seconds: Math.round(secs), exactSeconds: secs, title: tags.title || base, artist: tags.artist, album: tags.album };
     };
+    if (ext === '.oma') {                                          // Sony ATRAC: unprotected 44.1 kHz stereo ATRAC3 / 3+ can go to the disc as it is
+        const o = oma.readOma(file);
+        if (o.protected) throw new Error(oma.PROTECTED_MESSAGE);
+        const a = o.atrac;
+        if (!a) { const i = other(); return { ...i, title: o.title || i.title, artist: o.artist || i.artist, album: o.album || i.album }; }
+        return { path: file, kind: 'oma', label: a.name + ' ' + a.kbps, atrac: a, bytes: fs.statSync(file).size, seconds: Math.round(a.seconds), exactSeconds: a.seconds,
+                 title: o.title || base, artist: o.artist, album: o.album };
+    }
     if (ext === '.mp3') {
         const buf = fs.readFileSync(file);
         const tags = NodeID3.read(buf) || {};
@@ -151,12 +160,17 @@ function inspectFile(file) {
     throw new Error('Unsupported file type ' + (ext || '(none)') + '. Add MP3, WAV, FLAC, M4A, OGG or similar audio files.');
 }
 
-const effectiveFormat = (info, format) => format === 'auto' ? (info.kind === 'mp3' ? 'mp3' : 'pcm') : format;
-const needsConversion = (info, format) => { const f = effectiveFormat(info, format); return f === 'mp3' ? info.kind !== 'mp3' : info.kind !== 'wav'; };
+// 'copy': the ATRAC frames of an .oma file are written unchanged. That happens with 'auto', and when the chosen format is the one the
+// file already has (so it is not encoded a second time).
+const sameAsOma = (a, format) => a.codecId === 0 ? !!atrac3.ATRAC3[format] && atrac3.ATRAC3[format].frame === a.frame : !!atrac3.AT3P[format] && atrac3.AT3P[format].frame === a.frame;
+const effectiveFormat = (info, format) => info.kind === 'oma' && (format === 'auto' || sameAsOma(info.atrac, format)) ? 'copy'
+    : format === 'auto' ? (info.kind === 'mp3' ? 'mp3' : 'pcm') : format;
+const needsConversion = (info, format) => { const f = effectiveFormat(info, format); return f === 'copy' ? false : f === 'mp3' ? info.kind !== 'mp3' : info.kind !== 'wav'; };
 
 // What is actually written for this file: {kind: 'mp3' | 'wav', file}. Converts through a temporary file when needed.
 function resolveSource(info, format, mp3Kbps) {
     const f = effectiveFormat(info, format);
+    if (f === 'copy') return { kind: 'oma', file: info.path };
     if (f === 'mp3') {
         if (info.kind === 'mp3') return { kind: 'mp3', file: info.path };
         const out = tempName('.mp3');
@@ -173,6 +187,7 @@ function resolveSource(info, format, mp3Kbps) {
 // Rough space an upload needs on the disc: audio is stored in 16 KB blocks.
 function blocksNeeded(info, format = 'auto', mp3Kbps = 192) {
     const f = effectiveFormat(info, format);
+    if (f === 'copy') return Math.ceil(info.atrac.frames / Math.floor((himdjs.HIMD_AUDIO_SIZE - 1) / info.atrac.frame));
     if (f === 'lp2' || f === 'lp4') {                              // whole ATRAC3 frames, as many as fit in one block
         return Math.ceil(atrac3.framesFor(info.exactSeconds) / Math.floor((himdjs.HIMD_AUDIO_SIZE - 1) / atrac3.ATRAC3[f].frame));
     }
@@ -774,8 +789,13 @@ const commands = {
                         cryptoWorker = mod('himd-js/dist/node-crypto-worker').makeAsyncCryptoBlockProvider(w);
                     }
                     let raw, codec;
-                    const wavFormat = effectiveFormat(info, format);                // pcm, lp2 or lp4
-                    if (wavFormat === 'pcm') {
+                    const wavFormat = effectiveFormat(info, format);                // pcm, lp2, lp4, an ATRAC3+ rate, or copy
+                    if (wavFormat === 'copy') {                    // an .oma file: its frames as they are, nothing is decoded or encoded
+                        const frames = oma.omaFrames(info.path, info.atrac);
+                        raw = new Uint8Array(frames.length);
+                        raw.set(frames);
+                        codec = { codecId: info.atrac.codecId, codecInfo: info.atrac.codecInfo };
+                    } else if (wavFormat === 'pcm') {
                         const d = parseWav(buf);
                         raw = new Uint8Array(d.length - (d.length % 4));
                         for (let i = 0; i < raw.length; i += 2) { raw[i] = buf[d.start + i + 1]; raw[i + 1] = buf[d.start + i]; }   // LE -> BE

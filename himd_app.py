@@ -77,7 +77,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.58.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.58.1'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -797,7 +797,7 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
 
     def pick_files(self):
         kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG
-        types = ('Audio files (*.mp3;*.wav;*.flac;*.m4a;*.mp4;*.ogg;*.oga;*.opus;*.aac;*.wma;*.aif;*.aiff;*.dts;*.dtshd;*.ac3;*.eac3;*.thd;*.mlp;*.mka;*.mkv;*.m2ts)',)
+        types = ('Audio files (*.oma;*.mp3;*.wav;*.flac;*.m4a;*.mp4;*.ogg;*.oga;*.opus;*.aac;*.wma;*.aif;*.aiff;*.dts;*.dtshd;*.ac3;*.eac3;*.thd;*.mlp;*.mka;*.mkv;*.m2ts)',)
         paths = self._window.create_file_dialog(kind, allow_multiple=True, file_types=types)
         return {'paths': list(paths or [])}
 

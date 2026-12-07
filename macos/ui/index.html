@@ -601,6 +601,7 @@
 <script src="lang_p31.js"></script>
 <script src="lang_p32.js"></script>
 <script src="lang_p33.js"></script>
+<script src="lang_p34.js"></script>
 <script src="lang_es_p18.js"></script>
 <script src="lang_es_p19.js"></script>
 <script src="lang_es_p20.js"></script>
@@ -617,6 +618,7 @@
 <script src="lang_es_p31.js"></script>
 <script src="lang_es_p32.js"></script>
 <script src="lang_es_p33.js"></script>
+<script src="lang_es_p34.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1498,9 +1500,9 @@ function openSettings() {
     ['fillArtist', 'Fill in a missing artist from the lyrics match', 'When lyrics are found and confidently matched for a track that has no artist, the artist the lyrics record names is filled in. A Hi-MD disc stores it on the disc (one change, which Undo can take back); a standard disc keeps it on this PC.'],
     ['rememberLayout', 'Remember the card layout', 'When you move, resize or hide the cards, or fold them, change tabs or zoom, the program keeps that and opens the same way next time. Switched off: it always starts in the standard layout (Reset layout in the Cards menu still puts everything back).'],
     ['spatialBinaural', 'Play the spatial version of a track with headphone surround', 'A track that was added with a spatial (multichannel) version plays that version in this window, mixed down for headphones. The recorder and the Sonos rooms always play the normal stereo track. Switched off: the stereo track plays here too.'],
-    ['spatialTvSurround', 'Play a spatial track on a Google TV as 5.1 surround', 'A track that has a spatial version is sent to a Google TV as Dolby Digital Plus 5.1 sound, which the TV passes to a soundbar or receiver for real surround. The sound is prepared first (a few seconds). The TV shows the track’s timed lyrics (see the next setting), or a still picture of the track (cover, title, artist) when it has none. Switched off: the TV gets the normal stereo lyric video. Sonos rooms always get stereo.'],
-    ['spatialTvLyrics', 'Show the lyrics on a Google TV during 5.1 surround', 'While a spatial track plays as 5.1 surround on a Google TV, the TV shows the track’s cover, title and timed lyrics, with the same 5.1 sound. It needs timed lyrics for the track; without them the TV shows the still picture. Switched off: always the still picture. The Lyrics button in the player bar switches this too, and restarts the playing track on the TV from the same place. (The surround display and the track time are not drawn on this screen.)'],
-    ['spatialTvGapless', 'Play an album straight through on a Google TV, with no pause between tracks', 'While 5.1 surround plays on a Google TV, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no gap (a recording that flows from track to track stays gapless). The tracks stay separate in the list and the TV still shows each track’s own lyrics; track numbers and marks are not changed. Switched off: each track is sent on its own, which starts sooner but pauses for several seconds between tracks. Only used when the Play mode is Play on or Stay in group.'],
+    ['spatialTvSurround', 'Play a spatial track on a Google TV as 5.1 / 7.1 surround', 'A track that has a spatial version is sent to a Google TV as Dolby Digital Plus surround sound (5.1, or Dolby Atmos for a 7.1 or 7.1.4 track), which the TV passes to a soundbar or receiver for real surround. The sound is prepared first (a few seconds). The TV shows the track’s timed lyrics (see the next setting), or a still picture of the track (cover, title, artist) when it has none. Switched off: the TV gets the normal stereo lyric video. Sonos rooms always get stereo.'],
+    ['spatialTvLyrics', 'Show the lyrics on a Google TV during 5.1 / 7.1 surround', 'While a spatial track plays as 5.1 / 7.1 surround on a Google TV, the TV shows the track’s cover, title and timed lyrics, with the same 5.1 / 7.1 sound. It needs timed lyrics for the track; without them the TV shows the still picture. Switched off: always the still picture. The Lyrics button in the player bar switches this too, and restarts the playing track on the TV from the same place. (The surround display and the track time are not drawn on this screen.)'],
+    ['spatialTvGapless', 'Play an album straight through on a Google TV, with no pause between tracks', 'While 5.1 / 7.1 surround plays on a Google TV, the tracks that follow are joined into one continuous stream, so the sound runs from one track into the next with no gap (a recording that flows from track to track stays gapless). The tracks stay separate in the list and the TV still shows each track’s own lyrics; track numbers and marks are not changed. Switched off: each track is sent on its own, which starts sooner but pauses for several seconds between tracks. Only used when the Play mode is Play on or Stay in group.'],
     ['spatialTvHls', 'Start the album on a Google TV after the first track', 'The TV starts as soon as the first track is ready, and the other tracks are read and added to the same continuous stream while it plays, still with no gap between tracks. The TV cannot skip ahead to a track that has not been added yet. Switched off, or if your TV will not take this kind of stream (the program then says so in the log), the whole rest of the album is read from the disc first (about half a minute per track, once) and sent as one finished video. Needs the setting above.'],
     ['keepCastCopies', 'Keep copies of what is read for casting (faster next time)', 'Reading a spatial track from the disc takes about half a minute, and the album video for a Google TV takes longer. With this on, those files are kept on this PC (in the program’s data folder) so playing the same disc again starts quickly. They use disk space: the program asks when you stop a cast whether to keep or delete the copy, and Settings shows how much is saved. Off: they are deleted when the program closes, as before. “PC Cleanup” at the top of the window shows them one by one, where you can keep or remove each.'],
     ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
@@ -1522,7 +1524,7 @@ function openSettings() {
     ...fonts.map(f => el('option', { value: f, textContent: f, selected: f === appSettings.tvFont, style: 'font-family:"' + f + '"' })));
   fontSel.style.fontFamily = '"' + (appSettings.tvFont || fonts[0]) + '"';
   const fontRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, fontSel,
-    el('span', {}, el('b', { textContent: 'Font on the TV lyric screens' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The typeface of the title, artist and lyrics on a Google TV, for the stereo lyric video and for the 5.1 surround screen. It applies from the next track you start; the TV font list in the pop-out window applies it at once to a 5.1 track that is playing. (Fonts that are not on this computer are replaced by a similar one.)' })));
+    el('span', {}, el('b', { textContent: 'Font on the TV lyric screens' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The typeface of the title, artist and lyrics on a Google TV, for the stereo lyric video and for the 5.1 / 7.1 surround screen. It applies from the next track you start; the TV font list in the pop-out window applies it at once to a 5.1 / 7.1 track that is playing. (Fonts that are not on this computer are replaced by a similar one.)' })));
   const castSel = el('select', { onchange: async () => { if (!(await appSettingSet('castCopiesAsk', castSel.value))) castSel.value = appSettings.castCopiesAsk || 'ask'; } },
     ...[['ask', 'Ask me'], ['keep', 'Always keep it'], ['delete', 'Always delete it']].map(([v, n]) => el('option', { value: v, textContent: n, selected: v === (appSettings.castCopiesAsk || 'ask') })));
   const castInfo = el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Checking the saved copies…' });
@@ -2259,8 +2261,8 @@ function tvlRefresh() {
   b.classList.toggle('hidden', !has);
   const on = appSettings.spatialTvLyrics !== false;
   b.textContent = on ? '📺 Lyrics: On' : '📺 Lyrics: Off';
-  b.title = on ? 'While a spatial track plays as 5.1 surround on the TV, the TV shows its timed lyrics. Click to show the still picture instead (a track that is playing restarts on the TV from the same place, with a short pause).'
-               : 'While a spatial track plays as 5.1 surround on the TV, the TV shows a still picture. Click to show the timed lyrics instead (a track that is playing restarts on the TV from the same place, with a short pause).';
+  b.title = on ? 'While a spatial track plays as 5.1 / 7.1 surround on the TV, the TV shows its timed lyrics. Click to show the still picture instead (a track that is playing restarts on the TV from the same place, with a short pause).'
+               : 'While a spatial track plays as 5.1 / 7.1 surround on the TV, the TV shows a still picture. Click to show the timed lyrics instead (a track that is playing restarts on the TV from the same place, with a short pause).';
 }
 $('tvlBtn').addEventListener('click', () => tvlSet(appSettings.spatialTvLyrics === false));          // true: switch the lyrics on
 function tvRestartable() {                                                         // the spatial track that is playing as 5.1 on the TV now (or null)
@@ -2278,7 +2280,7 @@ async function tvlSet(want) {                                                   
   tvlRefresh();
   const t = tvRestartable();
   if (t) { await tvRestartHere(t); toast(want ? 'Lyrics are on the TV now.' : 'The TV shows the still picture now.'); }
-  else toast(want ? 'The next 5.1 track you play will show its lyrics on the TV.' : 'The next 5.1 track you play will show the still picture on the TV.');
+  else toast(want ? 'The next 5.1 / 7.1 track you play will show its lyrics on the TV.' : 'The next 5.1 / 7.1 track you play will show the still picture on the TV.');
 }
 let lyrOffDisc = {}, lyrOffKey = null;                                             // the pop-out's Lyrics timing, kept for each disc (every disc needs its own)
 try { lyrOffDisc = JSON.parse(localStorage.getItem('mdm.lyrOffDisc')) || {}; } catch (e) { lyrOffDisc = {}; }
@@ -2668,7 +2670,7 @@ $('castBtn').addEventListener('click', async () => {
     const hasSp = !!curDisc && [...trackMap.values()].some(t => t.spatial);
     const opts = [
       ['picture', 'Picture and lyrics', 'Stereo sound. The TV shows the cover, the title and the timed lyrics.'],
-      ['surround', '5.1 surround sound', 'For a soundbar or receiver on the TV. Used for tracks that have a spatial version; the TV shows the timed lyrics (or a still picture of the track when it has none).' + (hasSp ? '' : ' (No track on the disc now has a spatial version.)')],
+      ['surround', '5.1 / 7.1 surround sound', 'For a soundbar or receiver on the TV. Used for tracks that have a spatial version: 5.1 plays as 5.1, and 7.1 or 7.1.4 is sent as Dolby Atmos. The TV shows the timed lyrics (or a still picture of the track when it has none).' + (hasSp ? '' : ' (No track on the disc now has a spatial version.)')],
       ['sound', 'Sound only', 'Stereo sound, no picture. The quickest to start.']];
     const box = el('div', { className: 'notice tv-opts', style: 'display:grid;gap:10px' }, el('b', { textContent: 'How should ' + castTarget.name + ' play?' }));
     for (const [k, name, text] of opts) {
@@ -4263,12 +4265,13 @@ const helpText = () => ({
     ['Add tracks from PC', [
       "Adds music files from this PC to the disc.",
       '• Press “Add tracks from PC…”, or drag files or a whole folder onto the window.',
+      '• Sony .oma files can be added too, as long as they are not copy-protected (files made by SonicStage usually are). On a Hi-MD disc ATRAC3 and ATRAC3+ files are copied unchanged with the Automatic format; on a standard disc they are converted, except an LP2 or LP4 file added in the same mode.',
       "• Choose the recording format: PCM, MP3, ATRAC3 LP2 / LP4 or ATRAC3+ (SP / LP2 / LP4 on a standard disc).",
       "• Check the list in the Add window, then press Add. Nothing is written to the disc before that.",
     ]],
     ['Dropping a folder', 'Drop a folder, such as an album, and the audio files in it and in its sub-folders are listed in the Add window. Each folder’s files follow the track numbers in their tags, or the file names when they do not all have one. When you drop one folder, its name is offered as the group name (Hi-MD discs), and as the album when the files have none. Up to 254 files at a time. If the drop panel opens by mistake, move the mouse, click or press Esc to close it.'],
     ['Split one long file first', 'If you have one long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split), add it on its own: the Add window then shows “This is one long recording: split it into tracks first”. Tick it and paste or type the tracks, one per line, with each track’s length (or its start time). If the file carries chapter marks, they are filled in for you. The program cuts the file on this PC into one lossless file per track (a 5.1 or 7.1 file stays 5.1 or 7.1 and gets its own spatial version), moves each cut to the quietest moment within 2 seconds of the listed time, and then adds all the tracks to the disc in one go. The original file is not changed, and nothing is written to the disc until you press Add.'],
-    ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
+    ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 or Dolby Atmos to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
     ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
     ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “PC Cleanup”.'],
     ['Rip CD', [
@@ -4661,7 +4664,7 @@ const helpText = () => ({
   spatial: ['Spatial (surround) audio', [
     ['What it is', [
       'A Hi-MD disc can keep the surround version of a track next to its normal stereo track. The recorder plays the stereo track like any other. The surround version is a hidden file on the disc (format name: HMSA, for Hi-MD Spatial Audio) that only this program can read.',
-      'This program plays it to you in headphone surround on the PC, sends it as 5.1 surround to a Google TV with a soundbar, or saves it as an ordinary multichannel file for other equipment. A track that has one shows HMSA, in blue, in its Codec column, followed by Lossless or Opus and its layout, for example HMSA Opus 5.1 (the stereo format sits beside it in grey).',
+      'This program plays it to you in headphone surround on the PC, sends it as 5.1 or 7.1 surround to a Google TV with a soundbar, or saves it as an ordinary multichannel file for other equipment. A track that has one shows HMSA, in blue, in its Codec column, followed by Lossless or Opus and its layout, for example HMSA Opus 5.1 (the stereo format sits beside it in grey).',
     ]],
     ['What you need', [
       '• A Hi-MD disc (a standard SP / LP disc cannot hold it).',
@@ -4686,7 +4689,7 @@ const helpText = () => ({
     ['Listening', [
       '• Recorder: the stereo track, as normal.',
       '• This PC: press play on a track whose Codec reads HMSA. A headphone surround mix is made from the spatial version (an approximation, made for headphones; on speakers it sounds wide, not surround). Switch it off in Settings to play the stereo track instead.',
-      '• Google TV: in Play on, pick the TV and choose “5.1 surround sound”. A soundbar or receiver that accepts Dolby Digital Plus then plays real 5.1, and a 7.1 or 7.1.4 track is sent as Dolby Atmos made by this program from its channels. The TV shows the timed lyrics, or a still picture of the track when it has none.',
+      '• Google TV: in Play on, pick the TV and choose “5.1 / 7.1 surround sound”. A soundbar or receiver that accepts Dolby Digital Plus then plays real 5.1, and a 7.1 or 7.1.4 track is sent as Dolby Atmos made by this program from its channels. The TV shows the timed lyrics, or a still picture of the track when it has none.',
       '• Sonos rooms: always the stereo track.',
     ]],
     ['On other equipment', [
@@ -4713,12 +4716,12 @@ const helpText = () => ({
     ]],
     ['Google TV', [
       'A Google TV can only show a title and a picture itself, so by default the app makes it a video: the disc picture, the title and artist, and the timed lyrics, with the music.',
-      '• When you pick a Google TV, the chooser asks how it should play: “Picture and lyrics” (stereo, the default), “5.1 surround sound” (for a soundbar or receiver; Dolby Atmos for a 7.1 or 7.1.4 track) or “Sound only” (stereo, no picture).',
-      '• 5.1 surround applies to tracks that have a spatial version (its Codec reads HMSA); see the Spatial audio help.',
+      '• When you pick a Google TV, the chooser asks how it should play: “Picture and lyrics” (stereo, the default), “5.1 / 7.1 surround sound” (for a soundbar or receiver; Dolby Atmos for a 7.1 or 7.1.4 track) or “Sound only” (stereo, no picture).',
+      '• 5.1 / 7.1 surround applies to tracks that have a spatial version (its Codec reads HMSA); see the Spatial audio help.',
       '• The TV starts a few seconds slower with the video, and skipping ahead inside a track may not work.',
       '• A standard (SP / LP) disc has no picture, so its video shows the title and lyrics only.',
     ]],
-    ['Albums without a pause', 'With the play mode on Play on or Stay in group, a Google TV playing 5.1 gets the following tracks as one continuous stream, and a Sonos room is handed the next track before the current one ends. Both can be switched off in Settings.'],
+    ['Albums without a pause', 'With the play mode on Play on or Stay in group, a Google TV playing surround gets the following tracks as one continuous stream, and a Sonos room is handed the next track before the current one ends. Both can be switched off in Settings.'],
     ['What is saved on this PC', 'What is read from the disc or made for casting is kept so the next play starts quickly. “PC Cleanup” at the top of the window shows it disc by disc: remove items, or tick Keep.'],
   ]],
   r2r: ['Recorder to recorder', [
@@ -7225,6 +7228,9 @@ async function startAdd(paths, meta, opts) {                                  //
     }
     if (!p.netmd) pick.append(el('div', { className: 'sub', textContent: 'The ATRAC3+ options are encoded on this PC (this takes about a minute for a three-minute track). They are new: try one short track on your recorder before adding a lot.' }));
     if (!p.netmd) pick.append(el('div', { className: 'sub', textContent: 'The 48 kbps option is the exception: it is encoded by the free online ATRAC encoder at atrac.minidisc.wiki, so the audio of those tracks is sent over the internet to that service (nothing else is). Use it mainly for podcasts and audio books (speech); music at 48 kbps sounds thin.' }));
+    if (good.some(f => f.kind === 'oma') || (p.netmd && good.some(f => /\.oma$/i.test(f.path)))) pick.append(el('div', { className: 'sub', textContent: p.netmd
+      ? 'ATRAC (.oma) files are converted to the format you choose. An LP2 or LP4 file added in the same format is sent unchanged.'
+      : 'ATRAC (.oma) files are copied to the disc unchanged with Automatic, or when you choose the format they already have. Any other choice converts them, which loses a little quality.' }));
     parts.push(pick);
   }
   if (spFiles().length || upFiles().length) {
@@ -7254,7 +7260,7 @@ async function startAdd(paths, meta, opts) {                                  //
         el('select', { onchange: ev => { upRear = ev.target.value === 'auto' ? 'auto' : Number(ev.target.value); try { localStorage.setItem('mdm.upmixRear', String(upRear)); } catch (e) { /* no storage */ } } },
           el('option', { value: 'auto', textContent: 'Automatic (adapts to each track)', selected: upRear === 'auto' }),
           ...[0, 3, 6, 9, 12].map(v => el('option', { value: String(v), textContent: (v ? '+' + v : '0') + ' dB', selected: v === upRear }))))));
-    rearBox.style.display = upMethod === 'smart' ? 'none' : '';
+    if (rearBox) rearBox.style.display = upMethod === 'smart' ? 'none' : '';              // only there when stereo files can be given a surround version
     const spBody = el('div', { style: 'display:grid;gap:6px' }, mkRadio('lossless', 'Lossless (WavPack): the exact channels, about 38 MB a minute for 7.1.4'), mkRadio('opus', 'Compact (Opus): much smaller, about 4 MB a minute at Medium:'), layouts, spInfoLine,
       (() => {                                                                  // a highlighted switch: the read-back check after each spatial file (same setting as in Settings)
         const cb = el('input', { type: 'checkbox', checked: !!appSettings.skipWriteCheck, style: 'width:20px;height:20px;flex:none' });
@@ -9726,8 +9732,8 @@ function popLabels() {
   const t = t_;
   return { display: t('Display'), colour: t('Colour'), sens: t('Sensitivity'), peaks: t('Peak marks'), waveTip: t('The shape of the track that is playing. The lit part has played; click to jump to that place.'), dock: t('Dock back'), prev: t('Previous track'), stop: t('Stop'), pp: t('Play / pause'), next: t('Next track'),
     waiting: t('Waiting for the main window…'), idle: t('Nothing is playing'), title: t('Visualiser and track playing'),
-    tvLyrics: t('TV lyrics'), tvLyricsTip: t('While a spatial track plays as 5.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place.'),
-    chan: t('Channels'), chanTip: t('The volume of each channel of a spatial track (headphone mix and Google TV sound)'), chReset: t('Reset all to 0 dB'), tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
+    tvLyrics: t('TV lyrics'), tvLyricsTip: t('While a spatial track plays as 5.1 / 7.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place.'),
+    chan: t('Channels'), chanTip: t('The volume of each channel of a spatial track (headphone mix and Google TV sound)'), chReset: t('Reset all to 0 dB'), tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 / 7.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
     lyrTimingTip: t('Lyrics timing: if the lit line comes too early, press − (later); too late, press + (earlier)'),
     volume: t('Volume'), lyrics: t('Lyrics'), elapsed: t('Elapsed'), remaining: t('Remaining'), trackLength: t('Track length'), discElapsed: t('Disc elapsed'), discRemaining: t('Disc remaining'), discTotal: t('Disc total') };
 }

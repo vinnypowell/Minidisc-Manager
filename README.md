@@ -2,7 +2,11 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.58.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.58.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.58.1
+
+**Fixed:** adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on *Checking the files…* in 0.58.0. **New:** Sony **.oma** files that are not copy-protected can be added; ATRAC3 and ATRAC3plus are copied to a Hi-MD disc unchanged (files made by SonicStage are usually protected, and are refused). The Google TV choice, Settings, tooltips and Help now say **5.1 / 7.1** where 7.1 applies. If you have 0.58.0, please update.
 
 ## New in 0.58.0: surround sound from any stereo track
 
@@ -19,6 +23,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.58.1:** **Fixed:** adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on *Checking the files…* in 0.58.0. **New:** Sony **.oma** files that are not copy-protected can be added; ATRAC3 and ATRAC3plus are copied to a Hi-MD disc unchanged (files made by SonicStage are usually protected, and are refused). The Google TV choice, Settings, tooltips and Help now say **5.1 / 7.1** where 7.1 applies.
 - **0.58.0:** new: **surround sound from any stereo track**: **Add tracks from PC and create a Spatial 5.1 / 7.1 version…** creates a Spatial 5.1 or 7.1 copy of each stereo file as it is added to a Hi-MD disc. **Smart** separates the voice, drums, bass and the rest with an AI model that runs on your computer (built in, no download, no internet) and places them around the room, with rear speakers that take over as the music builds, short echoes of emphasised words in a rear speaker, a light bass channel and steady loudness; **Standard** is a fast upmix with an automatic rear level. It plays in headphone surround, casts to a Google TV (7.1 as Dolby Atmos) and saves as FLAC or Dolby Digital Plus. An estimate made from stereo, not a real surround recording. Also: the waveform strip while casting, icons in the Recording card, a shorter spatial-write message, gentler Wikipedia look-ups.
 - **0.57.0:** new: a **narrow waveform under the Visualiser** (and under the display in the pop-out window) while a track plays on the computer: the shape of the track in the Visualiser's colours, the part already played bright, a white line for where it is now, and a click anywhere on it jumps there; it starts to fill in while the track is still being read from the disc. **Surround channels display:** with Peak marks ticked the dB figures show the held peak (they rise at once, stay for two seconds, then fall slowly) instead of flickering; the channel names and figures are drawn sharper, and the pop-out no longer stretches its picture by a pixel or two. **Wikipedia look-ups** now go at one request every 2.5 seconds and, when Wikipedia asks for a pause, wait and try again by themselves. **Listen** (lyrics made by listening) gives up on a track that the disc stops sending for two minutes and goes on with the next one; two stalls in a row stop it with a note.
 - **0.56.0:** new: **Discogs links for single tracks**, for discs that mix artists: **Track links…** in the Discogs tab of Disc Extras (and **Discogs: this track** in a track's own window) finds the Discogs page of the ticked tracks one after the other, from the artist and title; an album's own link is never replaced by a track's. On a Hi-MD disc they are stored on the disc beside the album links, and disc packages and clones carry them. **Disc usage** now lists the Wikipedia links and the Discogs links on the disc as separate items. Fixed: about 100 texts (Google TV, spatial audio, channel volumes, Settings and help) were shown in Spanish to French users and in English to Spanish users; every language now has its own, and Spanish now matches French, German and Dutch.
@@ -111,7 +116,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.58.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.58.1-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 

@@ -13,6 +13,7 @@ const fs = require('fs');
 const { Worker } = require('worker_threads');
 const { parseWav } = require('./wav');
 const atrac3 = require('./atrac3');
+const oma = require('./oma');
 
 // Detailed logging, off unless a fault is being tracked down: every command and every exchange with the recorder is sent to the app as a "diag" event.
 const DIAG = false, DIAG_LIMIT = 1500;
@@ -305,9 +306,18 @@ function readTags(file) {
     return ffmpegTags(file);
 }
 
+// An .oma file: its tags and, for ATRAC, its frames. Throws for a copy-protected one. null for every other file.
+function omaInfo(file) {
+    if (!/\.oma$/i.test(file)) return null;
+    const o = oma.readOma(file);
+    if (o.protected) throw new Error(oma.PROTECTED_MESSAGE);
+    return o;
+}
+
 function inspect(f) {
     const file = typeof f === 'string' ? f : f.path;
     const isWav = /\.wav$/i.test(file);
+    const sony = omaInfo(file);                          // before converting: a protected file is reported as such
     const wavPath = isWav ? file : convertToWav(file);
     const release = () => { if (!isWav) { try { fs.unlinkSync(wavPath); } catch (e) { /* already gone */ } } };
     try {
@@ -315,7 +325,7 @@ function inspect(f) {
         const data = parseWav(buf);
         const title = cleanTitle((typeof f === 'object' && f.title) || path.basename(file, path.extname(file)));
         return { path: file, wavPath, kind: path.extname(file).slice(1).toLowerCase() || 'audio', bytes: fs.statSync(file).size, buf, data, title,
-                 seconds: data.length / 176400, release };
+                 seconds: data.length / 176400, atrac: sony && sony.atrac, release };
     } catch (e) {
         release();
         throw e;
@@ -410,7 +420,7 @@ const commands = {
             try {
                 const i = inspect(f);
                 i.release();
-                const tags = readTags(i.path);                  // MP3 ID3 tags: the title replaces the file name, the artist is kept for "Artist - Title"
+                const tags = omaInfo(i.path) || readTags(i.path);   // MP3 ID3 tags: the title replaces the file name, the artist is kept for "Artist - Title"
                 out.push({ path: i.path, kind: i.kind, bytes: i.bytes, seconds: Math.round(i.seconds), title: cleanTitle(tags.title || i.title), artist: tags.artist, album: tags.album });
                 needUnits += Math.ceil(i.seconds * UNITS_PER_SECOND);
             } catch (e) {
@@ -454,8 +464,11 @@ const commands = {
                     raw = new Uint8Array(len);                  // WAV samples are little-endian, NetMD PCM is big-endian
                     for (let i = 0; i < len; i += 2) { raw[i] = info.buf[info.data.start + i + 1]; raw[i + 1] = info.buf[info.data.start + i]; }
                 } else {
-                    await say({ event: 'encoding', file: n, name: path.basename(info.path), format });
-                    const frames = await atrac3.encodeAtrac3(RT, info.wavPath, format);
+                    // An .oma that is already ATRAC3 at this LP rate is sent as it is (LP4 must be joint stereo, as the disc expects).
+                    const a = info.atrac;
+                    const asIs = !!a && a.codecId === 0 && a.frame === fmt.frame && !!(a.codecInfo[0] & 2) === (format === 'lp4');
+                    if (!asIs) await say({ event: 'encoding', file: n, name: path.basename(info.path), format });
+                    const frames = asIs ? oma.omaFrames(info.path, a) : await atrac3.encodeAtrac3(RT, info.wavPath, format);
                     wire = fmt.wire();
                     raw = new Uint8Array(frames.length);
                     raw.set(frames);

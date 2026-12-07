@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from presplit import FFMPEG
 
-EXTS = ('.mp3', '.wav', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.oga', '.opus', '.wma', '.aif', '.aiff',
+EXTS = ('.oma', '.mp3', '.wav', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.oga', '.opus', '.wma', '.aif', '.aiff',
         '.dts', '.dtshd', '.ac3', '.eac3', '.thd', '.mlp', '.mka', '.mkv', '.m2ts')          # the same list as the helper accepts
 LIMIT = 254                                                                                  # the most tracks a standard disc can hold
 

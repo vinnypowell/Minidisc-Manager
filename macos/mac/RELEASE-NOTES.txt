@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.58.1
+====================================================================
+
+* FIXED: adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on "Checking the files..." for ever in 0.58.0.
+* NEW: Sony .oma files that are not copy-protected can be added; ATRAC3 / ATRAC3+ is copied to a Hi-MD disc unchanged. Copy-protected files (usual for SonicStage) are refused.
+* The Google TV choice, Settings, tooltips and Help now say 5.1 / 7.1 where 7.1 applies (a 7.1 track is sent as Dolby Atmos).
+
+
 MiniDisc Manager for Mac - version 0.58.0
 ====================================================================
 
