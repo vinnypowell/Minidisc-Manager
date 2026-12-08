@@ -1,3 +1,9 @@
+MiniDisc Manager for Mac - version 0.60.1
+====================================================================
+
+* HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
+
+
 MiniDisc Manager for Mac - version 0.60.0
 ====================================================================
 
