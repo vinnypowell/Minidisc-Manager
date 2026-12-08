@@ -357,6 +357,40 @@ class Disc:
                 raise FatError('Those tracks are not next to the group without taking in tracks of the group “%s”. Move them next to it first.' % (o['title'] or 'Group'))
         self.set_groups([(first, last, g['title']) if x['index'] == index else (x['first'], x['last'], x['title']) for x in gs])
 
+    def move_group(self, index, before):
+        """Move the whole group `index` so that it sits in front of track `before` (numbered as the disc is now; one more than the
+        track count means the end). Only the track order table and the group ranges change, as in move_track; every group keeps
+        its tracks and its name. A group cannot be put inside another group."""
+        n = self.track_count()
+        gs = self.groups()
+        g = next((x for x in gs if x['index'] == index), None)
+        if g is None:
+            raise FatError('There is no such group on the disc')
+        if not 1 <= before <= n + 1:
+            raise FatError('There is no such position on the disc')
+        if g['first'] <= before <= g['last'] + 1:
+            return
+        for o in gs:
+            if o['index'] != index and o['first'] < before <= o['last']:
+                raise FatError('A group cannot be put inside the group “%s”' % (o['title'] or 'Group'))
+        block = list(range(g['first'], g['last'] + 1))
+        final = [t for t in range(1, n + 1) if t not in block]               # old track numbers, in their new order
+        at = sum(1 for t in final if t < before)
+        final[at:at] = block
+        order = [u16(self.tif, 0x102 + 2 * i) for i in range(n)]
+        for i, old in enumerate(final):
+            self._set_u16(0x102 + 2 * i, order[old - 1])
+        recs = []
+        for o in gs:                                                          # the records are kept in order of their first track
+            first = final.index(o['first']) + 1
+            rec_at = 0x2100 + 8 * o['index']
+            rec = bytearray(self.tif[rec_at:rec_at + 8])
+            last = first + o['last'] - o['first']
+            rec[0], rec[1], rec[2], rec[3] = first >> 8, first & 0xFF, last >> 8, last & 0xFF
+            recs.append((first, bytes(rec)))
+        for k, (_, rec) in enumerate(sorted(recs)):
+            self.tif[0x2100 + 8 * (k + 1): 0x2100 + 8 * (k + 2)] = rec
+
     def move_track(self, src, dst):
         """Move the track at 0-based position src so that it ends up at position dst; the tracks in between shift by one.
         Only the track order table (slot numbers) and the group ranges change: the track records, the audio and the

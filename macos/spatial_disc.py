@@ -58,6 +58,12 @@ class SpatialMixin:
             out.append(info)
         return {'files': out}
 
+    def spatial_rates(self):
+        """The size of 600 seconds of pseudo surround for each mode and setting, for a window that knows only track lengths (Rip a CD)."""
+        return {'rates': {m: {'lossless': spatial.estimate_bytes(600, n, 'lossless'), 'low': spatial.estimate_bytes(600, n, 'opus', 'low'),
+                              'medium': spatial.estimate_bytes(600, n, 'opus', 'medium'), 'high': spatial.estimate_bytes(600, n, 'opus', 'high')}
+                          for m, n in spatial.UPMIX_MODES.items()}}
+
     # -- making the files, before the tracks are written -------------------------------------------
     def spatial_prepare(self, items, codec, quality):
         """items: [{path, layout, title}] in upload order. Writes, for each, the stereo version (a WAV the normal upload takes in place of the original)

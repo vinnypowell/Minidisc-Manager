@@ -57,6 +57,8 @@ Groups (Hi-MD discs)
   one group on its own, skip between groups and shuffle within one. A track is in at most one group; groups cannot be nested; a Hi-MD
   disc holds up to 255 groups. The track list shows a header above each group (fold arrow, a tick box for the whole group, the name,
   its size and "Play group"); tracks in no group sit under "No group". Double-click a group's name to rename it.
+- Moving a group: drag it by an empty part of its heading, up or down the list, and all its tracks go with it. It can go between other
+  groups, among tracks in no group or at either end, not inside another group. Written to the disc at once; Undo puts the order back.
 - Make group...: tick a run of tracks, give a name. If a ticked track is already in a group, that whole group must be ticked too (it is
   folded into the new one). Add to group...: tick ungrouped tracks that touch a group (nothing is added that you did not tick).
   Ungroup...: dissolves the group, the tracks stay. Delete group...: ticks every track of the group and opens the normal delete sheet.
@@ -72,7 +74,8 @@ Groups (Hi-MD discs)
   recorder itself plays a standard disc. The mode is not remembered: every start is "Play on". Any other mode lights up the dropdown in the
   accent colour (its tooltip says which mode is on and how to switch it off), so shuffle can not stay on unnoticed.
 - Group display (disc picture): on a disc with groups the Disc Information line starts with the group count, the disc picture has a
-  coloured band around it for each group (hover for its name, track count and time), and a legend lists each group with its track count
+  coloured band for each group (around the tracks, or inside them on a disc with spatial files; hover for its name, track count and time),
+  in the colour of the group's picture or else of the disc picture, and a legend lists each group with its track count
   and total time. Click a legend entry or a band to jump to the group and tick its tracks (click again to untick). Hovering a track's
   arc highlights its row in the list, and hovering a row highlights its arc; hovering an arc, band or legend entry scrolls the list to it.
 - The top of the window stays put; only the track list scrolls (its column headings stay in view).
@@ -81,7 +84,7 @@ Groups (Hi-MD discs)
 - Click a track's slice of the disc picture for a window about it (number, length, format, room taken, artist, album, group, spatial
   copy) with Play and "Draw the waveform". Drawing reads the track from the disc (playback stops; nothing is changed or kept on the PC);
   a standard disc needs a saved copy or a recorder that can send audio back.
-- Disc picture colours: "Colour by" under the disc name chooses Track (each track its own colour) or Format (PCM, ATRAC3+, LP2, LP4,
+- Disc picture colours: "Colour by" under the disc name chooses Track (each track its own colour, taken from the album art when there is a picture) or Format (PCM, ATRAC3+, LP2, LP4,
   MP3, SP ... each has its own colour, the same on every disc, with a key; each track is still its own slice). The choice is remembered.
 - Disc usage: Used / Free / Total and, on a Hi-MD disc, what takes the room (audio, tracks, lyrics, image, label, J-card, video,
   spatial copies with the TIDY button, track list, the Wikipedia links and the Discogs links), in a list that folds; folded, the heading still shows how much is used.
@@ -174,6 +177,9 @@ Ripping an audio CD (Rip CD...)
   this CD, one more than about 3.5 seconds off is flagged "may be another album" and asks before it is used, and nothing is ever
   applied without a click. "Search by name" finds an album from the artist and title typed in. Everything stays editable. On a
   Hi-MD disc a front cover found at the Cover Art Archive can be stored as the disc picture (a tick box).
+- Surround version (Hi-MD): "Make a surround version" (No by default, Spatial 5.1 or Spatial 7.1) gives every ripped track a pseudo surround
+  version, with the Smart or Standard method. The CD is read, the surround versions are made, then the tracks and the spatial files are written.
+  Cancel works until writing starts. If a surround version cannot be made, nothing is written.
 - The album title can become the disc's name (a tick box, on by default only when the disc is empty and has no name already).
 - After the tracks are written the sheet reports any re-reads or unreadable sectors. The tracks are added by the same code as "Add
   tracks" (so on a standard disc the app also keeps its FLAC copies for playback). Cancel works while ripping, not while writing.
@@ -798,6 +804,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.60.0: NEW: Rip a CD can "Make a surround version": every ripped track also gets a pseudo Spatial 5.1 or 7.1 version (Hi-MD; Smart or Standard). NEW: drag a group by its heading to move the whole group up or down the track list. The disc picture takes its colours from the album art: tracks from their group's picture or the disc picture, and group bands likewise. Group bands keep their colours in Format view, and are shown again on discs with spatial files (inside the tracks). "How it works" help and translations updated.
 - 0.59.0: Smart surround (5.1 / 7.1 from stereo) now uses Deezer's Spleeter model (MIT licence), which also picks out the PIANO; the piano is placed mostly at the sides. It is much quicker (about a minute a track or less). The surround version now gets louder and quieter as the stereo original does, with 2 dB of headroom, so loud passages no longer sound harsher. The installers are smaller.
 - 0.58.1: FIXED: adding a real surround file (5.1, 7.1 or larger) to a Hi-MD disc stayed on "Checking the files..." for ever in 0.58.0. NEW: Sony .oma files that are not copy-protected can be added (ATRAC3 / ATRAC3+ copied to a Hi-MD disc unchanged). The Google TV choice, Settings, tooltips and Help now say 5.1 / 7.1 where 7.1 applies (a 7.1 track is sent as Dolby Atmos).
 - 0.58.0: NEW: SURROUND SOUND FROM ANY STEREO TRACK. A new button, "Add tracks from PC and create a Spatial 5.1 / 7.1 version...", writes your stereo tracks to a Hi-MD disc and, at the same time, creates a Spatial 5.1 or 7.1 version of each. The new Smart method listens to each track first: it separates the voice, drums, bass and the rest with an AI model that runs entirely on your own computer (built into the program, no download, no internet), places them around the room (lead vocal in the centre, the voice's width and the band behind you, rear speakers that take over as the music builds, short echoes of emphasised words in a rear speaker, a light bass channel) and keeps the loudness steady; the Standard method is a fast surround upmix with an automatic rear level for each track. The result plays in headphone surround, casts to a Google TV (a 7.1 version as Dolby Atmos) and saves as FLAC 5.1 / 7.1 or Dolby Digital Plus 5.1, like any spatial track. It is an estimate made from stereo, not a real surround mix. ALSO NEW: the waveform strip under the Visualiser now also shows while casting to a TV or Sonos room (also for gapless album casts) and follows the TV's position; small icons in front of each source button in the Recording card (and the long button list no longer runs off to the right); a shorter message while spatial copies are written; Wikipedia look-ups at a gentler pace.

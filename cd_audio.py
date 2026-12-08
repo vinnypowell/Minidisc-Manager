@@ -102,9 +102,10 @@ class CdMixin:
 
     def cd_cancel(self):
         self._cd_cancel = True
+        self.spatial_cancel()                                   # it may be making the surround versions by now
         return {'ok': True}
 
-    def cd_rip_add(self, index, letter, tracks, fmt='auto', mp3_kbps=192, disc_title='', cover_id=None):
+    def cd_rip_add(self, index, letter, tracks, fmt='auto', mp3_kbps=192, disc_title='', cover_id=None, surround=None):
         """WRITES TO THE DISC. `tracks`: [{num, title, artist, album}] of the CD tracks to rip, in the order to add them. `fmt`: as for
         upload() (Hi-MD: auto / pcm / mp3 / lp2 / lp4 / hisp / hilp / at3p; standard disc: sp / lp2 / lp4). disc_title: set as the disc's name afterwards
         (if not empty). cover_id: store the cover fetched for that release as the picture of a Hi-MD disc."""
@@ -122,10 +123,12 @@ class CdMixin:
         if any(int(t['num']) not in by_num for t in tracks):
             return {'error': 'The disc in the drive is not the one these tracks were chosen from. Open the CD again.'}
         seconds = sum(by_num[int(t['num'])]['seconds'] for t in tracks)
+        sur = surround if not netmd and isinstance(surround, dict) and surround.get('mode') in ('5.1', '7.1') else None
+        token = None
         tmp = tempfile.mkdtemp(prefix='mdm-cd-')
         self._cd_cancel = False
         try:
-            if shutil.disk_usage(tmp).free < seconds * 176400 * 1.15 + 100 * 1000 * 1000:
+            if shutil.disk_usage(tmp).free < seconds * 176400 * (2.5 if sur else 1.15) + 100 * 1000 * 1000:
                 return {'error': 'There is not enough free space on this PC’s temporary drive for the ripped tracks (about %d MB).' % int(seconds * 176400 / 1e6)}
             files, stats = [], {'retries': 0, 'suspect': 0, 'bad': 0}
             for i, t in enumerate(tracks):
@@ -140,9 +143,25 @@ class CdMixin:
                 for k in stats:
                     stats[k] += r[k]
                 files.append({'path': wav, 'title': label, 'artist': (t.get('artist') or '').strip(), 'album': (t.get('album') or '').strip()})
+            if sur:                                             # a pseudo surround version of every track, made before anything is written
+                if self._cd_cancel:
+                    return {'cancelled': True}
+                pr = self.spatial_prepare([{'path': f['path'], 'title': f['title'], 'upmix': sur['mode'], 'rear_db': sur.get('rear', 'auto'),
+                                            'method': sur.get('method', 'standard')} for f in files],
+                                          'lossless' if sur.get('codec') == 'lossless' else 'opus', sur.get('quality') or 'medium')
+                token = pr.get('token')
+                if self._cd_cancel:
+                    if token:
+                        self.spatial_discard(token)
+                    return {'cancelled': True}
+                if 'error' in pr:
+                    return {'error': 'The CD was ripped, but the surround version could not be made, so nothing was written to the disc: %s' % pr['error'], 'rip': stats}
+                files = [dict(f, path=made['path']) for f, made in zip(files, pr['files'])]
             tell(phase='writing', n=0, count=len(files), name='', done=0, total=0)
             res = self.upload(files, fmt, mp3_kbps)
             if 'error' in res:
+                if token:
+                    self.spatial_discard(token)
                 return {'error': 'The CD was ripped, but writing to the disc failed: %s' % res['error'], 'rip': stats}
             notes = []
             title = (disc_title or '').strip()
@@ -166,7 +185,7 @@ class CdMixin:
                 except Exception as exc:
                     notes.append('The disc name or cover could not be set: %s' % exc)
             self._release_devices()
-            return {'ok': True, 'added': len(files), 'rip': stats, 'notes': notes, 'seconds': round(seconds)}
+            return {'ok': True, 'added': len(files), 'rip': stats, 'notes': notes, 'seconds': round(seconds), 'spatialToken': token}
         except cdrip.CdError as exc:
             return self._cd_fail(exc)
         finally:

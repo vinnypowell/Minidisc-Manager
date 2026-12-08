@@ -240,6 +240,17 @@ class DiscEditMixin:
                     current.insert(pos, current.pop(at))
         return self._edit(index, 'move %d tracks' % len(wanted), apply)
 
+    def move_group(self, index, group, before):
+        """Moves a whole group so that it sits in front of track `before` (Hi-MD only). Changes only the order."""
+        if self._is_netmd(index):
+            return {'error': 'Groups on standard discs can’t be changed here yet.'}
+        try:
+            group, before = int(group), int(before)
+        except (TypeError, ValueError):
+            return {'error': 'Choose a group first.'}
+        self._drop_cache()                                     # play files are keyed by track number
+        return self._edit(index, 'move group %d' % group, lambda disc: disc.move_group(group, before))
+
     def rename_group(self, index, group, value):
         if self._is_netmd(index):
             return {'error': 'Groups on standard discs can’t be renamed here.'}

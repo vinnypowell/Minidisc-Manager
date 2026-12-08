@@ -1,3 +1,13 @@
+MiniDisc Manager for Mac - version 0.60.0
+====================================================================
+
+* NEW: Rip a CD can "Make a surround version": every ripped track also gets a pseudo Spatial 5.1 or 7.1 version (Hi-MD discs).
+* NEW: drag a group by its heading to move the whole group up or down the track list.
+* The disc picture takes its colours from the album art, and group bands keep their own colours in Format view.
+* Group bands are shown again on discs with spatial files.
+* "How it works" help and translations updated.
+
+
 MiniDisc Manager for Mac - version 0.59.0
 ====================================================================
 

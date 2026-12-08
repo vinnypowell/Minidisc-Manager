@@ -1,6 +1,8 @@
 # MiniDisc Manager for macOS
 
-Version 0.59.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.60.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+
+**New in 0.60.0:** Rip a CD can **make a surround version** (pseudo Spatial 5.1 / 7.1) of every track; **drag a group by its heading** to move it with all its tracks; the disc picture takes its **colours from the album art**; group bands are back on discs with spatial files; help and translations updated.
 
 **New in 0.59.0:** Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
 
@@ -19,7 +21,7 @@ Version 0.59.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 **Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.59.0-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.60.0-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

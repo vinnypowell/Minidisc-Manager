@@ -269,6 +269,7 @@
   tr.dragging { opacity: .45; }
   tr.grp-hidden { display: none; }
   tr.grp-head td { background: var(--panel-2); padding: 6px 10px; border-top: 1px solid var(--line); }
+  tr.grp-head[data-group] td { cursor: grab; }                                  /* a group is dragged by its heading */
   tr.grp-head .grp-fold { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 14px; padding: 0 8px 0 0; }
   tr.grp-head input[type=checkbox] { margin: 0 10px 0 0; vertical-align: middle; }
   tr.grp-head .grp-name { font-weight: 700; color: var(--accent); }
@@ -534,6 +535,7 @@
   #disc .sptext { fill: var(--text); font: 700 4.6px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; text-anchor: middle; letter-spacing: .6px; pointer-events: none; }
   #disc .gband { cursor: pointer; transition: stroke-width .15s; }
   #disc .gband:hover { stroke-width: 11; }
+  #disc .gband.inner:hover { stroke-width: 8; }
   #rows tr.hl td { background: var(--chip); }
   #groupLegend .gl { cursor: pointer; border-radius: 6px; padding: 1px 4px; margin: 0 -4px; }
   #groupLegend .gl:hover { background: var(--chip); color: var(--text); }
@@ -619,6 +621,8 @@
 <script src="lang_es_p32.js"></script>
 <script src="lang_es_p33.js"></script>
 <script src="lang_es_p34.js"></script>
+<script src="lang_p35.js"></script>
+<script src="lang_es_p35.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -3119,7 +3123,7 @@ $('discogsAccount').addEventListener('click', openDiscogsAccount);
 function openTrackInfo(num) {
   const d = curDisc, t = trackMap.get(num);
   if (uploading || !d || !t) return;
-  const colour = discColour === 'format' ? formatColor(t) : SEG_COLORS[d.tracks.findIndex(x => x.number === num) % SEG_COLORS.length];
+  const colour = discColour === 'format' ? formatColor(t) : trackColours(d)[d.tracks.findIndex(x => x.number === num)];
   const size = n => d.netmd ? len(Math.round(n / d.perSecond)) + ' SP' : fmtSize(n);
   const room = d.netmd ? t.blocks / (/^(LP4)/.test(t.codec) ? 4 : /^(LP2)|SP mono/.test(t.codec) ? 2 : 1) : t.blocks;
   const facts = [['Track', t.number + ' of ' + d.tracks.length], ['Length', len(t.seconds)], ['Format', codecRate(t)], ['Room on the disc', size(room * d.blockSize)]];
@@ -3153,6 +3157,66 @@ function openTrackInfo(num) {
       el('button', { textContent: 'Close', onclick: closeSheet })));
   if (trackWaves.has(key)) show(trackWaves.get(key));
 }
+// Colours from album art. A group with a picture takes the picture's most prominent colour; tracks take shades of the picture's main colours.
+// Pale, black and grey areas count for little, so the colour of the artwork wins over its background; a picture with no real colour gives greys.
+const artPalettes = new Map();                                              // picture -> up to 4 colours [r, g, b], most prominent first ([] while being worked out, or unreadable)
+const rgbText = c => 'rgb(' + c.map(Math.round).join(',') + ')';
+function artPalette(url) {
+  if (!url) return [];
+  if (artPalettes.has(url)) return artPalettes.get(url);
+  artPalettes.set(url, []);
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 48;
+    const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, 48, 48);
+    const px = ctx.getImageData(0, 0, 48, 48).data, bins = new Map();
+    let grey = 0, colourful = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], max = Math.max(r, g, b), min = Math.min(r, g, b);
+      grey += (r + g + b) / 3;
+      if (max < 50 || (max - min) / max < 0.25) continue;                   // near black, white or grey
+      colourful++;
+      const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5), n = bins.get(key) || [0, 0, 0, 0], w = (max - min) / 255;
+      n[0] += w; n[1] += r * w; n[2] += g * w; n[3] += b * w; bins.set(key, n);
+    }
+    const inView = rgb => {                                                  // very dark or very pale colours are brought into view
+      const light = (Math.max(...rgb) + Math.min(...rgb)) / 510;
+      if (light < 0.42) return rgb.map(v => v + (255 - v) * (0.42 - light) / (1 - light));
+      return light > 0.75 ? rgb.map(v => v * 0.75 / light) : rgb;
+    };
+    const out = [];
+    if (colourful < 48 * 48 * 0.04) { const v = grey / (48 * 48); out.push(inView([v, v, v])); }
+    else {
+      const sorted = [...bins.values()].sort((x, y) => y[0] - x[0]);
+      for (const n of sorted) {                                              // the main colours, each clearly unlike the ones already taken
+        if (out.length === 4 || n[0] < sorted[0][0] * 0.08) break;
+        const c = inView([n[1] / n[0], n[2] / n[0], n[3] / n[0]]);
+        if (out.every(o => Math.hypot(o[0] - c[0], o[1] - c[1], o[2] - c[2]) > 70)) out.push(c);
+      }
+    }
+    artPalettes.set(url, out);
+    if (curDisc) drawDisc(curDisc);
+  };
+  img.src = url;
+  return [];
+}
+const groupPicture = (d, title) => { const a = d.groupArt || {}; return title ? (a.pc || {})[title] || (a.disc || {})[title] || '' : ''; };
+// The k-th thing coloured from one picture: its main colours in turn, lighter or darker each time round.
+function artShade(pal, k) {
+  const step = [0, 0.28, -0.22, 0.14, -0.11], s = step[Math.floor(k / pal.length) % step.length];
+  return rgbText(pal[k % pal.length].map(v => s > 0 ? v + (255 - v) * s : v * (1 + s)));
+}
+// The colour of each track (Colour by Track): from its group's picture, else the disc's picture, else the standard set. The tracks that share a
+// picture each get their own shade, so no two neighbours look the same.
+function trackColours(d) {
+  const used = new Map();
+  return d.tracks.map((t, i) => {
+    const url = (t.groupIndex && groupPicture(d, t.groupTitle)) || d.cover || d.pcCover || '', pal = artPalette(url);
+    if (!pal.length) return SEG_COLORS[i % SEG_COLORS.length];
+    const k = used.get(url) || 0; used.set(url, k + 1);
+    return artShade(pal, k);
+  });
+}
 function drawDisc(d) {
   drawColourChoice(d);
   const byFormat = discColour === 'format';
@@ -3174,21 +3238,28 @@ function drawDisc(d) {
   const usedBlocks = (d.total - d.free) / d.blockSize;
   // A standard disc counts a track's length as SP time, but LP2 takes half the room of the same time in SP, LP4 a quarter (and mono SP half): the arcs show the room a track really takes.
   const room = t => !d.netmd ? t.blocks : t.blocks / (String(t.codec).startsWith('LP4') ? 4 : String(t.codec).startsWith('LP2') ? 2 : t.codec === 'SP mono' ? 2 : 1);
-  const parts = [], spParts = [];
+  const parts = [], spParts = [], tColour = trackColours(d);
   d.tracks.forEach((t, i) => {
     const name = t.title === '(untitled)' ? 'untitled' : t.title;
     const spB = !d.netmd && t.spatial && t.spatial.bytes > 0 ? t.spatial.bytes / d.blockSize : 0;          // the room its spatial file takes belongs to the track
     parts.push({ label: 'Track ' + t.number + ' · ' + name + ' · ' + len(t.seconds) + ' · ' + (t.codec || '?') + (t.kbps ? ' ' + t.kbps + ' kbps' : '') + ' · ' + sz((room(t) + spB) * d.blockSize)
         + (spB ? ' (audio ' + sz(room(t) * d.blockSize) + ' + spatial ' + sz(t.spatial.bytes) + ')' : ''),
-      blocks: room(t) + spB, color: byFormat ? formatColor(t) : SEG_COLORS[i % SEG_COLORS.length], num: t.number, ti: i });
+      blocks: room(t) + spB, color: byFormat ? formatColor(t) : tColour[i], num: t.number, ti: i });
     if (!d.netmd && t.spatial && t.spatial.bytes > 0)                         // its spatial (HMSA) file: drawn on a ring of its own, starting where the track starts
       spParts.push({ label: 'Track ' + t.number + ' · ' + name + ' · spatial (HMSA ' + (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ') · ' + sz(t.spatial.bytes),
-        blocks: t.spatial.bytes / d.blockSize, color: SEG_COLORS[i % SEG_COLORS.length], num: t.number, ti: i });
+        blocks: t.spatial.bytes / d.blockSize, color: tColour[i], num: t.number, ti: i });
   });
   // Groups (Hi-MD): a track takes its group's colour (alternate tracks a little paler), and a thin band outside the tracks marks each group.
   const gOrder = [...new Set(d.tracks.filter(t => t.groupIndex).map(t => t.groupIndex))];
   const gBands = [];
   parts.concat(spParts).forEach(p => { const t = d.tracks[p.ti]; if (t && t.groupIndex) p.label += ' · Group: ' + (t.groupTitle || 'untitled group'); });
+  let onDiscArt = 0;                                                          // groups without a picture of their own share the disc picture's colours
+  const gColour = gOrder.map((gi, n) => {                                     // the colour of the group's picture, else of the disc's, else the next one of the set
+    const own = artPalette(groupPicture(d, (d.tracks.find(t => t.groupIndex === gi) || {}).groupTitle));
+    if (own.length) return rgbText(own[0]);
+    const disc = artPalette(d.cover || d.pcCover || '');
+    return disc.length ? artShade(disc, onDiscArt++) : SEG_COLORS[n % SEG_COLORS.length];
+  });
   const legend = $('groupLegend'); legend.textContent = '';
   gOrder.forEach((gi, n) => {
     const ts = d.tracks.filter(t => t.groupIndex === gi);
@@ -3198,7 +3269,7 @@ function drawDisc(d) {
     item.addEventListener('mouseenter', () => hlRows(gnums, true, true)); item.addEventListener('mouseleave', () => hlRows(gnums, false));
     item.addEventListener('click', () => focusGroup(gi));
     const dot = document.createElement('span');
-    dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:' + (byFormat ? 'var(--muted)' : SEG_COLORS[n % SEG_COLORS.length]);
+    dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:' + gColour[n];
     const secs = ts.reduce((s, t) => s + (t.seconds || 0), 0);
     item.append(dot, (ts[0].groupTitle || 'untitled group') + ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(secs) + ')'); legend.append(item);
   });
@@ -3250,10 +3321,11 @@ function drawDisc(d) {
       g.append(mk('title', {}, p.label)); svg.append(g);
     }
   }
-  if (!spParts.length) for (const b of runs) {                                // thin outer band per group (not drawn when the spatial ring takes that place)
-    const len2 = Math.max((b.end - b.start) * k - 1, 0.4);
-    const band = mk('circle', { cx: 80, cy: 80, r: BR, fill: 'none', stroke: byFormat ? 'var(--muted)' : SEG_COLORS[b.gi % SEG_COLORS.length], 'stroke-width': 9, class: 'gband',
-      'stroke-dasharray': len2 + ' ' + C * k, 'stroke-dashoffset': -b.start * k, transform: 'rotate(-90 80 80)' });
+  const inner = spParts.length > 0, GR = inner ? 38.5 : BR, gk = GR / R;           // with spatial files the HMSA ring has the band's usual place: the groups go on a band inside the tracks
+  for (const b of runs) {                                                     // one band per group
+    const len2 = Math.max((b.end - b.start) * gk - 1, 0.4);
+    const band = mk('circle', { cx: 80, cy: 80, r: GR, fill: 'none', stroke: gColour[b.gi], 'stroke-width': inner ? 6.5 : 9, class: inner ? 'gband inner' : 'gband',
+      'stroke-dasharray': len2 + ' ' + C * gk, 'stroke-dashoffset': -b.start * gk, transform: 'rotate(-90 80 80)' });
     const gnums = d.tracks.filter(t => t.groupIndex === b.groupIndex).map(t => t.number);
     band.addEventListener('mouseenter', () => hlRows(gnums, true, true)); band.addEventListener('mouseleave', () => hlRows(gnums, false));
     band.addEventListener('click', () => focusGroup(b.groupIndex));
@@ -4279,6 +4351,7 @@ const helpText = () => ({
       "• Put the CD in the drive and press “Rip CD…”.",
       "• The app looks up the album and track titles online.",
       "• Tick the tracks you want and add them to the disc.",
+      "• Hi-MD discs: under “Make a surround version” choose Spatial 5.1 or Spatial 7.1 to give every ripped track a pseudo surround version as well. The app rips the CD, creates the surround versions and then writes both to the disc. The Smart method takes about a minute a track.",
     ]],
     ['Bandcamp and SoundCloud', 'Records what plays in a window of that site, in real time: the music is captured as it plays, so a four-minute track takes four minutes to record. You sign in to your own account in the window that opens, and each track is recorded one at a time from that window’s sound only. Without a SoundCloud Go+ subscription some tracks play only a 30-second preview, and that is all that is recorded.'],
     ['Internet Radio', [
@@ -4290,6 +4363,7 @@ const helpText = () => ({
   ]],
   arrange: ['Arrange', [
     ['Move', 'Tick one track, then choose where it should go. You can also drag a track by its number (the # column) straight to its new place, and a line shows where it will land. If you have ticked several tracks and drag one of them, all the ticked tracks move together and keep their order (standard discs move one track at a time). Only the order on the disc changes; “Undo last change” puts it back.'],
+    ['Move a whole group', 'On a Hi-MD disc with groups, drag a group by its heading to move it up or down the list with all its tracks. See the Groups help.'],
     ['Edit details', [
       'Sets the artist and / or album of several tracks in one go, which is quicker than renaming them one by one.',
       'On a Hi-MD disc:',
@@ -4591,6 +4665,18 @@ const helpText = () => ({
       "• The size is on the right.",
       "Tracks in no group sit under “No group”, which the recorder shows as “Group --”.",
     ]],
+    ['Moving a group', [
+      'Drag a group by its heading to move it, with all its tracks, up or down the list.',
+      '• Take hold of an empty part of the heading, not the name, the tick box or a button. A line shows where the group will land.',
+      '• A group can go between other groups, among tracks in no group or at either end, but not inside another group.',
+      '• The change is written to the disc straight away; “Undo last change” puts the old order back.',
+    ]],
+    ['Colours on the disc picture', [
+      'Each group is marked on the disc picture by a coloured band, with a legend underneath. On a disc with spatial (HMSA) files the band is inside the tracks, because the HMSA ring takes the outer place.',
+      '• A group with a picture takes its colour from that picture. Without one it follows the disc picture, and without that it has a standard colour.',
+      '• With “Colour by: Track”, each track has its own shade of the colours in its group’s picture, or in the disc picture.',
+      '• With “Colour by: Format” the tracks show their formats and the group bands keep their own colours.',
+    ]],
     ['Ungroup', [
       "Dissolves a group but keeps its tracks.",
       "• Tick any track in the group and press “Ungroup…”.",
@@ -4675,6 +4761,7 @@ const helpText = () => ({
       'The program can make a PSEUDO surround version of a stereo file when you add it. It is an estimate made from the stereo sound, not a real surround recording, and it is only for the surround playback of this program.',
       '• Press “Add tracks from PC and create a Spatial 5.1 / 7.1 version…” and pick stereo files. Choose Spatial 5.1 or Spatial 7.1 next to “Create”. Only the stereo files you leave ticked get one. The ordinary “Add tracks from PC…” adds files as they are: a real surround file keeps its own spatial version, and a stereo file stays stereo.',
       '• Smart (the default) first splits each track into its audio components, then places them: the lead vocal in the centre, the voice’s width and the band behind you, the piano mostly at the sides, rear speakers that take over as the music builds, short echoes of emphasised words in one rear speaker, a light bass channel and loudness that follows the original. It takes about a minute a track and runs on this computer. Standard is fast: a surround upmix with the rear level set for each track (or a fixed 0 to +12 dB under Rear channels).',
+      '• Rip a CD has the same choice: “Make a surround version” gives every ripped track a pseudo 5.1 or 7.1 version.',
       '• The recorder keeps playing the original stereo, exactly as before. The surround version is stored like any other spatial copy and is listened to, cast and saved the same way. It needs room on the disc (the window shows how much).',
     ]],
     ['Adding one', [
@@ -4704,7 +4791,7 @@ const helpText = () => ({
     ['What it does not do', [
       '• No Dolby Atmos objects: only channel-based mixes (an Atmos file gives its plain 5.1 / 7.1 core).',
       '• No copy-protected tracks: the program does not remove copy protection.',
-      '• No stereo-to-surround upmix. A TV never gets separate 7.1 sound: 7.1 goes as Dolby Atmos.',
+      '• A TV never gets separate 7.1 sound: 7.1 goes as Dolby Atmos.',
     ]],
   ], 'SPATIAL-AUDIO.txt'],
   playon: ['Play on', [
@@ -7487,6 +7574,36 @@ async function showRip(letter, drives) {
   const nameBox = el('input', { type: 'checkbox', checked: curDisc.tracks.length === 0 && !curDisc.title, onchange: update });
   const nameRow = el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, nameBox, el('span', { textContent: curDisc.title ? 'Rename the disc to the album title (it is called “' + curDisc.title + '” now)' : 'Name the disc after the album title' }));
 
+  // A surround version of each ripped track (Hi-MD only): the same choices as "Add tracks from PC and create a Spatial 5.1 / 7.1 version". Off each time the window opens.
+  const sur = { mode: '', method: 'standard', rear: 'auto', codec: 'opus', quality: 'medium' };
+  let surRates = null;                                                  // bytes for 600 s of spatial audio: surRates[mode][setting]
+  const surBox = el('div', { className: 'notice', style: 'display:none;gap:6px' });
+  const surNeed = sec => sur.mode && surRates ? surRates[sur.mode][sur.codec === 'lossless' ? 'lossless' : sur.quality] * sec / 600 : 0;
+  if (!md) (async () => {
+    let smartOK = false;
+    try { const r = await api().spatial_rates(); surRates = r && r.rates; } catch (e) { /* no spatial audio here */ }
+    if (!surRates) return;
+    try { const st = await api().smart_status(); smartOK = !!(st && st.ready); } catch (e) { /* not available */ }
+    sur.method = smartOK ? 'smart' : 'standard';
+    if (smartOK && stored('mdm.upmixMethod') === 'standard') sur.method = 'standard';
+    const rear = stored('mdm.upmixRear'); if (rear !== null && rear !== 'auto' && isFinite(Number(rear))) sur.rear = Number(rear);
+    if (stored('mdm.spatialCodec') === 'lossless') sur.codec = 'lossless';
+    if (['low', 'medium', 'high'].includes(stored('mdm.spatialQuality'))) sur.quality = stored('mdm.spatialQuality');
+    const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+    const pick = (value, options, onPick) => el('select', { onchange: e => { onPick(e.target.value); paint(); update(); } }, ...options.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
+    const line = (...c) => el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, ...c);
+    const methodRow = smartOK ? line(el('span', { textContent: 'Method' }), pick(sur.method, [['smart', 'Smart (splits the audio components first; about a minute a track)'], ['standard', 'Standard (fast)']], v => { sur.method = v; keep('mdm.upmixMethod', v); })) : '';
+    const rearRow = line(el('span', { textContent: 'Rear channels' }), pick(String(sur.rear), [['auto', 'Automatic (adapts to each track)'], ...[0, 3, 6, 9, 12].map(v => [String(v), (v ? '+' + v : '0') + ' dB'])], v => { sur.rear = v === 'auto' ? 'auto' : Number(v); keep('mdm.upmixRear', v); }));
+    const qRow = line(el('span', { textContent: 'Stored as' }), pick(sur.codec === 'lossless' ? 'lossless' : sur.quality,
+      [['low', 'Compact (Opus), Low'], ['medium', 'Compact (Opus), Medium'], ['high', 'Compact (Opus), High'], ['lossless', 'Lossless (WavPack): much larger']], v => {
+        sur.codec = v === 'lossless' ? 'lossless' : 'opus'; keep('mdm.spatialCodec', sur.codec); if (v !== 'lossless') { sur.quality = v; keep('mdm.spatialQuality', v); } }));
+    const opts = el('div', { style: 'display:grid;gap:6px' }, methodRow, rearRow, qRow,
+      el('div', { className: 'sub', textContent: 'It is a PSEUDO surround version, estimated from the stereo sound, not a real surround recording. The recorder still plays the original stereo.' }));
+    const paint = () => { opts.style.display = sur.mode ? 'grid' : 'none'; rearRow.style.display = sur.method === 'smart' ? 'none' : ''; };
+    surBox.append(line(el('b', { textContent: 'Make a surround version' }), pick('', [['', 'No'], ['5.1', 'Spatial 5.1'], ['7.1', 'Spatial 7.1']], v => { sur.mode = v; })), opts, helpLink('spatial'));
+    surBox.style.display = 'grid'; paint(); update();
+  })();
+
   const est = el('div', { className: 'notice' });
   const go = el('button', { className: 'primary', textContent: 'Rip and add' });
   const list = el('div', { className: 'filelist', style: 'max-height:260px;overflow:auto' });
@@ -7501,22 +7618,22 @@ async function showRip(letter, drives) {
     let need, free, fits;
     const f = fmt.value;
     if (md) { const div = { sp: 1, lp2: 2, lp4: 4 }[f]; need = Math.ceil(sec * 512 / div); free = curDisc.free; fits = need * 1.01 + 1024 <= free; }
-    else { const bps = { pcm: 180000, mp3: Number(kbps.value) * 125 * 1.03, lp2: 17000, lp4: 8500, hisp: 32000, hilp: 8000, hi48: 6000, at3p: 44000 }[f]; need = Math.ceil(sec * bps); free = curDisc.free * 0.98; fits = need < free; }
+    else { const bps = { pcm: 180000, mp3: Number(kbps.value) * 125 * 1.03, lp2: 17000, lp4: 8500, hisp: 32000, hilp: 8000, hi48: 6000, at3p: 44000 }[f]; need = Math.ceil(sec * bps + surNeed(sec)); free = curDisc.free * 0.98; fits = need < free; }
     est.className = 'notice' + (fits ? '' : ' warn');
     est.textContent = picked.length + (picked.length === 1 ? ' track' : ' tracks') + ', ' + mm(sec) + ' of audio → about ' + (md ? mm(Math.round(need / 512)) + ' of the disc’s ' + mm(Math.round(free / 512)) + ' left' : mb(need) + ' of the disc’s ' + mb(free) + ' free') +
-      (fits ? '.' : '. That does not fit: untick tracks or choose a smaller format.') + ' Ripping needs about ' + mb(sec * 176400) + ' of temporary space on this PC.';
+      (fits ? '.' : '. That does not fit: untick tracks or choose a smaller format.') + (sur.mode ? ' That includes about ' + mb(surNeed(sec)) + ' for the surround versions.' : '') + ' Ripping needs about ' + mb(sec * 176400 * (sur.mode ? 2.5 : 1)) + ' of temporary space on this PC.';
     go.disabled = !picked.length || !fits;
   }
   const gc = md ? null : groupChoice();
   go.onclick = () => runRip({ letter, rows, album: album.value.trim(), albumArtist: albumArtist.value.trim(), fmt: fmt.value, kbps: Number(kbps.value),
-    setName: nameBox.checked && !!album.value.trim(), cover: !md && !coverBox.disabled && coverBox.checked ? coverId : null, groupCover: !md ? coverId : null, group: gc && gc.get() });
+    setName: nameBox.checked && !!album.value.trim(), cover: !md && !coverBox.disabled && coverBox.checked ? coverId : null, groupCover: !md ? coverId : null, group: gc && gc.get(), surround: !md && sur.mode ? Object.assign({}, sur) : null });
 
   const drivePick = drives.length > 1 ? el('div', { className: 'notice' }, 'Drive: ', el('select', { onchange: e => showRip(e.target.value, drives) }, ...drives.map(x => el('option', { value: x.letter, textContent: x.letter + ': ' + x.tracks + ' tracks', selected: x.letter === letter })))) : '';
   openSheet(el('h2', { textContent: 'Rip a CD' }),
     el('div', { className: 'sub', textContent: 'Drive ' + letter + ': · ' + cd.tracks.length + ' tracks · ' + mm(cd.tracks.reduce((n, t) => n + t.seconds, 0)) + '. Only audio tracks are listed. Ticked tracks are ripped and added to the disc in the recorder, in this order.' }),
     drivePick, el('div', { className: 'eyebrow', textContent: 'Album title (becomes the disc name)' }), album, el('div', { className: 'eyebrow', textContent: 'Album artist' }), albumArtist,
     el('div', { className: 'row', style: 'justify-content:flex-start' }, lookupBtn, searchBtn), where, cands, coverRow, tickRow, list,
-    el('div', { className: 'notice' }, el('b', { textContent: 'Recording format: ' }), fmt, kbpsRow), nameRow, ...(gc ? [gc.row] : []), est,
+    el('div', { className: 'notice' }, el('b', { textContent: 'Recording format: ' }), fmt, kbpsRow), ...(md ? [] : [surBox]), nameRow, ...(gc ? [gc.row] : []), est,
     el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   floatSheet(true);                                                // drag the title to move it; a click outside does not close it
   if (cd.text) { applyText(cd.text); setSource('Titles read from the CD itself (CD-Text). “Look up online” can fetch more, or you can edit anything below.'); }
@@ -7530,25 +7647,51 @@ async function runRip(p) {
   openFloat(el('h2', { textContent: 'Ripping the CD' }), prog.what, prog.bar, prog.stallBox,
     el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder, eject the CD or close this window until it finishes.' }), el('div', { className: 'row' }, cancel));
   // Two stages: reading the CD (about 40% of the job), then converting / encoding and writing each track (about 60%). The percentage and time left cover both.
-  const W_RIP = 0.4, n = picked.length, ripT0 = Date.now(), secOf = new Map();
+  // With a surround version there is a stage between the two: creating it (the longest one with the Smart method).
+  const sur = p.surround, stages = sur ? 3 : 2, W_RIP = sur ? (sur.method === 'smart' ? 0.15 : 0.35) : 0.4, W_SUR = sur ? (sur.method === 'smart' ? 0.65 : 0.2) : 0, n = picked.length, ripT0 = Date.now(), secOf = new Map();
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
   window.onCdProgress = m => {
-    if (m.phase === 'writing') { cancel.disabled = true; cancel.textContent = 'Can’t cancel now'; prog.set('Reading the CD is finished. Starting to write to the disc…', 0, W_RIP); return; }
+    if (m.phase === 'writing') { cancel.disabled = true; cancel.textContent = 'Can’t cancel now'; prog.set((sur ? 'The surround versions are ready.' : 'Reading the CD is finished.') + ' Starting to write to the disc…', 0, W_RIP + W_SUR); return; }
     const frac = m.total ? Math.min(1, m.done / m.total) : 0, sectors = [...secOf].filter(([k]) => k < m.n).reduce((a, [, v]) => a + v, 0) + (m.total ? m.done : 0);      // sectors read so far (75 a second of music)
     if (m.total) secOf.set(m.n, m.total);
     const el_s = (Date.now() - ripT0) / 1000, speed = el_s > 5 && sectors ? (sectors / 75) / el_s : 0;                 // seconds of music read per second
-    prog.set('Stage 1 of 2: reading the CD, track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '') + (speed ? '  ·  ' + speed.toFixed(1) + '× speed' : ''), frac, W_RIP * (m.n + frac) / m.count);
+    prog.set('Stage 1 of ' + stages + ': reading the CD, track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '') + (speed ? '  ·  ' + speed.toFixed(1) + '× speed' : ''), frac, W_RIP * (m.n + frac) / m.count);
   };
-  window.onUploadProgress = writeProgress(prog, n, m => (picked[m.file] && picked[m.file].title.value.trim()) || m.name, 'Stage 2 of 2: ', W_RIP, 1 - W_RIP);     // the temporary file is track01.wav; show the title
+  window.onUploadProgress = writeProgress(prog, n, m => (picked[m.file] && picked[m.file].title.value.trim()) || m.name, 'Stage ' + stages + ' of ' + stages + ': ', W_RIP + W_SUR, 1 - W_RIP - W_SUR);     // the temporary file is track01.wav; show the title
   const tracks = picked.map(r => ({ num: r.num, title: r.title.value.trim(), artist: r.artist.value.trim() || p.albumArtist, album: p.album }));
   const before = trackMap.size;
-  const r = await api().cd_rip_add(current, p.letter, tracks, p.fmt, p.kbps, p.setName ? discNameFor(p.album, p.albumArtist) : '', p.cover);
-  prog.stop(); window.onCdProgress = null; window.onUploadProgress = null; uploading = false;
+  const SUR_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
+  if (sur) window.onSpatialProgress = m => {
+    if (m.phase !== 'prepare') return;
+    const f = m.step === 'smart' ? Math.max(0, Math.min(1, m.frac || 0)) : 0, name = (picked[m.file] && picked[m.file].title.value.trim()) || m.name;
+    prog.set('Stage 2 of 3: creating the surround version, track ' + (m.file + 1) + ' of ' + m.count + ': ' + name + (m.step === 'smart' ? ' (' + (SUR_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)' : ''), f, W_RIP + W_SUR * (m.file + f) / m.count);
+  };
+  const r = await api().cd_rip_add(current, p.letter, tracks, p.fmt, p.kbps, p.setName ? discNameFor(p.album, p.albumArtist) : '', p.cover, sur);
+  prog.stop(); window.onCdProgress = null; window.onUploadProgress = null; window.onSpatialProgress = null; uploading = false;
   if (r.cancelled) { closeSheet(); toast('Cancelled. Nothing was written.'); return; }
   if (r.error) {
     openFloat(el('h2', { textContent: 'It didn’t finish' }), el('div', { className: 'notice warn', textContent: r.error }),
       el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
     return;
+  }
+  let surNote = null;
+  if (r.spatialToken) {                                           // the tracks are on the disc: now the hidden spatial files, linked to them
+    uploading = true;
+    const sprog = liveProgress('Starting…', 10, true);
+    openFloat(el('h2', { textContent: 'Storing the spatial audio…' }), sprog.what, sprog.bar, sprog.stallBox,
+      el('div', { className: 'notice', textContent: 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.' }));
+    window.onSpatialProgress = m => {
+      if (m.phase !== 'store') return;
+      const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
+      sprog.set('Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'),
+        f, (m.n + (w ? 0.75 + 0.25 * f : 0.75 * f)) / m.count);
+    };
+    try {
+      const c = await api().spatial_commit(r.spatialToken, current, r.added);
+      surNote = c.error ? { warn: true, text: 'Spatial audio: ' + c.error } : { text: 'The spatial version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.' };
+      if (c.error) api().log('spatial_commit: ' + c.error);
+    } catch (e) { surNote = { warn: true, text: 'The spatial audio could not be stored.' }; }
+    finally { uploading = false; window.onSpatialProgress = null; sprog.stop(); }
   }
   const gn = await groupNew(before, p.album, p.group);
   let ga = null;                                                  // the CD cover found or chosen in this window also becomes the new group's picture (kept on this PC)
@@ -7565,6 +7708,7 @@ async function runRip(p) {
     el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' ripped and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
     ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
   if (ga) parts.push(el('div', { className: 'notice' + (ga.error ? ' warn' : ''), textContent: ga.error ? 'The CD cover could not be set as the group’s picture: ' + ga.error : 'The CD cover is now the picture of the group “' + gn.name + '”. It is kept on this PC; “Save group pictures to the disc…” (Groups tab) copies it onto the disc.' }));
+  if (surNote) parts.push(el('div', { className: 'notice' + (surNote.warn ? ' warn' : ''), textContent: surNote.text }));
   if (rip.bad || rip.suspect) parts.push(el('div', { className: 'notice warn', textContent: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.' }));
   else if (rip.retries) parts.push(el('div', { className: 'notice', textContent: 'The drive had to re-read ' + rip.retries + ' time(s), but every sector was confirmed.' }));
   for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
@@ -8351,6 +8495,7 @@ function groupHeadRow(g, discKey) {
   const tr = document.createElement('tr'); tr.className = 'grp-head'; const cell = document.createElement('td'); cell.colSpan = 9; tr.append(cell);
   if (!g) { cell.append(el('span', { className: 'grp-name none', textContent: 'No group' })); return tr; }
   tr.dataset.group = g.index;
+  cell.title = 'Drag this heading to move the whole group';
   const key = discKey + ':' + g.index;
   const arrow = el('button', { className: 'grp-fold', textContent: collapsedGroups.has(key) ? '▸' : '▾', title: 'Fold or unfold this group' });
   arrow.onclick = () => {
@@ -8381,7 +8526,7 @@ const gaArt = t => { const a = (curDisc && curDisc.groupArt) || {}; return t ? (
 function gaApply(r) {                                                      // r: the answer of a groupart_ call ({pc, disc})
   if (curDisc && r) curDisc.groupArt = { pc: r.pc || {}, disc: r.disc || {} };
   document.querySelectorAll('#rows tr.grp-head[data-group] .grp-art').forEach(i => { const u = gaArt(i.dataset.title); if (u) i.src = u; else i.removeAttribute('src'); i.classList.toggle('hidden', !u); });
-  gaButtons(); nowCover();
+  gaButtons(); nowCover(); if (curDisc) drawDisc(curDisc);
 }
 function gaButtons() {                                                     // the Groups tab button: on when any named group has a picture that the disc does not hold yet
   const b = $('grpArtSave'); if (!b) return;
@@ -10418,6 +10563,63 @@ async function lyrFind(n) {
 (function () {
   const body = $('rows');
   const clearMarks = () => body.querySelectorAll('tr').forEach(r => r.classList.remove('drop-before', 'drop-after', 'dragging'));
+  // ---- ... and drag a group by its heading: the whole group moves, and it can only land between groups or loose tracks ----
+  let grpDrag = null;                                                        // the group being dragged (an entry of groupsOf())
+  const groupTarget = e => {                                                 // -> { before: the track number it goes in front of }
+    const r = e.target.closest && e.target.closest('tr'); if (!r) return null;
+    const b = r.getBoundingClientRect(), upper = e.clientY < b.top + b.height / 2;
+    let gi = Number(r.dataset.group || 0);
+    if (r.dataset.num) { const t = trackMap.get(Number(r.dataset.num)); gi = t.groupIndex || 0; if (!gi) return { before: upper ? t.number : t.number + 1 }; }
+    if (gi) { const g = groupsOf().find(x => x.index === gi); if (!g) return null;       // over a group (heading or track): in front of it, or after it
+      const first = Math.min(...g.nums), last = Math.max(...g.nums);
+      return { before: (r.dataset.group ? upper : Number(r.dataset.num) - first < g.nums.length / 2) ? first : last + 1 }; }
+    let x = r.nextElementSibling; while (x && !x.dataset.num) x = x.nextElementSibling;        // the "No group" heading
+    return x ? { before: Number(x.dataset.num) } : null;
+  };
+  const markBefore = before => {                                             // the line shows where the group will land
+    const rows = [...body.children], num = r => Number(r.dataset.num || 0);
+    let at = rows.findIndex(r => num(r) === before);
+    if (at < 0) { const last = rows.filter(r => r.offsetParent).pop(); if (last) last.classList.add('drop-after'); return; }
+    while (at > 0 && (!rows[at].offsetParent || rows[at - 1].classList.contains('grp-head'))) at--;
+    rows[at].classList.add('drop-before');
+  };
+  const stays = (g, before) => before >= Math.min(...g.nums) && before <= Math.max(...g.nums) + 1;
+  async function dropGroup(g, before) {
+    const d = curDisc, all = [...trackMap.keys()].sort((a, b) => a - b), others = all.filter(n => !g.nums.includes(n));
+    const final = [...others.filter(n => n < before), ...g.nums.slice().sort((a, b) => a - b), ...others.filter(n => n >= before)];
+    const folded = new Set(groupsOf().filter(x => collapsedGroups.has(d.key + ':' + x.index)).map(x => Math.min(...x.nums)));
+    const order = groupsOf().map(x => Math.min(...x.nums)).sort((a, b) => final.indexOf(a) - final.indexOf(b));
+    uploading = true; stopPlayer();
+    const r = await api().move_group(current, g.index, before);
+    uploading = false;
+    if (r.error) { toast(r.error, true, 6000); load(); return; }
+    order.forEach((first, i) => { const key = d.key + ':' + (i + 1); folded.has(first) ? collapsedGroups.add(key) : collapsedGroups.delete(key); });   // folded groups stay folded
+    toast('Moved the group “' + (g.title || 'Group (no name)') + '”'); load();
+  }
+  body.addEventListener('pointerdown', e => {
+    if (uploading || netmd) return;
+    const head = e.target.closest && e.target.closest('tr.grp-head[data-group]');
+    if (head && !e.target.closest('button, input, img, .grp-name')) head.draggable = true;
+  });
+  body.addEventListener('dragstart', e => {
+    const head = e.target.closest && e.target.closest('tr.grp-head[data-group]'); if (!head || uploading) return;
+    grpDrag = groupsOf().find(x => x.index === Number(head.dataset.group)) || null; if (!grpDrag) return;
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'group');
+    head.classList.add('dragging');
+    grpDrag.nums.forEach(n => { const x = body.querySelector('tr[data-num="' + n + '"]'); if (x) x.classList.add('dragging'); });
+  });
+  body.addEventListener('dragover', e => {
+    if (!grpDrag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    body.querySelectorAll('tr.drop-before, tr.drop-after').forEach(r => r.classList.remove('drop-before', 'drop-after'));
+    const t = groupTarget(e); if (t && !stays(grpDrag, t.before)) markBefore(t.before);
+  });
+  body.addEventListener('dragend', () => { grpDrag = null; });
+  body.addEventListener('drop', e => {
+    const g = grpDrag; grpDrag = null; if (!g) return;
+    e.preventDefault(); e.stopPropagation(); clearMarks(); $('drop').classList.remove('show');
+    body.querySelectorAll('tr[draggable=true]').forEach(r => { r.draggable = false; });
+    const t = groupTarget(e); if (t && !uploading && !stays(g, t.before)) dropGroup(g, t.before);
+  });
   const noDrag = () => body.querySelectorAll('tr[draggable=true]').forEach(r => { r.draggable = false; });
   const target = e => { const r = e.target.closest && e.target.closest('tr'); if (!r || !r.dataset.num) return null; const b = r.getBoundingClientRect(); return { r, num: Number(r.dataset.num), before: e.clientY < b.top + b.height / 2 }; };
   body.addEventListener('pointerdown', e => { if (uploading) return; const c = e.target.closest && e.target.closest('td.idx'); if (c) c.closest('tr').draggable = true; });
