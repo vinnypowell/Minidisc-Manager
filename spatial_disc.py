@@ -110,6 +110,7 @@ class SpatialMixin:
                 done.append({'path': down, 'hms': hms, 'seconds': r['seconds'], 'bytes': r['bytes'], 'layout': layout, 'channels': r['channels'],
                              'title': it.get('title') or '', 'codec': codec, 'quality': quality, 'upmix': upinfo})
         except Exception as exc:
+            self._sp_log('ERROR preparing the spatial audio: %s: %s' % (type(exc).__name__, exc))
             shutil.rmtree(folder, ignore_errors=True)
             return {'error': str(exc) if isinstance(exc, spatial.SpatialError) else 'Could not prepare the spatial audio: %s' % exc}
         self._sp_staged[token] = {'folder': folder, 'items': done}

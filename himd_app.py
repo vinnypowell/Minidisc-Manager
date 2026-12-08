@@ -77,7 +77,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.60.1'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.61.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -559,7 +559,7 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
         self._proc = proc
         if getattr(self._sp_tl, 'for_cast', False):
             self._sp_cast_procs = self._sp_cast_procs | {proc}
-        result, error, other = None, None, []
+        result, error, other, at = None, None, [], {}
         last, stuck = [time.time()], []
         if idle_timeout:
             def watchdog():
@@ -584,6 +584,7 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
                 diag_log.note('#%d %s' % (number, msg.get('text')))
                 continue
             if 'event' in msg:
+                at.update({k: msg[k] for k in ('file', 'name', 'format', 'phase') if msg.get(k) not in (None, '')})      # where a failure happened
                 if msg.get('event') == 'timing':          # per-track NetMD transfer times, for finding where adding tracks spends its time
                     self.log('NetMD timing: "%s" (%ss of audio, %s KB): PC work before %.1fs, recorder ready %.1fs, sending %.1fs, finishing (table of contents) %.1fs, total %.1fs' % (
                         msg.get('name'), msg.get('seconds'), msg.get('kb'), msg.get('gapMs', 0) / 1000.0, msg.get('prepareMs', 0) / 1000.0, msg.get('sendMs', 0) / 1000.0, msg.get('finishMs', 0) / 1000.0, msg.get('totalMs', 0) / 1000.0))
@@ -597,6 +598,10 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
         self._sp_cast_procs = self._sp_cast_procs - {proc}
         diag_log.end(number, 'stuck, ended by the app' if stuck and result is None else 'error: %s' % error if error else
                      'done' if result is not None else 'no result (exit %s) %s' % (proc.returncode, ' '.join(other[-5:])))
+        if (error or result is None) and cmd != 'remote':
+            where = ', '.join('%s %s' % (k, at[k] + 1 if k == 'file' and isinstance(at[k], int) else at[k]) for k in ('file', 'name', 'format', 'phase') if k in at)
+            self.log('ERROR %s%s%s: %s' % (what, ' format ' + str(args['format']) if args.get('format') else '', ' (at %s)' % where if where else '',
+                                           error or ('stopped answering' if stuck else 'no result (exit %s) %s' % (proc.returncode, ' | '.join(other[-8:])))))
         if stuck and result is None and cmd in ('list', 'remote', 'halt'):
             return {'error': 'The recorder stopped answering, so the app stopped waiting. Unplug the USB cable, plug it back in and press rescan.'}
         if stuck and result is None:
@@ -969,7 +974,7 @@ def main():
     try:
         page = os.stat(os.path.join(HERE, 'ui', 'index.html'))
         stamp = '%s|%d|%d' % (APP_VERSION, page.st_size, int(page.st_mtime))
-        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
+        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p36.js', 'lang_es_p36.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
             ex = os.stat(os.path.join(HERE, 'ui', extra))
             stamp += '|%d|%d' % (ex.st_size, int(ex.st_mtime))
     except OSError:

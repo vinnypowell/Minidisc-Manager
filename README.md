@@ -2,7 +2,14 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.60.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.61.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.61.0: spoken prompts
+
+- **The program can tell you what it is doing.** Your computer's own voice announces the stages of a job, when it finishes, questions and problems.
+- **You decide how much:** off, finished and problems only, include stages (the usual choice) or every track, with your choice of voice, volume and which cards speak. They are on to begin with, and only problems are said while music plays.
+- **Lyrics:** making lyrics by listening now names each track, and the Lyrics window tells you when found lyrics still need saving to the disc.
+- **Fixed:** a crash of the ATRAC3plus encoder on an unusual track is now retried at a very slightly lower level.
 
 ## New in 0.60.0
 
@@ -72,6 +79,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.61.0:** **Spoken prompts**: the computer says what the program is doing (Settings can turn them down or off); making lyrics by listening names each track; the Lyrics window says when lyrics still need saving to the disc; an ATRAC3plus encoder crash on an unusual track is now retried.
 - **0.60.1:** HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
 - **0.60.0:** Rip a CD can **make a surround version** (pseudo Spatial 5.1 / 7.1) of every track; **drag a group by its heading** to move it with all its tracks; the disc picture takes its **colours from the album art**; group bands are back on discs with spatial files; help and translations updated.
 - **0.59.0:** Smart surround now uses **Deezer's Spleeter** model (MIT licence), built in and run on your own computer. It also picks out the **piano**, which is placed mostly at the sides, and it is **much quicker**. The surround version now gets louder and quieter **as the stereo original does**, with 2 dB of headroom, so loud passages no longer sound harsher. The downloads are smaller.
@@ -170,7 +178,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.60.1-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.61.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 

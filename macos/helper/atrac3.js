@@ -78,7 +78,7 @@ function rawEncodeAtrac3PlusOnce(runtimeDir, wavPath, frameBytes = 2048, onProgr
             let data = null;
             try { data = fs.readFileSync(out); } catch (e) { /* reported below */ }
             try { fs.unlinkSync(out); } catch (e) { /* nothing was written */ }
-            if (err || !data) return reject(new Error('The ATRAC3+ encoder failed' + (stderr ? ': ' + String(stderr).trim().slice(0, 200) : '.')));
+            if (err || !data) { const e = new Error('The ATRAC3+ encoder failed' + (stderr ? ': ' + String(stderr).trim().slice(0, 200) : '.')); e.crashed = true; return reject(e); }
             try {
                 if (data.toString('latin1', 0, 3) !== 'EA3' || data[32] !== 1) throw new Error('not an ATRAC3+ file');
                 const headerLen = (data[4] << 8) | data[5];                       // EA3 header: "EA3", version, then its length as a 16-bit number (96)
@@ -101,6 +101,7 @@ const AT3P_STALL_MS = 25000;
 // atracdenc 0.2.3 has been seen to loop forever on one particular stretch of a real track (a Blu-ray rip, 2026-12-02: 100% CPU, output file stuck for 13 minutes;
 // the same file lowered by 0.2 dB, or shifted by one sample, encoded in 29 s). So a stalled encode is stopped and tried again from a copy at a slightly lower level
 // (0.2 dB, then 0.5 dB, then 1 dB): inaudible, and the headroom check below would normally have lowered a hot track by more than that anyway.
+// The same goes for a crash ("The ATRAC3+ encoder failed: TODO", seen 2026-12-08 while adding an album as Hi-LP).
 async function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onProgress = null) {
     const gains = [1, 0.97716, 0.94406, 0.89125];
     let lastErr = null;
@@ -111,7 +112,7 @@ async function rawEncodeAtrac3Plus(runtimeDir, wavPath, frameBytes = 2048, onPro
             return await rawEncodeAtrac3PlusOnce(runtimeDir, src, frameBytes, onProgress);
         } catch (e) {
             lastErr = e;
-            if (!e.stalled) throw e;
+            if (!e.stalled && !e.crashed) throw e;
         } finally {
             if (tmp) { try { fs.unlinkSync(tmp); } catch (e2) { /* gone */ } }
         }

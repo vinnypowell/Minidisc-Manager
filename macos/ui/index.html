@@ -623,6 +623,8 @@
 <script src="lang_es_p34.js"></script>
 <script src="lang_p35.js"></script>
 <script src="lang_es_p35.js"></script>
+<script src="lang_p36.js"></script>
+<script src="lang_es_p36.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -1024,6 +1026,7 @@ let playingRemote = false;   // ...unless the app holds its own copy of the trac
 // ---- The program's own question boxes ----------------------------------------------------------------------------------------------------
 // They replace the browser's await askOk()/await askText(), whose box is always headed "127.0.0.1:42001 says". Both are async: use  if (!await askOk('...')) return;
 function askBox(msg, withInput, initial) {
+  voiceQuestion(msg);
   return new Promise(resolve => {
     const wrap = document.createElement('div'), box = document.createElement('div'), text = document.createElement('div'), row = document.createElement('div');
     wrap.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
@@ -1048,6 +1051,8 @@ function askBox(msg, withInput, initial) {
 const askOk = msg => askBox(msg, false);                                   // true = OK, false = Cancel
 const askText = (msg, initial) => askBox(msg, true, initial);              // the text, or null = Cancel
 function toast(msg, isError, ms) {
+  voiceToast(msg, isError);
+  if (isError) logError('message: ' + msg);
   const t = $('toast'); t.textContent = msg; t.className = 'show' + (isError ? ' error' : '');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', isError ? 6000 : (ms || 2800));
 }
@@ -1131,7 +1136,12 @@ function stallHelp(mins, writing) {
     el('div', { className: 'meta', style: 'margin-top:6px', textContent: 'Anything this program has already saved on this PC (such as new tracks from a split) is kept, and the program offers to carry on when it starts again.' })];
 }
 // An error screen that says what to do. `message` is what went wrong; `opts.kept` says what is safe; `opts.onClose` runs when it is closed.
+// Errors that reach the screen are also kept in app.log, so they can be looked at afterwards.
+const logError = text => { try { Promise.resolve(api().log('ERROR ' + text)).catch(() => {}); } catch (e) { /* nothing to write to */ } };
 function errorSheet(title, message, opts = {}) {
+  logError('shown: ' + title + ': ' + message);
+  voiceProblem(title);
+  voiceMuteUntil = Date.now() + 1500;                    // not the window's heading as well
   const damaged = /fat backup invalid|filesystem damaged/i.test(message || '');
   const parts = [el('h2', { textContent: title }), el('div', { className: 'notice warn', textContent: message })];
   if (damaged) {
@@ -1150,7 +1160,7 @@ function errorSheet(title, message, opts = {}) {
   openSheet(...parts);
 }
 // stallMins: if no progress is reported for that long, the sheet shows what to do (prog.stallBox goes in the sheet).
-function liveProgress(first, stallMins, writing) {
+function liveProgress(first, stallMins, writing, unsaid) {
   const what = el('div', { className: 'sub', textContent: first || 'Starting…' }), fill = el('div'), bar = el('div', { className: 'bar busy' }, fill);
   const stallBox = el('div', { className: 'notice warn', style: 'display:none;margin-top:10px' });
   let beat = Date.now();
@@ -1170,11 +1180,239 @@ function liveProgress(first, stallMins, writing) {
     draw();
     if (stallMins && stallBox.style.display === 'none' && Date.now() - beat > stallMins * 60000) { stallBox.replaceChildren(...stallHelp(Math.round((Date.now() - beat) / 60000), writing)); stallBox.style.display = ''; }
   }, 1000);
+  const watch = voiceWatch(unsaid);
   return { what, bar, stallBox, stop: () => clearInterval(timer),
-    set(t, frac, whole) { beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
+    set(t, frac, whole) { watch(t); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
 }
 // The handler for upload progress messages of a job that adds n tracks: converting / encoding (with its percentage), preparing, writing. Each track counts
 // as half converting and half writing; the whole job covers the share of `prog`'s overall bar from `base` to `base + span` (0 and 1 when it is the only stage).
+// ---- Spoken prompts ----------------------------------------------------------------------------------------------------------------------
+// The computer's own voices (speechSynthesis): nothing is downloaded or sent anywhere. On unless switched off in Settings; the first start says so.
+// How much: off | results (the end of a job, problems, questions) | stages (also the start and every step) | track (also every track).
+// Where: a tick box per card; a job belongs to the card it was started from. Problems are said even for an unticked card. While music plays only
+// problems are said. Adding tracks and ripping a CD have their own wording (voiceJob); everything else is spoken from the shared pieces: window
+// headings, progress bars, messages, questions and error windows.
+const VOICE_LANGS = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', nl: 'nl-NL', es: 'es-ES' };
+const VOICE_RANK = { off: 0, results: 1, stages: 2, track: 3 };
+const VOICE_CARDS = [['record', 'Recording'], ['mgmt', 'Disc Management'], ['convert', 'Disc Conversion'], ['extras', 'Disc Extras'], ['lyrics', 'Lyrics'], ['tracks', 'Tracks'], ['rec', 'Recorder'], ['other', 'Everything else']];
+const voiceRead = (k, other) => { try { const v = localStorage.getItem('mdm.voice' + k); return v === null ? other : v; } catch (e) { return other; } };
+const voiceKeep = (k, v) => { try { localStorage.setItem('mdm.voice' + k, v); } catch (e) { /* no storage */ } };
+const voiceLevel = () => window.speechSynthesis ? voiceRead('Level', 'stages') : 'off';
+const voiceCardsOff = () => voiceRead('CardsOff', '').split(',').filter(Boolean);
+const voiceLang = () => (window.I18N && I18N.get()) || 'en';
+const voicesFor = lang => window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang)) : [];
+const musicPlaying = () => (!!nowNum && playingRemote) || [...document.querySelectorAll('audio, video')].some(a => !a.paused && !a.muted && a.volume > 0);
+let voiceCard = 'other', voiceNow = null, voiceMuteUntil = 0, voiceAfterProgress = false;
+const voiceLast = new Map();                                                 // text -> when it was last said (the same words are not repeated at once)
+['click', 'dragstart'].forEach(type => document.addEventListener(type, e => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (!t || t.closest('#modal')) return;                                     // a window belongs to the card it was opened from
+  const card = t.closest('section.card[data-card]'), id = card ? card.dataset.card : '';
+  voiceCard = VOICE_CARDS.some(c => c[0] === id) ? id : 'other';
+  if (voiceNow && typeof uploading !== 'undefined' && !uploading) voiceNow = null;
+}, true));
+
+// Many outputs (Bluetooth, HDMI, soundbars) sleep when silent and lose the start of what comes next. So a very faint hiss, about 55 dB down, wakes
+// the output a moment before the voice, runs while it speaks and stops shortly after.
+const VOICE_LEAD = 700;                                                      // ms between waking the output and the first word
+let voiceAir = null, voiceHiss = null, voiceRest = null;
+function voiceWake() {                                                       // -> how long to wait before speaking
+  clearTimeout(voiceRest);
+  if (voiceHiss) return 0;                                                   // still awake
+  try {
+    voiceAir = voiceAir || new (window.AudioContext || window.webkitAudioContext)();
+    if (voiceAir.state === 'suspended') voiceAir.resume();
+    const buf = voiceAir.createBuffer(1, voiceAir.sampleRate, voiceAir.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.0018;
+    voiceHiss = voiceAir.createBufferSource(); voiceHiss.buffer = buf; voiceHiss.loop = true;
+    voiceHiss.connect(voiceAir.destination); voiceHiss.start();
+  } catch (e) { voiceHiss = null; return 0; }
+  return VOICE_LEAD;
+}
+function voiceSleep() {
+  clearTimeout(voiceRest);
+  voiceRest = setTimeout(() => { if (voiceHiss && !voiceBusy && !voiceQueue.length) { try { voiceHiss.stop(); } catch (e) { /* stopped already */ } voiceHiss = null; } }, 4000);
+}
+// One thing is said at a time. A newer track message replaces one still waiting, so the voice never falls behind the screen.
+const voiceQueue = [];
+let voiceBusy = null;
+function voicePump() {
+  if (voiceBusy) return;
+  if (!voiceQueue.length) { voiceSleep(); return; }
+  const item = voiceQueue.shift();
+  voiceBusy = item;
+  const next = () => { if (voiceBusy !== item) return; clearTimeout(item.guard); voiceBusy = null; setTimeout(voicePump, item.kind === 'track' ? 1500 : 250); };
+  item.u.onend = item.u.onerror = next;
+  const speak = () => { if (voiceBusy !== item) return; item.guard = setTimeout(next, 20000); speechSynthesis.speak(item.u); };      // the guard: in case the voice never reports that it has finished
+  const lead = voiceWake();
+  if (lead) item.guard = setTimeout(speak, lead); else speak();
+}
+function voiceStop() { voiceQueue.length = 0; if (voiceBusy) clearTimeout(voiceBusy.guard); voiceBusy = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
+// say(text, vars, { min: the level it needs, problem, kind: 'track', card, force })
+function say(text, vars, o = {}) {
+  const level = voiceLevel();
+  if (!window.speechSynthesis || !text) return;
+  if (!o.force) {
+    if (level === 'off') return;
+    if (!o.problem && (VOICE_RANK[level] < VOICE_RANK[o.min || 'stages'] || voiceCardsOff().includes(o.card || voiceCard) || musicPlaying())) return;
+  }
+  const english = text.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] !== undefined ? vars[k] : m);
+  let lang = voiceLang(), words = english;
+  if (lang !== 'en') {
+    words = I18N.t(english);
+    if (words === english || !voicesFor(lang).length) { words = english; lang = 'en'; }      // no translation or no voice: English, with an English voice
+  }
+  const u = new SpeechSynthesisUtterance(words);
+  u.lang = VOICE_LANGS[lang];
+  const voices = voicesFor(lang), chosen = voices.find(v => v.name === voiceRead('Name-' + lang, '')) || voices.find(v => v.lang === u.lang) || voices[0];
+  if (chosen) u.voice = chosen;
+  u.volume = Math.max(0.1, Math.min(1, Number(voiceRead('Volume', '1')) || 1));
+  if (o.kind === 'track') { for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].kind === 'track') voiceQueue.splice(i, 1); }
+  if (o.problem) voiceStop();                                                // a problem does not wait its turn
+  voiceQueue.push({ u, kind: o.kind });
+  voicePump();
+}
+// The first sentence or two of what is on the screen, without symbols.
+function voiceShort(text) {
+  const parts = String(text || '').replace(/[ⓘ▶⏮⏭↶✓✗⚠🔊🖼▸▾·→]/gu, ' ').replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+/);
+  let out = parts[0] || '';
+  if (parts[1] && out.length + parts[1].length < 110) out += ' ' + parts[1];
+  return out.length > 180 ? out.slice(0, 180).replace(/\s+\S*$/, '') : out;
+}
+function voiceOnce(text, o) {
+  const words = voiceShort(text), now = Date.now();
+  if (!words || now - (voiceLast.get(words) || 0) < 8000) return;
+  voiceLast.set(words, now);
+  say(words, null, o);
+}
+const voiceQuiet = () => !!voiceNow || Date.now() < voiceMuteUntil;          // adding / ripping say their own words
+function voiceHeading(nodes) {                                               // a window opens: its heading
+  if (voiceQuiet()) return;
+  const h = nodes.map(n => n && n.nodeType === 1 && (n.matches('h2') ? n : n.querySelector('h2'))).find(Boolean);
+  if (!h || nodes.some(n => n && n.classList && n.classList.contains('voice-hello'))) return;
+  const result = voiceAfterProgress && !nodes.some(n => n && n.classList && n.classList.contains('bar'));
+  if (result) voiceAfterProgress = false;
+  voiceOnce(h.textContent, { min: result ? 'results' : 'stages' });          // the window after a progress bar tells how the job ended
+}
+function voiceToast(text, isError) { if (!voiceQuiet()) voiceOnce(text, { min: 'results', problem: !!isError }); }
+function voiceProblem(title) { if (!voiceQuiet()) { voiceAfterProgress = false; voiceOnce(title, { problem: true }); say('Please check the screen.', null, { force: voiceLevel() !== 'off' }); } }
+function voiceQuestion(text) { if (!voiceQuiet()) voiceOnce(String(text || '').split('\n')[0], { min: 'results' }); }
+function voiceWatch(unsaid) {                                                    // one per progress bar: each new step once, and (every track) each number finished
+  const said = new Set(), card = voiceCard;
+  let count = 0;
+  return text => {
+    voiceAfterProgress = true;
+    if (voiceNow) return;
+    const plain = String(text || '').replace(/^Stage \d+ of \d+: /, ''), m = /(\d+) of (\d+)\b(?! ?[KMG]B)/.exec(plain);
+    const step = plain.split(/ — |: | \(|, |\s{2,}| · /)[0].replace(/\s*\d+(\.\d+)?\s*%.*$/, '').replace(/\s*(\b(track|file|part)\b)?\s*\d+ of \d+.*$/i, '').replace(/[“"].*$/, '').trim();
+    if (step && !/^starting/i.test(step) && !(unsaid && unsaid.test(step)) && !said.has(step)) { said.add(step); voiceOnce(step, { min: 'stages', card }); }
+    if (m) { const n = Number(m[1]); if (count && n > count) say('Done {n} of {m}.', { n: count, m: m[2] }, { min: 'track', kind: 'track', card }); count = n; }
+  };
+}
+// Lyrics jobs that listen: each track is announced once, with its title.
+function voiceLyricTracks() {
+  const card = voiceCard;
+  let last = -1;
+  return m => {
+    if (m.phase !== 'listening' || m.n === last) return;
+    last = m.n;
+    say(m.name ? 'Listening to lyrics: “{title}”.' : 'Listening to lyrics.', { title: m.name }, { min: 'stages', card });
+  };
+}
+const VOICE_STAGES = { reading: 'Reading the CD.', surround: 'Now creating the surround versions.', writing: 'Now writing to the disc.', spatial: 'Now writing the spatial audio.' };
+const VOICE_TRACKS = { reading: 'Read {n} of {m}.', surround: 'Surround {n} of {m} done.', encode: 'Encoded {n} of {m}.', writing: 'Written {n} of {m}.', spatial: 'Spatial {n} of {m} written.' };
+function voiceJob() {                                                        // adding tracks and ripping a CD
+  const card = voiceCard, current = {};
+  let stage = '', since = Date.now(), told = false, over = false, encoding = null;
+  voiceStop();
+  const track = (kind, i, m) => say(VOICE_TRACKS[kind], { n: i + 1, m }, { min: 'track', kind: 'track', card });
+  const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m); delete current[kind]; } };
+  const end = () => { over = true; voiceNow = null; voiceAfterProgress = false; voiceMuteUntil = Date.now() + 2500; };
+  const job = {
+    stage(name) {
+      if (over || name === stage) return;
+      if (stage) complete(stage);                                            // the last track of the stage before
+      stage = name; since = Date.now(); told = false;
+      say(VOICE_STAGES[name], null, { min: 'stages', card });
+    },
+    tick(kind, i, m) {                                                       // work on item i (from 0) of m: the one before it is finished
+      if (over) return;
+      if (current[kind] && i > current[kind].i) track(kind, current[kind].i, current[kind].m);
+      current[kind] = { i, m };
+    },
+    upload(msg, m) {                                                         // a progress message of the disc write
+      if (over) return;
+      job.stage('writing');
+      job.tick('writing', msg.file, m);
+      if (msg.event === 'encoding' || msg.event === 'encodeProgress') { if (msg.format !== 'pcm' && msg.format !== 'decode') encoding = msg.file; return; }
+      if (encoding === msg.file) { encoding = null; track('encode', msg.file, m); }
+    },
+    progress(f) {                                                            // how far the stage has got (0 to 1): once, if a very long time is left
+      const spent = Date.now() - since;
+      if (over || told || spent < 60000 || !(f > 0.08)) return;
+      const minutes = Math.round(spent * (1 - f) / f / 60000);
+      told = true;
+      if (minutes >= 4) say('About {n} minutes left in this stage.', { n: minutes }, { min: 'stages', card });
+    },
+    done(added, check) {
+      if (over) return;
+      if (stage) complete(stage);
+      end();
+      say(added === 1 ? 'Finished. One track added.' : 'Finished. {n} tracks added.', { n: added }, { min: 'results', card });
+      if (check) say('Please check the screen.', null, { min: 'results', card });
+    },
+    fail() { if (!over) { end(); say('The job stopped. Please check the screen.', null, { problem: true }); } },
+    cancel() { if (!over) { end(); voiceMuteUntil = 0; } },                  // the message "Cancelled" is spoken like any other
+  };
+  voiceNow = job;
+  say('Starting.', null, { min: 'stages', card });
+  return job;
+}
+function voiceSettingsRow() {
+  if (!window.speechSynthesis) return '';
+  const level = el('select', { onchange: () => { voiceKeep('Level', level.value); paint(); } },
+    ...[['off', 'Off'], ['results', 'Finished and problems only'], ['stages', 'Include stages'], ['track', 'Every track']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === voiceLevel() })));
+  const voiceSel = el('select', { onchange: () => voiceKeep('Name-' + voiceLang(), voiceSel.value), style: 'max-width:260px' });
+  const volume = el('input', { type: 'range', min: '0.1', max: '1', step: '0.1', value: voiceRead('Volume', '1'), onchange: () => voiceKeep('Volume', volume.value) });
+  const noVoice = el('div', { className: 'notice warn', style: 'display:none;margin-top:6px;white-space:normal', textContent: 'No voice for this language is installed, so English is spoken. To add one, open System Settings on the Mac, then Accessibility, and look for the system voices. Then close this program and open it again.' });
+  const fill = () => {
+    noVoice.style.display = voiceLang() !== 'en' && speechSynthesis.getVoices().length && !voicesFor(voiceLang()).length ? '' : 'none';      // no voice for the chosen language: say why English is heard
+    const lang = voiceLang(), list = voicesFor(lang).length ? voicesFor(lang) : voicesFor('en');
+    voiceSel.replaceChildren(...list.map(v => el('option', { value: v.name, textContent: v.name, selected: v.name === voiceRead('Name-' + lang, '') })));
+  };
+  const test = el('button', { textContent: 'Test the voice', onclick: e => { e.preventDefault(); voiceStop(); say('Finished. {n} tracks added.', { n: 10 }, { force: true }); } });
+  const off = voiceCardsOff();
+  const cards = el('div', { style: 'display:flex;gap:4px 14px;flex-wrap:wrap;margin-top:6px' }, el('span', { className: 'meta', textContent: 'Speak for these cards:' }),
+    ...VOICE_CARDS.map(([id, name]) => {
+      const box = el('input', { type: 'checkbox', checked: !off.includes(id), onchange: () => { const now = new Set(voiceCardsOff()); box.checked ? now.delete(id) : now.add(id); voiceKeep('CardsOff', [...now].join(',')); } });
+      return el('label', { style: 'display:flex;gap:5px;align-items:center;cursor:pointer' }, box, el('span', { textContent: name }));
+    }));
+  const line = el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px' },
+    el('span', { className: 'meta', textContent: 'Voice' }), voiceSel, el('span', { className: 'meta', textContent: 'Volume' }), volume, test);
+  const extra = el('div', {}, noVoice, line, cards);
+  window.addEventListener('languagechange-app', () => { if (extra.isConnected) setTimeout(fill); });
+  const paint = () => { extra.style.display = level.value === 'off' ? 'none' : ''; };
+  fill(); paint();
+  speechSynthesis.onvoiceschanged = fill;                                     // the list of voices can arrive a moment later
+  return el('div', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, level,
+    el('span', {}, el('b', { textContent: 'Spoken prompts' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The computer says what is happening: the start and steps of a job, when it finishes, questions and problems. Only problems are said while music plays.' }), extra, helpLink('voice')));
+}
+// Once, for new and updated installations: say that the program now speaks, and offer to change that.
+function voiceHello() {
+  if (!window.speechSynthesis || voiceRead('Asked', '') === '1') return;
+  if ($('modal').classList.contains('show') || uploading) { setTimeout(voiceHello, 3000); return; }       // after any other window
+  const MESSAGE = 'Voice prompts are on. You can adjust them or switch them off in Settings.';
+  const close = () => { voiceKeep('Asked', '1'); closeSheet(); };
+  openFloat(el('div', { className: 'voice-hello' }, el('h2', { textContent: 'Voice prompts are on' }),
+    el('div', { className: 'notice', textContent: 'The program now says what it is doing. You can adjust them or switch them off in Settings.' })),
+    el('div', { className: 'row' },
+      el('button', { textContent: 'Play message', onclick: () => { voiceStop(); say(MESSAGE, null, { force: true }); } }),
+      el('button', { textContent: 'Switch off', onclick: () => { voiceKeep('Level', 'off'); voiceStop(); close(); } }),
+      el('button', { textContent: 'Open Settings', onclick: () => { voiceKeep('Asked', '1'); openSettings(); } }),
+      el('button', { className: 'primary', textContent: 'Keep them on', onclick: close })));
+  say(MESSAGE, null, { force: true });
+}
+setTimeout(voiceHello, 5000);
 function writeProgress(prog, n, labelOf, prefix, base, span) {
   return m => {
     const label = labelOf(m), head = (prefix || '') + 'track ' + (m.file + 1) + ' of ' + n + ': ';
@@ -1543,7 +1781,7 @@ function openSettings() {
     el('span', {}, el('b', { textContent: 'Delay for the lyrics on a Google TV' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early. Set how much later the lyrics should come, once, for all discs; the Lyrics timing in the Pop Out window then only has to cover the small differences between discs. It applies from the next track or album you start on the TV.' })));
   openFloat(el('h2', { textContent: 'Settings' }),
     el('div', { className: 'sub', textContent: 'Changes apply straight away and are kept on this PC (and in a backup).' }),
-    el('div', { className: 'filelist' }, ...rows, fontRow, delayRow, castRow),
+    el('div', { className: 'filelist' }, voiceSettingsRow(), ...rows, fontRow, delayRow, castRow),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
 }
 $('settingsBtn').addEventListener('click', openSettings);
@@ -4572,6 +4810,24 @@ const helpText = () => ({
       'Only the artist, title and length of a track are used to search YouTube, never the audio. The search reads YouTube’s public results page, so if YouTube changes it and the search finds nothing, paste a link by hand.',
     ]],
   ]],
+  voice: ['Spoken prompts', [
+    ['What is said', [
+      'The computer’s own voice says what the program is doing: the start and steps of a job, the end of it, questions and problems. Adding tracks, ripping a CD and writing spatial audio are announced stage by stage.',
+      'While lyrics are made by listening, or their timing is fine-tuned, each track is announced by its title.',
+    ]],
+    ['Choosing how much', [
+      'Open Settings and look for “Spoken prompts”. The prompts are on to begin with.',
+      '• Off: nothing is said.',
+      '• Finished and problems only: the end of a job, questions and problems.',
+      '• Include stages (the usual choice): also the start and each step.',
+      '• Every track: also each track as it is finished.',
+      '• You can pick the voice and its volume, try it with “Test the voice”, and untick any card you do not want to hear from. Problems are still said.',
+      '• While music is playing only problems are said.',
+    ]],
+    ['Good to know', [
+      '• The voices are the ones installed on your computer. If there is none for the chosen language, English is spoken.',
+    ]],
+  ]],
   lyrics: ['Lyrics', [
     ['What Lyrics does', [
       'Shows the words of a song in time with the music while it plays in this program. Press “Lyrics…” to see every track with its state:',
@@ -4589,6 +4845,7 @@ const helpText = () => ({
     ]],
     ['Making lyrics by listening', [
       'An optional speech recogniser (whisper.cpp) listens to the track on this PC and writes timed lines from what it hears. The audio never leaves this PC.',
+      '• With spoken prompts on, each track is announced by its title as the listening starts.',
       '• It needs a one-time download of a 190 MB model, which takes about 200 MB on disk. Remove it again from the Lyrics sheet to free the space.',
       '• It works on any track with sung or spoken words, in many languages.',
       '• It takes a few minutes per track, and can make mistakes or miss words on loud music.',
@@ -6943,7 +7200,7 @@ function el(tag, props, ...kids) {
   const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids); return e;
 }
 function helpLink(key) { const a = el('a', { href: '#', className: 'help-link', textContent: 'ⓘ How it works…' }); a.dataset.help = key; return a; }     // el() sets properties, so the data attribute is set here
-function openSheet(...nodes) { sheet.textContent = ''; sheet.append(...nodes); $('modal').classList.remove('float'); sheet.classList.remove('resizable'); sheet.style.left = sheet.style.top = sheet.style.margin = sheet.style.width = sheet.style.height = sheet.style.maxHeight = ''; sheet.dataset.auto = ''; $('modal').classList.remove('dim'); $('modal').classList.add('show'); floatSheet(false, true); }   // every pop-up can be dragged by its title
+function openSheet(...nodes) { sheet.textContent = ''; sheet.append(...nodes); $('modal').classList.remove('float'); sheet.classList.remove('resizable'); sheet.style.left = sheet.style.top = sheet.style.margin = sheet.style.width = sheet.style.height = sheet.style.maxHeight = ''; sheet.dataset.auto = ''; $('modal').classList.remove('dim'); $('modal').classList.add('show'); floatSheet(false, true); voiceHeading(nodes); }   // every pop-up can be dragged by its title
 // Makes the open sheet float: no dimmed backdrop, a click outside does not close it, and its title can be dragged to move it.
 let sheetPos = null;                                           // where a split / combine window was last dragged to; the next one opens there
 function floatSheet(remember, auto) {                         // auto: openSheet makes every pop-up movable this way, keeping its dimmed backdrop and click-outside-to-close
@@ -7371,10 +7628,11 @@ async function startAdd(paths, meta, opts) {                                  //
   openFloat(...parts);
 }async function runUpload(rows, format, kbps, { spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
   uploading = true; stopPlayer();
-  const prog = liveProgress('Starting…', 6, true);
+  const prog = liveProgress('Starting…', 6, true), voice = voiceJob();
   openFloat(el('h2', { textContent: 'Writing to the disc' }), prog.what, prog.bar, prog.stallBox,
     el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window until it finishes.' }));
   window.onUploadProgress = m => {                                              // no percentage (converting, encoding): the bar sweeps; the time so far keeps counting
+    voice.upload(m, rows.length); voice.progress((m.file + (m.total ? m.done / m.total : m.frac || 0)) / rows.length);
     if (m.event === 'encodeProgress') {                                           // the ATRAC3+ encoder: how far it has got, then the check that the result does not clip
       prog.set('Track ' + (m.file + 1) + ' of ' + rows.length + ': ' + (m.step === 'checking' ? 'checking the level of ' : 'encoding ') + m.name + (m.pass ? ' again, a little quieter, so it does not clip' : '') + '  ' + Math.round(100 * m.frac) + '%', m.frac);
       return;
@@ -7395,11 +7653,12 @@ async function startAdd(paths, meta, opts) {                                  //
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
     const SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
     window.onSpatialProgress = m => { if (m.phase !== 'prepare') return;
+      voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count);
       if (m.step === 'smart') { const f = Math.max(0, Math.min(1, m.frac || 0)); prog.set('Creating the Spatial version: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + ' (' + (SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)…', f, (m.file + f) / m.count); return; }
       prog.set('Preparing the spatial audio: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + (m.step === 'stereo' ? ' (the stereo version)' : ' (the spatial version)') + '…', 0); };
     const pr = await api().spatial_prepare(spRows.map(x => ({ path: x.f.path, layout: spatial.layouts[x.f.path] || '', title: nameOf(x), upmix: !spatial.info[x.f.path] && spatial.up ? spatial.up.mode : '', rear_db: spatial.up ? spatial.up.rear : 'auto', method: spatial.up ? spatial.up.method : 'standard' })), spatial.codec, spatial.quality);
     window.onSpatialProgress = null;
-    if (pr.error) { prog.stop(); uploading = false; window.onUploadProgress = null; errorSheet('Preparing the spatial audio failed', pr.error, { kept: 'Nothing was written to the disc.' }); floatSheet(true); return; }
+    if (pr.error) { voice.fail(); prog.stop(); uploading = false; window.onUploadProgress = null; errorSheet('Preparing the spatial audio failed', pr.error, { kept: 'Nothing was written to the disc.' }); floatSheet(true); return; }
     spToken = pr.token; spRows.forEach((x, i) => { spPaths[x.f.path] = pr.files[i].path; });
     spUpNote = spRows.map((x, i) => pr.files[i].upmix ? nameOf(x) + (pr.files[i].upmix.smart ? ' (Smart)' : ' (rear channels ' + (pr.files[i].upmix.rear_db > 0 ? '+' : '') + pr.files[i].upmix.rear_db + ' dB' + (pr.files[i].upmix.gap_db === null ? ', nearly mono: little to put in the rear' : '') + ')') : '').filter(Boolean).join(', ');
   }
@@ -7407,6 +7666,7 @@ async function startAdd(paths, meta, opts) {                                  //
   prog.stop(); uploading = false; window.onUploadProgress = null;
   if (spToken && r.error) api().spatial_discard(spToken);
   if (r.error) {
+    voice.fail();
     errorSheet('Adding tracks failed', r.error, { kept: 'Your original files were not changed. After the steps above, press rescan to see what state the disc is in.', onClose: () => scan() }); floatSheet(true);
     return;
   }
@@ -7419,6 +7679,7 @@ async function startAdd(paths, meta, opts) {                                  //
       el('div', { className: 'notice', textContent: 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.' }));
     window.onSpatialProgress = m => {
       if (m.phase !== 'store') return;
+      voice.stage('spatial'); voice.tick('spatial', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
       const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
       sprog.set('Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'),
         f, (m.n + (w ? 0.75 + 0.25 * f : 0.75 * f)) / m.count);                // writing is about three quarters of a file's time, the check the rest
@@ -7464,6 +7725,7 @@ async function startAdd(paths, meta, opts) {                                  //
       await load(); wiki = await wikiAuto();
     } catch (e) { /* the tracks are on the disc; the link can be found later */ } finally { uploading = false; }
   }
+  voice.done(r.result.added, !!(gn && gn.warn) || nameWarn || /Spatial audio:|could not/.test(spNote));
   closeSheet(); toast('Added ' + r.result.added + (r.result.added === 1 ? ' track' : ' tracks') + (gn ? '. ' + gn.text : '.') + named + art + wiki + spNote, !!(gn && gn.warn) || nameWarn || /Spatial audio:/.test(spNote), gn || named || art || spNote ? 9000 : 0); scan();
 }
 
@@ -7643,6 +7905,7 @@ async function showRip(letter, drives) {
 }
 async function runRip(p) {
   uploading = true; stopPlayer();
+  const voice = voiceJob();
   const picked = p.rows.filter(r => r.on);
   const prog = liveProgress('Starting…', 6, true), cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().cd_cancel(); } });
   openFloat(el('h2', { textContent: 'Ripping the CD' }), prog.what, prog.bar, prog.stallBox,
@@ -7652,25 +7915,30 @@ async function runRip(p) {
   const sur = p.surround, stages = sur ? 3 : 2, W_RIP = sur ? (sur.method === 'smart' ? 0.15 : 0.35) : 0.4, W_SUR = sur ? (sur.method === 'smart' ? 0.65 : 0.2) : 0, n = picked.length, ripT0 = Date.now(), secOf = new Map();
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
   window.onCdProgress = m => {
+    if (m.phase !== 'writing') { voice.stage('reading'); voice.tick('reading', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count); }
     if (m.phase === 'writing') { cancel.disabled = true; cancel.textContent = 'Can’t cancel now'; prog.set((sur ? 'The surround versions are ready.' : 'Reading the CD is finished.') + ' Starting to write to the disc…', 0, W_RIP + W_SUR); return; }
     const frac = m.total ? Math.min(1, m.done / m.total) : 0, sectors = [...secOf].filter(([k]) => k < m.n).reduce((a, [, v]) => a + v, 0) + (m.total ? m.done : 0);      // sectors read so far (75 a second of music)
     if (m.total) secOf.set(m.n, m.total);
     const el_s = (Date.now() - ripT0) / 1000, speed = el_s > 5 && sectors ? (sectors / 75) / el_s : 0;                 // seconds of music read per second
     prog.set('Stage 1 of ' + stages + ': reading the CD, track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '') + (speed ? '  ·  ' + speed.toFixed(1) + '× speed' : ''), frac, W_RIP * (m.n + frac) / m.count);
   };
-  window.onUploadProgress = writeProgress(prog, n, m => (picked[m.file] && picked[m.file].title.value.trim()) || m.name, 'Stage ' + stages + ' of ' + stages + ': ', W_RIP + W_SUR, 1 - W_RIP - W_SUR);     // the temporary file is track01.wav; show the title
+  const written = writeProgress(prog, n, m => (picked[m.file] && picked[m.file].title.value.trim()) || m.name, 'Stage ' + stages + ' of ' + stages + ': ', W_RIP + W_SUR, 1 - W_RIP - W_SUR);
+  window.onUploadProgress = m => { voice.upload(m, n); voice.progress((m.file + (m.total ? m.done / m.total : 0)) / n); written(m); };     // the temporary file is track01.wav; show the title
   const tracks = picked.map(r => ({ num: r.num, title: r.title.value.trim(), artist: r.artist.value.trim() || p.albumArtist, album: p.album }));
   const before = trackMap.size;
   const SUR_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
   if (sur) window.onSpatialProgress = m => {
     if (m.phase !== 'prepare') return;
     const f = m.step === 'smart' ? Math.max(0, Math.min(1, m.frac || 0)) : 0, name = (picked[m.file] && picked[m.file].title.value.trim()) || m.name;
+    voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + f) / m.count);
     prog.set('Stage 2 of 3: creating the surround version, track ' + (m.file + 1) + ' of ' + m.count + ': ' + name + (m.step === 'smart' ? ' (' + (SUR_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)' : ''), f, W_RIP + W_SUR * (m.file + f) / m.count);
   };
   const r = await api().cd_rip_add(current, p.letter, tracks, p.fmt, p.kbps, p.setName ? discNameFor(p.album, p.albumArtist) : '', p.cover, sur);
   prog.stop(); window.onCdProgress = null; window.onUploadProgress = null; window.onSpatialProgress = null; uploading = false;
-  if (r.cancelled) { closeSheet(); toast('Cancelled. Nothing was written.'); return; }
+  if (r.cancelled) { voice.cancel(); closeSheet(); toast('Cancelled. Nothing was written.'); return; }
   if (r.error) {
+    voice.fail();
+    logError('shown: Rip a CD: ' + r.error);
     openFloat(el('h2', { textContent: 'It didn’t finish' }), el('div', { className: 'notice warn', textContent: r.error }),
       el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
     return;
@@ -7683,6 +7951,7 @@ async function runRip(p) {
       el('div', { className: 'notice', textContent: 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.' }));
     window.onSpatialProgress = m => {
       if (m.phase !== 'store') return;
+      voice.stage('spatial'); voice.tick('spatial', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
       const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
       sprog.set('Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'),
         f, (m.n + (w ? 0.75 + 0.25 * f : 0.75 * f)) / m.count);
@@ -7713,6 +7982,7 @@ async function runRip(p) {
   if (rip.bad || rip.suspect) parts.push(el('div', { className: 'notice warn', textContent: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.' }));
   else if (rip.retries) parts.push(el('div', { className: 'notice', textContent: 'The drive had to re-read ' + rip.retries + ' time(s), but every sector was confirmed.' }));
   for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
+  voice.done(r.added, !!((surNote && surNote.warn) || rip.bad || rip.suspect || (r.notes || []).length));
   parts.push(el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
   openSheet(...parts); floatSheet(true);
 }
@@ -10433,9 +10703,12 @@ function openLyrics(note) {
       const r = await api().lyrics_save_disc(current);
       uploading = false;
       if (r.error) { openSheet(el('h2', { textContent: 'The lyrics were not saved' }), el('div', { className: 'notice warn', textContent: r.error }), el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet }))); return; }
-      lyrApply(r); toast('Lyrics saved to the disc (' + r.saved + ' track' + (r.saved === 1 ? '' : 's') + ').'); closeSheet();
+      lyrApply(r);
+      const timed = [...trackMap.values()].filter(t => t.lyrics === 'sync').length;
+      toast('Lyrics saved. The disc now holds lyrics for ' + r.saved + (r.saved === 1 ? ' track in all.' : ' tracks in all: ' + timed + ' timed, ' + (r.saved - timed) + ' text only.'), false, 8000); closeSheet();
     } });
-  openSheet(el('h2', { textContent: 'Lyrics' }),
+  const unsaved = stale && all.some(n => trackMap.get(n).lyrics && !trackMap.get(n).lyricsOnDisc);      // found but not on the disc yet: the heading says what to do
+  openSheet(el('h2', { textContent: unsaved ? 'Lyrics found: click “Save lyrics to the disc”' : 'Lyrics' }),
     el('div', { className: 'sub', textContent: 'Lyrics are found online (LRCLIB, NetEase Cloud Music and lyrics.ovh; only each track’s artist, title, album and length are sent), made by listening to the track on this PC, or loaded from an .lrc file. While a track plays here, its lines appear in the Recording box in time with the music. ' +
       (netmd ? 'A standard disc cannot hold files, so its lyrics stay on this PC.' : 'Save them to the disc to keep them with it. A recorder itself cannot show lyrics; they appear in this program.') }),
     note ? el('div', { className: 'notice', textContent: note }) : '',
@@ -10460,9 +10733,10 @@ async function lyrListen(nums) {
   const go = el('button', { className: 'primary', textContent: st.ready ? 'Start listening' : 'Download and start listening', onclick: async () => {
     try { localStorage.setItem('mdm.lyricsLang', lang.value); } catch (e) { /* not kept */ }
     uploading = true; stopPlayer();
-    const prog = liveProgress('Starting…', 5), stop = el('button', { textContent: 'Stop', onclick: () => { stop.disabled = true; api().edit_cancel(); } });
+    const prog = liveProgress('Starting…', 5, false, /^Listening to/), sayTrack = voiceLyricTracks(), stop = el('button', { textContent: 'Stop', onclick: () => { stop.disabled = true; api().edit_cancel(); } });
     openSheet(el('h2', { textContent: 'Listening for lyrics' }), prog.what, prog.bar, prog.stallBox, el('div', { className: 'row' }, stop));
     window.onEditProgress = m => {
+      sayTrack(m);
       const f = m.total ? m.done / m.total : 0, name = m.name ? ' “' + m.name + '”' : '', of = m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
       if (m.phase === 'asr_download') prog.set('Downloading ' + m.name + (m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + '… ' + Math.round(100 * f) + '%', f);
       else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count);
@@ -10497,9 +10771,10 @@ async function lyrAlign(nums, opts) {
   let langV = 'auto'; try { langV = localStorage.getItem('mdm.lyricsLang') || 'auto'; } catch (e) { /* not kept */ }
   const run = async (lang) => {
     uploading = true; stopPlayer();
-    const prog = liveProgress('Starting…', 5), stop = el('button', { textContent: 'Stop', onclick: () => { stop.disabled = true; api().edit_cancel(); } });
+    const prog = liveProgress('Starting…', 5, false, /^Listening to/), sayTrack = voiceLyricTracks(), stop = el('button', { textContent: 'Stop', onclick: () => { stop.disabled = true; api().edit_cancel(); } });
     openSheet(el('h2', { textContent: 'Fine-tuning the lyric timing' }), prog.what, prog.bar, prog.stallBox, el('div', { className: 'row' }, stop));
     window.onEditProgress = m => {
+      sayTrack(m);
       const f = m.total ? m.done / m.total : 0, name = m.name ? ' “' + m.name + '”' : '', of = m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
       if (m.phase === 'asr_download') prog.set('Downloading ' + m.name + (m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + '… ' + Math.round(100 * f) + '%', f);
       else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count);

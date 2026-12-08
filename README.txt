@@ -636,6 +636,13 @@ Disc J-Cards (a tab in the Recording box, next to Disc Stickers)
   Then an Open J-Card button appears under the disc picture in Disc Information, and the file's size is listed with the others. Replace the
   J-card on the disc and Remove from disc are in the same window.
 
+Spoken prompts (0.61.0)
+- The computer's own voice says what the program is doing: the start and steps of a job, when it finishes, questions and problems. Adding tracks, ripping a CD
+  and writing spatial audio are announced stage by stage; making lyrics by listening (and fine-tuning their timing) names each track by its title.
+- They are on to begin with, and a window says so once. In Settings, "Spoken prompts" offers Off, Finished and problems only, Include stages (the usual choice)
+  and Every track, a choice of voice and volume, "Test the voice", and a tick box for each card (problems are said even for an unticked card).
+- While music is playing only problems are said. The voices are the ones installed on the computer; with none for the chosen language, English is spoken, and Settings says so and how to add one.
+
 Lyrics (its own group, Lyrics)
 - Press Lyrics... to see the ticked tracks (or the whole disc when none is ticked), each marked Timed, Text only or None. "Find..." searches three free
   lyrics services for that track: LRCLIB (a community database of timed lyrics), NetEase Cloud Music (a very large catalogue, also timed) and lyrics.ovh
@@ -804,6 +811,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.61.0: NEW: SPOKEN PROMPTS. The computer says what the program is doing: the stages of a job, when it finishes, questions and problems. They are on to begin with; a window says so once, and Settings can turn them down or off, choose the voice and volume, and pick which cards speak. Making lyrics by listening announces each track by its title. The Lyrics window now says when found lyrics still need saving to the disc, and the saved message counts timed and text-only tracks. FIXED: an ATRAC3+ encoder crash on an unusual track ("The ATRAC3+ encoder failed: TODO") is now retried at a very slightly lower level. Errors are written to app.log with the track and format.
 - 0.60.1: HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
 - 0.60.0: NEW: Rip a CD can "Make a surround version": every ripped track also gets a pseudo Spatial 5.1 or 7.1 version (Hi-MD; Smart or Standard). NEW: drag a group by its heading to move the whole group up or down the track list. The disc picture takes its colours from the album art: tracks from their group's picture or the disc picture, and group bands likewise. Group bands keep their colours in Format view, and are shown again on discs with spatial files (inside the tracks). "How it works" help and translations updated.
 - 0.59.0: Smart surround (5.1 / 7.1 from stereo) now uses Deezer's Spleeter model (MIT licence), which also picks out the PIANO; the piano is placed mostly at the sides. It is much quicker (about a minute a track or less). The surround version now gets louder and quieter as the stereo original does, with 2 dB of headroom, so loud passages no longer sound harsher. The installers are smaller.

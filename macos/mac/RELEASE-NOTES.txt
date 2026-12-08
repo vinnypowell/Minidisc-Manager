@@ -1,3 +1,13 @@
+MiniDisc Manager for Mac - version 0.61.0
+====================================================================
+
+* NEW: spoken prompts. The computer says what the program is doing; Settings can turn them down or off, choose the voice and pick which cards speak.
+* Making lyrics by listening announces each track by its title.
+* The Lyrics window says when found lyrics still need saving to the disc, and the saved message counts timed and text-only tracks.
+* FIXED: an ATRAC3+ encoder crash on an unusual track is now retried at a very slightly lower level.
+* Errors are written to app.log with the track and format.
+
+
 MiniDisc Manager for Mac - version 0.60.1
 ====================================================================
 
