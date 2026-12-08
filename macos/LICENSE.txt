@@ -40,3 +40,5 @@ recordings you cannot replace to your PC before editing a disc. Use it at your o
 
 MiniDisc Manager is not affiliated with, authorised or endorsed by Sony or Sonos. "Sony", "MiniDisc", "Hi-MD", "NetMD", "ATRAC"
 and "Sonos" are trademarks of their owners and are used only to describe what the program works with.
+
+HMSA™ (Hi-MD Spatial Audio) is a spatial audio file format devised by Vinny Powell for MiniDisc Manager. © 2026 Vinny Powell. It carries audio encoded with Opus or WavPack, which belong to their respective authors. Hi-MD is a trademark of Sony; this format is not affiliated with or endorsed by Sony.

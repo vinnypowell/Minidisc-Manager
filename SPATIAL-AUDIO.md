@@ -43,6 +43,8 @@ Hi-MD disc
 - The index links each hidden file to its track by the track's own internal key, with the title and length as a second check. So **renaming, moving or grouping a track keeps the link**.
 - The recorder ignores both extra files, and they are placed in the disc's root folder, where the program already keeps its picture (`COVER.JPG`), lyrics (`LYRICS.TXT`) and track list (`TRACKS.CSV`).
 
+HMSA™ (Hi-MD Spatial Audio) is a spatial audio file format devised by Vinny Powell for MiniDisc Manager. © 2026 Vinny Powell. It carries audio encoded with Opus or WavPack, which belong to their respective authors. Hi-MD is a trademark of Sony; this format is not affiliated with or endorsed by Sony.
+
 ## What you need
 
 **A Hi-MD disc.** A standard (SP / LP) MiniDisc has no file area, so it cannot hold a spatial version. The option does not appear for standard discs.

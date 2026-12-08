@@ -153,6 +153,8 @@ The source of the program.
 
 ## Spatial audio (HMSA)
 
+HMSA™ (Hi-MD Spatial Audio) is a spatial audio file format devised by Vinny Powell for MiniDisc Manager. © 2026 Vinny Powell. It carries audio encoded with Opus or WavPack, which belong to their respective authors. Hi-MD is a trademark of Sony; this format is not affiliated with or endorsed by Sony.
+
 A Hi-MD disc can keep the **surround version of a track** next to its normal stereo track. The recorder plays the stereo track like any other; the surround version is a hidden file on the disc in a small format called **HMSA** (Hi-MD Spatial Audio: ordinary Opus or WavPack audio in a wrapper that keeps every channel). Only this program can read it.
 
 - **Add** a real 5.1, 7.1 or larger surround file (WAV, FLAC, MKA, AC-3 and similar) and tick *Also keep the spatial version on the disc*. Choose Compact (Opus) or Lossless (WavPack).
