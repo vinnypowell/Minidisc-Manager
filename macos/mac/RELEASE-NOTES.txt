@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.62.0
+====================================================================
+
+* NEW: an optional patch for older NetMD recorders (MZ-N710, MZ-NF810), so tracks can be sent back to the Mac like on the Hi-MD recorders. It is a Settings switch, OFF to begin with, with a warning window you must tick before it turns on: the author has not been able to try it on these recorders, so use a spare disc and fresh batteries. Only USB ID 054C:00C8 with firmware S1.x is ever patched; the patch is in the recorder's memory only and unplugging the recorder clears it.
+* NEW: "Check this recorder" on the Recorder card (for these portables and the full-size decks MDS-JB980 / JE780 / NT1) reads which firmware the recorder reports and whether the patch library covers it. It loads no patch and writes nothing, and gives a text to copy and send so support can be added.
+* The warning and the check are translated into French, German, Dutch and Spanish.
+
+
 MiniDisc Manager for Mac - version 0.61.0
 ====================================================================
 

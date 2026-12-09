@@ -2,7 +2,14 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.61.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.62.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.62.0: an optional patch for older NetMD recorders
+
+- **MZ-N710 and MZ-NF810:** many people asked for these older portable recorders to send tracks back to the PC, as the Hi-MD recorders can. It is now a Settings switch, **off to begin with**, with a warning window you must tick before it turns on. The author has not been able to try it on these recorders, so use a spare disc and fresh batteries.
+- **Locked down:** only USB ID 054C:00C8 with firmware S1.x is ever patched, and the patch lives in the recorder's memory only (nothing is written to the disc or the recorder's permanent memory; unplugging the recorder clears it).
+- **Check this recorder:** a new button on the Recorder card (for these portables and the full-size decks MDS-JB980, MDS-JE780 and MDS-NT1) reads which firmware the recorder reports and whether the patch library covers it. It loads no patch and writes nothing, and gives a text you can copy and send so support can be added.
+- The warning and the check are translated into French, German, Dutch and Spanish.
 
 ## New in 0.61.0: spoken prompts
 
@@ -79,6 +86,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.62.0:** **Optional patch for older NetMD recorders** (MZ-N710, MZ-NF810): a Settings switch, off to begin with, with a warning you must tick; untried by the author. **Check this recorder** on the Recorder card reads which firmware a recorder reports (also for the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.
 - **0.61.0:** **Spoken prompts**: the computer says what the program is doing (Settings can turn them down or off); making lyrics by listening names each track; the Lyrics window says when lyrics still need saving to the disc; an ATRAC3plus encoder crash on an unusual track is now retried.
 - **0.60.1:** HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
 - **0.60.0:** Rip a CD can **make a surround version** (pseudo Spatial 5.1 / 7.1) of every track; **drag a group by its heading** to move it with all its tracks; the disc picture takes its **colours from the album art**; group bands are back on discs with spatial files; help and translations updated.
@@ -178,7 +186,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.61.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.62.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 

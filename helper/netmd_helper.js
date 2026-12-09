@@ -167,6 +167,12 @@ const ENCODINGS = { 0x90: 'SP', 0x92: 'LP2', 0x93: 'LP4' };
 // the library has its addresses for: Hn1.000-1.200 (MZ-NH*) and Hr1.000 (MZ-RH10/RH910). Tried here on an MZ-NH700 (Hn1.100) only.
 // It lives in the recorder's RAM and patch registers (nothing is written to flash or to the disc); unplugging the recorder clears it.
 const EXPLOIT_FAMILY = /^H[nr]1\./;
+// The older Type-S NetMD portables are the second, opt-in group (Settings > "patch for older NetMD recorders"): only a firmware the library has
+// addresses for (S1.000-S1.600) AND only the USB IDs listed here. 0x00c8 = MZ-N710 / MZ-NF810 (an MZ-N710 reports S1.600). The app checks the setting
+// before it asks for the patch; this list is a second lock, so the patch can never reach any other recorder, whatever the app asks.
+const LEGACY_FAMILY = /^S1\./;
+const LEGACY_PRODUCT_IDS = new Set([0x00c8]);
+const isLegacyId = dev => !!(dev && dev.vendorId === 0x054c && LEGACY_PRODUCT_IDS.has(dev.productId));
 const FIRST_LOAD_SECTORS = Number(process.env.MDM_FIRST_LOAD || 600);   // sectors in the first read when playing (0: the library's own size)
 
 // Reads a whole track from a standard disc with the patch loaded. Returns {data, extension}: 'aea' (SP, ATRAC1) or 'wav' (LP2/LP4).
@@ -178,8 +184,9 @@ async function exploitOpen(iface) {
     const esm = await ex.ExploitStateManager.create(iface, factory, { log: (tag, text) => trace.push(tag + ': ' + text) });
     const code = esm.device.versionCode;
     const Cls = ex.getBestSuited(ex.AtracRecovery, esm.device);
-    if (!EXPLOIT_FAMILY.test(code) || !Cls) throw new Error('This recorder (firmware ' + code + ') is not one the download patch has been checked on, so the app will not use it.');
-    return { esm, Cls, trace };
+    const legacy = LEGACY_FAMILY.test(code) && isLegacyId(iface.netMd && iface.netMd.device);
+    if (!(EXPLOIT_FAMILY.test(code) || legacy) || !Cls) throw new Error('This recorder (firmware ' + code + ') is not one the download patch has been checked on, so the app will not use it.');
+    return { esm, Cls, trace, legacy };
 }
 
 // Puts the recorder back to normal commands and takes every patch out again (the permanent one stays until the recorder is unplugged).
@@ -655,8 +662,8 @@ const commands = {
     async fetch_stream({ index, out, seconds, spinWait: spinWaitArg }) {
         const iface = await openDevice();
         const T0 = Date.now(), mark = text => say({ event: 'log', ms: Date.now() - T0, text });
-        const { esm, Cls, trace } = await exploitOpen(iface);
-        await mark('patch state manager ready');
+        const { esm, Cls, trace, legacy } = await exploitOpen(iface);
+        await mark('patch state manager ready' + (legacy ? ' (older NetMD recorder: library defaults, no speed-ups)' : ''));
         let stop = false;
         process.stdin.on('data', d => { if (String(d).includes('stop')) stop = true; });
         process.stdin.resume();
@@ -678,7 +685,7 @@ const commands = {
             // there), which is nearly all of the start-up time. MDM_SPIN_WAIT (milliseconds) replaces that wait; unset, the library's own 20 s is kept.
             const spinWait = Number.isFinite(Number(spinWaitArg)) && spinWaitArg !== undefined && spinWaitArg !== null ? Number(spinWaitArg)
                 : (process.env.MDM_SPIN_WAIT === undefined || process.env.MDM_SPIN_WAIT === '' ? NaN : Number(process.env.MDM_SPIN_WAIT));
-            if (Number.isFinite(spinWait) && spinWait >= 0) {
+            if (!legacy && Number.isFinite(spinWait) && spinWait >= 0) {
                 const sleeper = await esm.require(mod('netmd-exploits').WaitForDiscToStopSpinning);
                 sleeper.wait = async () => { await new Promise(r => setTimeout(r, spinWait)); };
                 await mark('seek wait set to ' + spinWait + ' ms');
@@ -686,7 +693,7 @@ const commands = {
             // The library fills its first read buffer completely (3,455 sectors, about 220 s of audio) before it returns the first sector, which
             // is most of the wait before playback can start. Load a smaller first piece and the normal size after it; the decoded audio
             // is the same (checked byte for byte against a normal read).
-            if (FIRST_LOAD_SECTORS && exploit.sectorsPerLoad > FIRST_LOAD_SECTORS) {
+            if (!legacy && FIRST_LOAD_SECTORS && exploit.sectorsPerLoad > FIRST_LOAD_SECTORS) {
                 const normal = exploit.sectorsPerLoad, reload = exploit.reloadBuffer.bind(exploit);
                 let first = true;
                 exploit.sectorsPerLoad = FIRST_LOAD_SECTORS;
@@ -736,14 +743,37 @@ const commands = {
     },
 
     // Read-only, applies no patch: which firmware the recorder runs and whether the download firmware patch exists for it.
+    // Used by the "Check this recorder" button. Asking a recorder for its firmware is a service-mode question: a full-size deck (MDS-JB980...) has
+    // never answered it, so the wait is cut short (a deck is given 8 s) and a missing answer is a result, not a failure.
     async exploit_probe() {
         const iface = await openDevice();
         const ex = mod('netmd-exploits');
-        const factory = await iface.factory();
-        const versionCode = await netmd.getDescriptiveDeviceCode(factory);
-        const dev = { hwid: (await factory.getDeviceCode()).hwid, versionCode, isHimd: versionCode.startsWith('H') };
-        const best = ex.getBestSuited(ex.AtracRecovery, dev);
-        return { device: await iface.netMd.getDeviceName(), versionCode, hwid: dev.hwid, exploit: best ? best._name : null, allowed: EXPLOIT_FAMILY.test(versionCode) && !!best };
+        const d = iface.netMd && iface.netMd.device;
+        const out = { device: null, usbProduct: (d && d.productName) || null, usbId: d ? d.vendorId.toString(16).padStart(4, '0') + ':' + d.productId.toString(16).padStart(4, '0') : null,
+                      versionCode: null, hwid: null, answered: false, exploit: null, libraryHasIt: false, appUses: false };
+        try { out.device = await iface.netMd.getDeviceName(); } catch (e) { /* name only */ }
+        if (isDeckId(d)) iface.netMd.mdmReplyLimit = 8000;
+        let timer;
+        const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), isDeckId(d) ? 12000 : 6000); });
+        try {
+            const ask = (async () => {
+                const factory = await iface.factory();
+                const versionCode = await netmd.getDescriptiveDeviceCode(factory);
+                return { versionCode, hwid: (await factory.getDeviceCode()).hwid };
+            })();
+            ask.catch(() => { /* the race below reports it */ });
+            const got = await Promise.race([ask, limit]);
+            out.versionCode = got.versionCode; out.hwid = got.hwid; out.answered = true;
+        } catch (e) {
+            out.problem = String((e && e.message) || e).slice(0, 200);
+        } finally { clearTimeout(timer); if (isDeckId(d)) iface.netMd.mdmReplyLimit = 0; }
+        if (out.answered) {
+            const best = ex.getBestSuited(ex.AtracRecovery, { versionCode: out.versionCode, hwid: out.hwid, isHimd: out.versionCode.startsWith('H') });
+            out.exploit = best ? best._name : null;
+            out.libraryHasIt = !!best;
+            out.appUses = !!best && (EXPLOIT_FAMILY.test(out.versionCode) || (LEGACY_FAMILY.test(out.versionCode) && isLegacyId(d)));
+        }
+        return out;
     },
 
     // Remote control: the recorder plays the disc itself, through its own output. Writes nothing to the disc.

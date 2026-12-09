@@ -628,6 +628,8 @@
 <script src="lang_es_p35.js"></script>
 <script src="lang_p36.js"></script>
 <script src="lang_es_p36.js"></script>
+<script src="lang_p37.js"></script>
+<script src="lang_es_p37.js"></script>
 <script>
   (function () {                                                  // apply the saved theme before the page paints, so there is no flash
     try { var t = localStorage.getItem('theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -926,6 +928,7 @@
         <h2 class="card-title">Recorder</h2>
         <div class="rec-head"><div class="rec-head-text"><h1 id="model">-</h1><div class="sub" id="reports">-</div><div class="sub" id="fwInfo" style="white-space: pre-line"></div></div><img id="recPhoto" class="rec-photo hidden" alt=""></div>
         <div id="modelPick" class="notice hidden" style="margin-top:8px"></div>
+        <div id="recExtra" class="notice hidden" style="margin-top:8px"></div>
         <div id="recInfo" class="rec-info"><div id="recDetails" class="hidden"><div class="eyebrow">ATRAC</div><div class="sub" id="recAtrac"></div><ul class="rec-features" id="recFeatures"></ul><div class="photo-credit" id="recCredit"></div></div></div>
         <div class="clock-row">
           <div><div class="eyebrow">Clock</div><div id="clockText" style="font-weight:600">-</div></div>
@@ -1525,6 +1528,7 @@ async function load(noSync) {
     } else if (r.modelChosen) {
       mp.append(el('span', { className: 'sub', textContent: 'Model chosen by you. ' }), el('a', { href: '#', textContent: 'Not this model? Change', onclick: async e => { e.preventDefault(); await api().set_recorder_model(''); load(); } }));
     } }
+  recExtraRefresh(r);
   { const i = r.info, ph = $('recPhoto');
     ph.onerror = () => { ph.classList.add('hidden'); $('recCredit').textContent = ''; };
     ph.classList.toggle('hidden', !(i && i.photo)); if (i && i.photo) ph.src = i.photo; ph.alt = i ? 'Sony ' + i.name : '';
@@ -1642,7 +1646,7 @@ async function load(noSync) {
 const ASK_OFF_KEY = 'mdm.askMissingOff', ASK_DISCS_KEY = 'mdm.askMissingDiscs';
 const askedThisRun = new Set();
 // App settings (the Settings button): kept by the program in app-settings.json. appSettings is the page's copy; both are on until switched off.
-let appSettings = { autoWiki: true, keepCastCopies: true, castCopiesStartup: true, castCopiesAsk: 'ask', allowPatch: true, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
+let appSettings = { autoWiki: true, keepCastCopies: true, castCopiesStartup: true, castCopiesAsk: 'ask', allowPatch: true, allowOldPatch: false, spatialBinaural: true, spatialTvSurround: false, spatialTvLyrics: true, spatialTvGapless: true, spatialTvHls: true, sonosQueue: true, tvFont: 'Segoe UI', tvLyricDelay: '0.00', autoLookupCommercial: true, askMissing: true, askConvert: true, askLpToSp: true, autoAlign: false, fillArtist: true, rememberLayout: true, checkUpdates: true, suggestPopout: true };
 async function appSettingsLoad() {
   try {
     let s = await api().get_app_settings();
@@ -1653,7 +1657,7 @@ async function appSettingsLoad() {
 }
 async function appSettingSet(key, value) {
   const r = await api().set_app_setting(key, value);
-  if (r && !r.error) { appSettings = Object.assign(appSettings, r); if (key === 'rememberLayout') layoutRememberChanged(); if (key === 'suggestPopout') { popBtnRefresh(); popHintHide(false); } if (key === 'popoutOnTop') { try { api().popout_ontop(!!value); } catch (e) { /* not open */ } } if (key === 'askMissing' && value) lsWrite(ASK_OFF_KEY, '0'); if (key === 'askConvert') { lsWrite('mdm.askConvertOff', value ? '0' : '1'); convertHintRefresh(curDisc); } if (key === 'askLpToSp') lpSpHintRefresh(curDisc); if (key === 'spatialBinaural') svRefresh(); if (key === 'spatialTvSurround' || key === 'spatialTvLyrics') tvlRefresh(); if (key === 'allowPatch' && netmd) { toast('Rescanning the recorder to apply this.'); scan(); } return true; }
+  if (r && !r.error) { appSettings = Object.assign(appSettings, r); if (key === 'rememberLayout') layoutRememberChanged(); if (key === 'suggestPopout') { popBtnRefresh(); popHintHide(false); } if (key === 'popoutOnTop') { try { api().popout_ontop(!!value); } catch (e) { /* not open */ } } if (key === 'askMissing' && value) lsWrite(ASK_OFF_KEY, '0'); if (key === 'askConvert') { lsWrite('mdm.askConvertOff', value ? '0' : '1'); convertHintRefresh(curDisc); } if (key === 'askLpToSp') lpSpHintRefresh(curDisc); if (key === 'spatialBinaural') svRefresh(); if (key === 'spatialTvSurround' || key === 'spatialTvLyrics') tvlRefresh(); if ((key === 'allowPatch' || key === 'allowOldPatch') && netmd) { toast('Rescanning the recorder to apply this.'); scan(); } return true; }
   toast((r && r.error) || 'The setting could not be saved'); return false;
 }
 async function tidySpatial() {
@@ -1719,6 +1723,77 @@ async function spatialOptions(t) {                                              
     choose, fileLine, setup, el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }), rm, go));
   floatSheet(true);
 }
+// ---- Older NetMD recorders: the opt-in patch (MZ-N710 / MZ-NF810) and the read-only "Check this recorder" ------------------------------------
+// The patch for these recorders is OFF unless the user reads this window and ticks the box. A full-size deck (MDS-JB980...) is never patched: only checked.
+function openOldPatchSheet(returnTo) {
+  const back = () => { closeSheet(); if (returnTo) returnTo(); };
+  const p = t => el('div', { className: 'sub', style: 'white-space:normal;margin:6px 0', textContent: t });
+  const h = t => el('div', { style: 'font-weight:600;margin:12px 0 2px', textContent: t });
+  const li = t => el('li', { style: 'margin:3px 0', textContent: t });
+  const sure = el('input', { type: 'checkbox' });
+  const on = el('button', { className: 'primary', textContent: 'Switch it on', disabled: true, onclick: async () => {
+    if (!sure.checked) return;
+    try { api().log('Older NetMD patch: switched ON by the user after reading the warning window'); } catch (e) { /* the log is only a record */ }
+    const ok = await appSettingSet('allowOldPatch', true);
+    if (ok) toast('The patch for older NetMD recorders is on. Switch it off in Settings any time.'); back();
+  } });
+  sure.onchange = () => { on.disabled = !sure.checked; };
+  openFloat(el('h2', { textContent: 'Patch for older NetMD recorders' }),
+    el('div', { className: 'notice warn', textContent: 'Read this first. The author has not been able to try this patch on an MZ-N710, an MZ-NF810 or any other recorder of this group. You use it at your own risk.' }),
+    h('What it does'),
+    p('To send a track back to the PC, the program loads a small temporary piece of code into the recorder’s memory (RAM) over USB. It is the same technique that the Hi-MD patch uses, from the open-source netmd-exploits project. Nothing is written to the recorder’s permanent memory or to the disc, and unplugging the recorder, or taking out its batteries, clears it.'),
+    p('The patch only reads audio, so that tracks can play here and be saved, identified, split, combined or cloned. Anything you then write to the disc uses the normal write path.'),
+    h('What could go wrong'),
+    el('ul', { style: 'margin:4px 0 4px 18px;padding:0' },
+      li('The recorder may freeze or stop answering part-way through a read. Unplug the USB cable, take out the batteries (or the mains adapter) for a minute, then plug it in again.'),
+      li('A track may come back damaged or silent. The disc is not changed by that.'),
+      li('The code runs inside the recorder, so a fault in it could in theory leave the recorder unresponsive until it is reset, or damage its settings or the disc’s table of contents. This has not happened on the recorders the patch has been tried on (MZ-NH700 and MZ-NH600), but these older recorders are untried.'),
+      li('Any warranty may not cover this. Nobody, including the author, accepts responsibility for loss or damage.')),
+    h('Before you switch it on'),
+    el('ul', { style: 'margin:4px 0 4px 18px;padding:0' },
+      li('Use a spare disc, or one you have a copy of.'),
+      li('Use fresh or fully charged batteries, or the mains adapter.'),
+      li('Do not unplug the recorder or press its buttons while a track is being read.'),
+      li('Only a recorder that reports firmware S1.000 to S1.600 is ever patched (an MZ-N710 normally reports S1.600). Any other recorder is left alone.')),
+    h('If it does not work'),
+    p('Switch it off again in Settings: the recorder then behaves as it did before. Use “Check this recorder” on the Recorder card and send the result to the author, so support can be corrected.'),
+    el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start;cursor:pointer;margin-top:12px' }, sure,
+      el('span', { textContent: 'I have read this and I want to switch the patch on for older NetMD recorders.' })),
+    el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: back }), on));
+}
+function recExtraRefresh(r) {                                    // the note under the Recorder card's model line
+  const box = $('recExtra'); box.textContent = '';
+  const kids = [];
+  if (r.oldPatchModel) {
+    const on = !!appSettings.allowOldPatch;
+    kids.push(el('div', { textContent: on ? 'The experimental patch for older NetMD recorders is ON for this recorder, so it can send its audio back to this PC.'
+      : 'This recorder can send its audio back to this PC with an experimental patch. It is switched off.' }),
+      el('div', { className: 'row', style: 'margin-top:6px;flex-wrap:wrap' },
+        on ? el('button', { textContent: 'Settings…', onclick: openSettings }) : el('button', { textContent: 'Read about it and switch it on…', onclick: () => openOldPatchSheet(null) })));
+  }
+  if (r.canCheck) {
+    kids.push(el('div', { style: kids.length ? 'margin-top:8px' : '', textContent: 'Check this recorder: reads which firmware it reports and whether the patch library covers it. It loads no patch and writes nothing.' }),
+      el('div', { className: 'row', style: 'margin-top:6px;flex-wrap:wrap' }, el('button', { textContent: 'Check this recorder…', onclick: recorderCheck })));
+  }
+  box.append(...kids); box.classList.toggle('hidden', !kids.length);
+}
+async function recorderCheck() {
+  if (!await askOk('Ask this recorder which firmware it reports?\n\nNothing is written and no patch is loaded. Full-size decks do not always answer this question: if the recorder seems stuck afterwards, unplug its USB cable and plug it back in, then press rescan. This takes up to about 15 seconds.')) return;
+  toast('Asking the recorder…', false, 15000);
+  const r = await api().recorder_check(current);
+  if (r && r.error) { toast(r.error, true, 9000); return; }
+  const say = { ok: 'This recorder reports firmware ' + r.firmware + ', which the patch library covers, and the program can use the patch on it once it is switched on in Settings.',
+    library: 'This recorder reports firmware ' + r.firmware + ', and the patch library has addresses for it, but this program does not use the patch on this model. Please send the text below to the author so that support can be considered.',
+    none: 'This recorder reports firmware ' + r.firmware + ', which the patch library has no addresses for. The program will not use the patch on it. Please send the text below to the author.',
+    silent: 'The recorder did not answer the firmware question (this is common for full-size decks). Nothing was changed. Please send the text below to the author. If the recorder seems stuck, unplug its USB cable and plug it back in.' }[r.verdict] || '';
+  const ta = el('textarea', { readOnly: true, rows: 9, style: 'width:100%;box-sizing:border-box;font:12px Consolas,monospace;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px', value: r.report || '' });
+  const copy = el('button', { textContent: 'Copy', onclick: async () => {
+    ta.select();
+    try { await navigator.clipboard.writeText(ta.value); toast('Copied.'); } catch (e) { try { document.execCommand('copy'); toast('Copied.'); } catch (e2) { toast('Press Ctrl+C to copy the selected text.'); } }
+  } });
+  openFloat(el('h2', { textContent: 'Recorder check' }), el('div', { className: 'sub', style: 'white-space:normal', textContent: say }), ta,
+    el('div', { className: 'row' }, copy, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); load(); } })));
+}
 function openSettings() {
   const rows = [
     ['autoWiki', 'Look up albums on Wikipedia and Discogs automatically', 'After tracks are added or named, the program finds the Wikipedia article and the Discogs page for each album that has no link yet, which sends the album and artist names to Wikipedia and MusicBrainz. Switched off: use “Find on Wikipedia”, “Find on Discogs” or “Find all missing links” yourself.'],
@@ -1736,6 +1811,7 @@ function openSettings() {
     ['castCopiesStartup', 'Show a reminder of the saved copies when the program starts', 'When copies are saved on this PC, a window shows how much space they use and lets you delete them. Switch this off to stop it appearing at start; the copies and the question when you stop a cast are not affected.'],
     ['sonosQueue', 'Play on without a pause between tracks on a Sonos room', 'While a track plays on a Sonos room, the next one is read from the disc and handed to the room, which then moves on by itself the moment the track ends. A recording that flows from one track into the next stays gapless (the room itself decides how clean the join is; it is best with PCM and ATRAC3plus tracks). Switched off: each track is started only after the last one has ended, which leaves a pause. Used when the Play mode is Play on or Stay in group.'],
     ['allowPatch', 'Use the temporary firmware patch (MZ-NH700 and similar recorders)', 'Lets a Hi-MD recorder that holds a standard disc send its audio back to this PC, so tracks can play here, be saved, identified, split, combined or cloned. The patch is a small temporary change in the recorder’s memory (nothing is written to the disc or the recorder’s permanent memory) and unplugging the recorder clears it. Switched off: the patch is never used, and tracks without a saved copy can only be played on the recorder by remote control.'],
+    ['allowOldPatch', 'Patch for older NetMD recorders (MZ-N710, MZ-NF810): experimental', 'The same temporary patch as above, for these older portable recorders: it lets one that holds a standard disc send its audio back to this PC. The author has not been able to try it on these recorders. Switching it on shows a warning first. Switched off (the normal state): these recorders only receive audio, and tracks without a saved copy can only be played on the recorder by remote control.'],
     ['checkUpdates', 'Tell me when a new version is available', 'Once a day the program asks this project’s page on GitHub which version is the newest, and shows a small notice if yours is older. Nothing about you or your computer is sent, and nothing is downloaded or installed by itself. Help > Check for updates asks straight away.'],
     ['askMissing', 'Ask about missing details when a disc is inserted', 'When a disc has tracks without an artist, album, picture or lyrics, or has no name, a window offers to look them up. Switched off: nothing is asked; use the Identify tools when you want them. (Discs you chose "Don’t ask again" for stay ignored.)'],
     ['skipWriteCheck', 'Skip the read-back check after writing (faster)', 'Normally a spatial file, and the tracks of a Clone or of a Split that keeps the original, are read back from the disc and compared with what was sent, which takes about as long as the write itself. Switched on: that read-back is skipped. The disc’s structure and track list are still checked, and a Split that deletes the original, Convert and Replace always read back. Leave it off if you want every write proven.'],
@@ -1743,7 +1819,7 @@ function openSettings() {
     ['suggestPopout', 'Suggest the pop-out window while a track plays', 'While a track plays, the Pop out button in the player bar pulses and a small note offers to show the Visualiser, the Track time display and the lyrics in a window of their own. Switched off: no pulse and no note; the button stays in the player bar.'],
     ['askConvert', 'Suggest converting a standard disc to Hi-MD', 'When a standard (SP / LP) disc with audio is inserted in a recorder that also uses Hi-MD, a note under the Recorder card offers to convert it. Switched off: no note; Convert SP Disc to Hi-MD stays in the Disc Conversion card.'],
   ].map(([key, title, text]) => {
-    const cb = el('input', { type: 'checkbox', checked: appSettings[key] !== false, onchange: async () => { const want = cb.checked; if (!(await appSettingSet(key, want))) cb.checked = !want; } });
+    const cb = el('input', { type: 'checkbox', checked: key === 'allowOldPatch' ? !!appSettings[key] : appSettings[key] !== false, onchange: async () => { const want = cb.checked; if (key === 'allowOldPatch' && want) { cb.checked = false; openOldPatchSheet(openSettings); return; } if (!(await appSettingSet(key, want))) cb.checked = !want; } });
     return el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start;cursor:pointer' }, cb,
       el('span', {}, el('b', { textContent: title }), el('div', { className: 'meta', style: 'white-space:normal', textContent: text })));
   });

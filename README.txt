@@ -643,6 +643,24 @@ Spoken prompts (0.61.0)
   and Every track, a choice of voice and volume, "Test the voice", and a tick box for each card (problems are said even for an unticked card).
 - While music is playing only problems are said. The voices are the ones installed on the computer; with none for the chosen language, English is spoken, and Settings says so and how to add one.
 
+Older NetMD recorders: the optional patch, and "Check this recorder" (0.62.0)
+- The same temporary patch that lets a Hi-MD recorder send its audio back can also be used on the older Type-S NetMD portables the patch library
+  covers, which are asked for most: the MZ-N710 and MZ-NF810 (an MZ-N710 reports firmware S1.600; S1.000 to S1.600 are covered). It is OFF to begin with
+  and the author has not been able to try it on these recorders, so it is a switch with a warning, not an automatic feature.
+- To use it: Settings > "Patch for older NetMD recorders (MZ-N710, MZ-NF810): experimental" (or "Read about it and switch it on..." under the recorder's
+  name on the Recorder card). A window explains what the patch does, what could go wrong (the recorder may freeze and need its USB cable and batteries
+  taken out for a minute; in theory a fault could leave it unresponsive until reset, or damage its settings or the disc's table of contents), and what to do
+  beforehand (a spare disc, fresh batteries or the mains adapter, no unplugging or button presses during a read). "Switch it on" stays dimmed until
+  you tick that you have read it. The patch is in the recorder's memory only (nothing goes to the disc or the recorder's permanent memory) and
+  unplugging the recorder, or taking out its batteries, clears it. Switched off again, the recorder behaves exactly as before.
+- Two locks apply even when it is on: only these USB IDs (054C:00C8) and only a recorder that reports firmware S1.x are ever patched. Any other
+  recorder, including the full-size decks, is never patched.
+- Check this recorder (Recorder card, shown for the older portables above and for the full-size decks MDS-JB980 / MDS-JE780 / MDS-NT1): asks the recorder which
+  firmware it reports and whether the patch library has addresses for it. Nothing is written and no patch is loaded. It shows a short result and a text to
+  Copy and send to the author (model, USB ID, firmware, whether the library covers it). Full-size decks have never answered the firmware question the
+  program asks, so a "no answer" is a normal result there; the wait is cut to about ten seconds, and if the deck seems stuck afterwards, unplug its
+  USB cable and plug it back in. The decks are not patched: the check is only to find out what they report, so support can be added when it is known.
+
 Lyrics (its own group, Lyrics)
 - Press Lyrics... to see the ticked tracks (or the whole disc when none is ticked), each marked Timed, Text only or None. "Find..." searches three free
   lyrics services for that track: LRCLIB (a community database of timed lyrics), NetEase Cloud Music (a very large catalogue, also timed) and lyrics.ovh
@@ -811,6 +829,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.62.0: NEW: OPTIONAL PATCH FOR OLDER NetMD RECORDERS (MZ-N710, MZ-NF810). Many people with these recorders asked for tracks to be sent back to the PC. It is a Settings switch, off to begin with, with a warning window you must tick before it turns on: the author has not been able to try it on these recorders, so use a spare disc and fresh batteries. It only ever patches USB ID 054C:00C8 with firmware S1.x, and the patch lives in the recorder's memory only (unplugging it clears it). NEW: "Check this recorder" on the Recorder card (for these portables and the full-size decks MDS-JB980 / JE780 / NT1) reads which firmware the recorder reports and whether the patch library covers it, loads no patch and writes nothing, and gives a text to copy and send so support can be added. The warning and the check are translated into French, German, Dutch and Spanish.
 - 0.61.0: NEW: SPOKEN PROMPTS. The computer says what the program is doing: the stages of a job, when it finishes, questions and problems. They are on to begin with; a window says so once, and Settings can turn them down or off, choose the voice and volume, and pick which cards speak. Making lyrics by listening announces each track by its title. The Lyrics window now says when found lyrics still need saving to the disc, and the saved message counts timed and text-only tracks. FIXED: an ATRAC3+ encoder crash on an unusual track ("The ATRAC3+ encoder failed: TODO") is now retried at a very slightly lower level. Errors are written to app.log with the track and format.
 - 0.60.1: HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
 - 0.60.0: NEW: Rip a CD can "Make a surround version": every ripped track also gets a pseudo Spatial 5.1 or 7.1 version (Hi-MD; Smart or Standard). NEW: drag a group by its heading to move the whole group up or down the track list. The disc picture takes its colours from the album art: tracks from their group's picture or the disc picture, and group bands likewise. Group bands keep their colours in Format view, and are shown again on discs with spatial files (inside the tracks). "How it works" help and translations updated.
@@ -1035,6 +1054,9 @@ Standard MiniDiscs (NetMD)
   track has to be read back (playing, Save, Identify, Split, Combine, Clone, Convert and Recorder to recorder), with nothing to tick.
   Switched off, the patch is never used: tracks without a saved copy can only be played on the recorder by remote control, and the
   features that need to read audio back from such a recorder say so. The program rescans the recorder when the switch changes.
+- Settings switch "Patch for older NetMD recorders (MZ-N710, MZ-NF810): experimental" (0.62.0): OFF by default and untried by the author. Switching it on
+  shows a warning window with what the patch does, what could go wrong and what to do beforehand, and asks you to tick that you have read it. Once on, an
+  MZ-N710 or MZ-NF810 is treated like an MZ-NH700 (see "Older NetMD recorders: the optional patch" above). Switched off, it is never used.
 - Disc packages (Disc Extras card, "Disc Package" tab, after Copy out: "Export disc package..." and "Import package..."): a whole disc saved as ONE .mdpack file that another copy of the
   program can write to a blank disc of the same kind. Export copies the disc to this PC exactly as Clone disc does (the same read, with the
   same checks), then zips that copy together with: the disc name, track order, titles, artists, albums and groups, the disc picture, the sticker

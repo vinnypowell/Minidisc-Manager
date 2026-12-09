@@ -24,6 +24,7 @@ DEFAULTS = {
     'tvLyricDelay': '0.00',              # seconds the lyric screens on a Google TV come LATER than the track's own timing (the TV may play the sound a moment after the picture); a name list, see _choices
     'tvFont':'Segoe UI',             # the typeface of the lyric screens on a Google TV (one of lyricvideo.TV_FONTS); the only setting that is a name, not on / off
     'allowPatch': True,                # a Hi-MD recorder in standard-disc mode (MZ-NH700...) may be given the temporary firmware patch that lets it send a track back (playback, save, identify, clone...); off: never, it is played by remote control
+    'allowOldPatch': False,              # OPT-IN, default off: the same temporary patch for older Type-S NetMD portables (MZ-N710 / MZ-NF810); switched on only after the warning window in Settings; untested by the author
     'rememberLayout': True,              # the card places, sizes and hidden cards are kept between runs; off: the app always opens in the stock layout
     'checkUpdates': True,                # once a day (and on Help > Check for updates) the program asks the project's GitHub page whether a newer version exists and shows a notice
     'popoutOnTop': True,                 # the pop-out window stays in front of other windows, so a click on the main window does not hide it

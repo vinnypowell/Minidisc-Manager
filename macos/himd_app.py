@@ -77,12 +77,16 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.61.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.62.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
                               # patch, opt-in; the helper checks the exact firmware (Hn / Hr 1.x) before using it
 
+# The second, opt-in group: older Type-S NetMD portables (0x00c8 = MZ-N710 / MZ-NF810). Only used when the user has switched on
+# Settings > "patch for older NetMD recorders" (allowOldPatch) after reading its warning; the helper also checks the firmware (S1.x) and this USB ID.
+LEGACY_EXPLOIT_PIDS = {0x00c8}
+DECK_PID = 0x0081                 # MDS-JB980 / MDS-JE780 / MDS-NT1: no patch; the "Check this recorder" button only reads which firmware it reports
 MODELS = {
     0x017F: 'MZ-NH1', 0x0181: 'MZ-NH3D', 0x0183: 'MZ-NH900', 0x0185: 'MZ-NH700', 0x0187: 'MZ-NH600',
     0x01EA: 'MZ-DH10P', 0x021A: 'MZ-RH10', 0x021C: 'MZ-RH910', 0x022D: 'CMT-AH10', 0x023D: 'DS-HMD1',
@@ -233,8 +237,17 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
 
     def _exploit_possible(self, index):
         """A recorder that cannot send audio back by itself but may take the patch download (the helper checks its firmware)."""
-        pid = self._devices[int(index)].idProduct
-        return pid in EXPLOIT_PIDS and pid not in FETCH_PIDS and bool(self._app_setting('allowPatch'))
+        return self._patch_allowed(self._devices[int(index)].idProduct)
+
+    def _patch_allowed(self, pid):
+        """True when this USB ID may be given the temporary patch AND its Settings switch is on (Hi-MD recorders: allowPatch; older NetMD portables: allowOldPatch)."""
+        if pid in FETCH_PIDS:
+            return False
+        if pid in EXPLOIT_PIDS:
+            return bool(self._app_setting('allowPatch'))
+        if pid in LEGACY_EXPLOIT_PIDS:
+            return bool(self._app_setting('allowOldPatch'))
+        return False
 
     def _device_name(self, index):
         d = self._devices[index]
@@ -419,6 +432,8 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
         self._recorder_name = shown.replace('Sony ', '')               # shown on a Google TV's lyric video
         out = {'model': shown.replace('Sony ', ''), 'chooseModels': [] if chosen else opts, 'modelChosen': chosen, 'reports': 'Standard MiniDisc (NetMD)', 'revision': '-', 'firmware': d.get('firmware') or '', 'year': recorder_year(shown), 'info': self._recorder_info(shown),
                'clock': {'state': 'unreadable', 'text': 'Not available for standard discs'}, 'mode': 'netmd', 'disc': None}
+        out['oldPatchModel'] = usb_dev.idProduct in LEGACY_EXPLOIT_PIDS               # the Recorder card explains the opt-in patch for this model
+        out['canCheck'] = usb_dev.idProduct in ({DECK_PID} | LEGACY_EXPLOIT_PIDS)                               # the Recorder card offers "Check this recorder" (reads the firmware, patches nothing): the decks and the older portables
         if not d['status'].get('discPresent'):
             out['discState'] = 'none'
             return out
@@ -449,7 +464,7 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
         self._netmd_sig = '%s|%s|%s' % (d['used'], d['trackCount'], d['discTitle'])      # tells one state of the disc from another
         self._catalogue_note_netmd(d['discTitle'] or '', tracks, out.get('model', ''))
         out['canFetch'] = usb_dev.idProduct in FETCH_PIDS
-        out['canExploit'] = usb_dev.idProduct in EXPLOIT_PIDS and usb_dev.idProduct not in FETCH_PIDS and bool(self._app_setting('allowPatch'))
+        out['canExploit'] = self._patch_allowed(usb_dev.idProduct)
         out['canHimd'] = self._himd_capable(usb_dev)
         out['discState'] = 'ok'
         out['disc'] = {'title': d['discTitle'] or '', 'total': d['total'], 'free': d['left'], 'tracks': tracks,
@@ -473,6 +488,37 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
+
+    def recorder_check(self, index):
+        """Read-only "Check this recorder": asks the connected NetMD recorder which firmware it reports and whether the download patch has addresses
+        for it. Loads no patch and writes nothing. For the full-size decks (MDS-JB980...), which have never answered the firmware question, the wait is
+        short; no answer is a result too. Returns {report: text the user can copy and send, verdict: 'ok' | 'library' | 'none' | 'silent'}."""
+        try:
+            if not self._is_netmd(index):
+                return {'error': 'This check is for standard-disc (NetMD) recorders.'}
+        except (ValueError, IndexError):
+            return {'error': 'No recorder is connected.'}
+        res = self._run_helper('exploit_probe', {}, helper=NETMD_HELPER, idle_timeout=40)
+        if 'error' in res:
+            self.log('Recorder check FAILED: %s' % res['error'])
+            return {'error': res['error']}
+        r = res['result']
+        if r.get('answered'):
+            verdict = 'ok' if r.get('appUses') else 'library' if r.get('libraryHasIt') else 'none'
+        else:
+            verdict = 'silent'
+        report = '\n'.join([
+            'MiniDisc Manager %s: recorder check' % APP_VERSION,
+            'Recorder: %s' % (r.get('device') or '(no name)'),
+            'USB ID: %s' % (r.get('usbId') or '?'),
+            'USB product string: %s' % (r.get('usbProduct') or '(none)'),
+            'Firmware reported: %s' % (r.get('versionCode') if r.get('answered') else 'NO ANSWER (%s)' % (r.get('problem') or 'unknown')),
+            'Chip / hardware id: %s' % (r.get('hwid') if r.get('hwid') is not None else '?'),
+            'Download patch in the library for this firmware: %s%s' % ('yes' if r.get('libraryHasIt') else 'no', ' (%s)' % r['exploit'] if r.get('exploit') else ''),
+            'This program would use it: %s' % ('yes' if r.get('appUses') else 'no'),
+        ])
+        self.log('Recorder check: ' + report.replace('\n', ' | '))
+        return {'verdict': verdict, 'report': report, 'firmware': r.get('versionCode') if r.get('answered') else None, 'device': r.get('device')}
 
     def set_recorder_model(self, model):
         """Remembers which of the models that share the connected recorder's USB ID it is ('' forgets the choice)."""
@@ -583,7 +629,7 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
             where = ', '.join('%s %s' % (k, at[k] + 1 if k == 'file' and isinstance(at[k], int) else at[k]) for k in ('file', 'name', 'format', 'phase') if k in at)
             self.log('ERROR %s%s%s: %s' % (what, ' format ' + str(args['format']) if args.get('format') else '', ' (at %s)' % where if where else '',
                                            error or ('stopped answering' if stuck else 'no result (exit %s) %s' % (proc.returncode, ' | '.join(other[-8:])))))
-        if stuck and result is None and cmd in ('list', 'remote', 'halt'):
+        if stuck and result is None and cmd in ('list', 'remote', 'halt', 'exploit_probe'):
             return {'error': 'The recorder stopped answering, so the app stopped waiting. Unplug the USB cable, plug it back in and press rescan.'}
         if stuck and result is None:
             return {'error': 'The recorder stopped answering after %d seconds, so the operation was ended. The disc may be left half changed: '
@@ -1069,7 +1115,7 @@ def main():
     try:
         page = os.stat(os.path.join(HERE, 'ui', 'index.html'))
         stamp = '%s|%d|%d' % (APP_VERSION, page.st_size, int(page.st_mtime))
-        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p36.js', 'lang_es_p36.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
+        for extra in ('i18n.js', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p36.js', 'lang_es_p36.js', 'lang_p37.js', 'lang_es_p37.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
             ex = os.stat(os.path.join(HERE, 'ui', extra))
             stamp += '|%d|%d' % (ex.st_size, int(ex.st_mtime))
     except OSError:
