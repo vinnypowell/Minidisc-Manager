@@ -798,6 +798,12 @@ class SpatialMixin:
             victims = [t['spatial']['file']]
         if not victims:
             return {'ok': True, 'removed': 0}
+        return self._sp_remove_names(victims)
+
+    def _sp_remove_names(self, victims):
+        """WRITES TO THE DISC. Removes these spatial files and their lines in SPATIAL.JSN (the index read when the disc was loaded). Used by spatial_remove and by deleting tracks."""
+        self._sp_state()
+        entries = [dict(e) for e in self._sp_entries]
         for name in victims:
             with self._lock:
                 res = self._run_helper('spatial_remove', {'name': name, 'backupDir': os.path.join(BACKUP_DIR, 'spatial_latest')})

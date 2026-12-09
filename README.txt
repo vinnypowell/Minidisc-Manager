@@ -639,8 +639,8 @@ Disc J-Cards (a tab in the Recording box, next to Disc Stickers)
 Spoken prompts (0.61.0)
 - The computer's own voice says what the program is doing: the start and steps of a job, when it finishes, questions and problems. Adding tracks, ripping a CD
   and writing spatial audio are announced stage by stage; making lyrics by listening (and fine-tuning their timing) names each track by its title.
-- They are on to begin with, and a window says so once. In Settings, "Spoken prompts" offers Off, Finished and problems only, Include stages (the usual choice)
-  and Every track, a choice of voice and volume, "Test the voice", and a tick box for each card (problems are said even for an unticked card).
+- They are on to begin with, and a window says so once. In Settings, "Spoken prompts" offers Off, Problems only and Everything (the usual choice: the start, each step, each track as it is finished,
+  the time left in a long stage, questions, the end and problems), a choice of voice and volume, "Test the voice", and a tick box for each card (problems are said even for an unticked card).
 - While music is playing only problems are said. The voices are the ones installed on the computer; with none for the chosen language, English is spoken, and Settings says so and how to add one.
 
 Older NetMD recorders: the optional patch, and "Check this recorder" (0.62.0)
@@ -660,6 +660,17 @@ Older NetMD recorders: the optional patch, and "Check this recorder" (0.62.0)
   Copy and send to the author (model, USB ID, firmware, whether the library covers it). Full-size decks have never answered the firmware question the
   program asks, so a "no answer" is a normal result there; the wait is cut to about ten seconds, and if the deck seems stuck afterwards, unplug its
   USB cable and plug it back in. The decks are not patched: the check is only to find out what they report, so support can be added when it is known.
+
+Spoken prompts: simpler and fuller (0.64.0)
+- Three levels instead of four: Off, Problems only and Everything (the default). Settings made earlier carry over (Include stages and Every track become Everything; Finished and
+  problems only becomes Problems only). Everything says as much as possible, for every operation: the start, each step, each item as it starts in full ("Reading track 2 of 5."),
+  the time left in any long stage every 2 minutes ("About 6 minutes left in total."), questions, the end and problems.
+- Making a spatial version says what is happening to each track: making the stereo version, analysing the music, splitting it into vocals, drums, bass and the other instruments,
+  placing the parts around the room, building the surround file, encoding the spatial version. Clone and Write from a package are announced step by step too.
+- The Add window is called "Preparing the spatial audio" (and says that nothing has been written to the disc yet) while the spatial versions are made on this computer, and
+  "Writing to the disc" only once the real write begins.
+- Deleting a track from a Hi-MD disc now removes its spatial version at the same time (the delete window says so), so nothing is left behind. TIDY stays for leftovers from earlier
+  deletes, and tells you if the automatic removal ever failed.
 
 Natural voices and faster file checking (0.63.0)
 - The spoken prompts now use natural-sounding voices instead of the old robotic system voices (David, Mark, Zira). They are inside the program, work offline and send nothing
@@ -813,8 +824,8 @@ Spatial audio (HMSA): keeping the surround version of a track on a Hi-MD disc
 - Other equipment: nothing but this program can read the hidden file. "Save spatial version..." (Disc Extras, Copy out) saves the
   surround of the ticked tracks as FLAC 5.1 / 7.1 (lossless; heights are folded into 7.1), as Dolby Digital Plus 5.1 (.mp4) or as every
   channel as stored (.opus / .wv), for a home-cinema player, a media box or a receiver.
-- Looking after it: click a track's HMSA codec label to remove its spatial version. Deleting a track leaves its spatial file behind; the
-  TIDY button in the disc size line removes the unused ones. Renaming, moving and grouping keep the link. Clone copies the spatial
+- Looking after it: click a track's HMSA codec label to remove its spatial version. Deleting a track also removes its spatial file; the
+  TIDY button in the disc size line removes any left over from earlier deletes. Renaming, moving and grouping keep the link. Clone copies the spatial
   versions to the new disc, and Split cuts the spatial version at the same places, so each new part gets its own (WavPack parts are cut
   sample-exactly; Opus parts are cut without re-encoding). Fade & level and Combine do not carry it across; Convert starts from a
   standard disc, which cannot hold one. The Codec column reads, for example, HMSA Lossless 5.1 or HMSA Opus 7.1.4, and the disc's
@@ -839,6 +850,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.64.0: MORE AND SIMPLER SPOKEN PROMPTS: three levels (Off, Problems only, Everything; earlier settings carry over); Everything announces every operation step by step, each item in full ("Reading track 2 of 5"), the time left every 2 minutes in any long stage, and each step of making a spatial version (stereo version, analysing, splitting into vocals, drums, bass and the rest, placing the parts, encoding). Clone is announced too. The Add window says "Preparing the spatial audio" (nothing written yet) until the real write starts. Deleting a track now also removes its spatial version from the disc, so nothing is left for TIDY.
 - 0.63.0: NEW: NATURAL VOICES for the spoken prompts: eleven free offline Piper voices in English, French, German, Dutch and Spanish are built in (Jenny is the English default), with credits and licences shown in Settings; the system voice remains as a fallback. FASTER: adding tracks no longer reads every whole file to check it, so a long album on a network drive is checked in seconds instead of minutes. The program is larger because the voices are included.
 - 0.62.0: NEW: OPTIONAL PATCH FOR OLDER NetMD RECORDERS (MZ-N710, MZ-NF810). Many people with these recorders asked for tracks to be sent back to the PC. It is a Settings switch, off to begin with, with a warning window you must tick before it turns on: the author has not been able to try it on these recorders, so use a spare disc and fresh batteries. It only ever patches USB ID 054C:00C8 with firmware S1.x, and the patch lives in the recorder's memory only (unplugging it clears it). NEW: "Check this recorder" on the Recorder card (for these portables and the full-size decks MDS-JB980 / JE780 / NT1) reads which firmware the recorder reports and whether the patch library covers it, loads no patch and writes nothing, and gives a text to copy and send so support can be added. The warning and the check are translated into French, German, Dutch and Spanish.
 - 0.61.0: NEW: SPOKEN PROMPTS. The computer says what the program is doing: the stages of a job, when it finishes, questions and problems. They are on to begin with; a window says so once, and Settings can turn them down or off, choose the voice and volume, and pick which cards speak. Making lyrics by listening announces each track by its title. The Lyrics window now says when found lyrics still need saving to the disc, and the saved message counts timed and text-only tracks. FIXED: an ATRAC3+ encoder crash on an unusual track ("The ATRAC3+ encoder failed: TODO") is now retried at a very slightly lower level. Errors are written to app.log with the track and format.

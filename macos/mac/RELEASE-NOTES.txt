@@ -1,3 +1,11 @@
+MiniDisc Manager for Mac - version 0.64.0
+====================================================================
+
+* MORE AND SIMPLER SPOKEN PROMPTS: three levels (Off, Problems only, Everything; earlier settings carry over). Everything announces every operation step by step, each item in full ("Reading track 2 of 5"), the time left every 2 minutes in any long stage, and each step of making a spatial version (stereo version, analysing, splitting into vocals, drums, bass and the rest, placing the parts, encoding). Clone is announced too.
+* The Add window says "Preparing the spatial audio" (nothing written yet) until the real write starts.
+* Deleting a track now also removes its spatial version from the disc, so nothing is left for TIDY.
+
+
 MiniDisc Manager for Mac - version 0.63.0
 ====================================================================
 

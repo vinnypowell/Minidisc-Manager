@@ -625,6 +625,8 @@
 <script src="lang_es_p35.js"></script>
 <script src="lang_p36.js"></script>
 <script src="lang_es_p36.js"></script>
+<script src="lang_p38.js"></script>
+<script src="lang_es_p38.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -1177,6 +1179,7 @@ function liveProgress(first, stallMins, writing, unsaid) {
       : s >= 5 ? '  ·  ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' so far' : '';              // otherwise the time taken, so a step with no percentage still shows it is alive
     if (overall > 0) tail += '  ·  all tracks: ' + Math.round(100 * overall) + '% done' + (all >= 5 ? ', about ' + span(all) + ' left (around ' + new Date(Date.now() + all * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ')' : '');
     what.textContent = text + tail;
+    if (watch.time) watch.time(all > 0 ? all : left, all > 0);                                   // spoken: the time left, every 2 minutes
   };
   const timer = setInterval(() => {
     if (!what.isConnected && Date.now() - t0 > 2000) { clearInterval(timer); return; }
@@ -1196,11 +1199,12 @@ function liveProgress(first, stallMins, writing, unsaid) {
 // problems are said. Adding tracks and ripping a CD have their own wording (voiceJob); everything else is spoken from the shared pieces: window
 // headings, progress bars, messages, questions and error windows.
 const VOICE_LANGS = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', nl: 'nl-NL', es: 'es-ES' };
-const VOICE_RANK = { off: 0, results: 1, stages: 2, track: 3 };
+const VOICE_RANK = { off: 0, problems: 0, all: 3, results: 1, stages: 2, track: 3 };      // what the chosen level allows (off / problems: only problems; all: everything) against what a message needs (results < stages < track)
+const voiceLevelOf = v => ({ off: 'off', problems: 'problems', all: 'all', results: 'problems', stages: 'all', track: 'all' })[v] || 'all';      // the earlier four levels become the three
 const VOICE_CARDS = [['record', 'Recording'], ['mgmt', 'Disc Management'], ['convert', 'Disc Conversion'], ['extras', 'Disc Extras'], ['lyrics', 'Lyrics'], ['tracks', 'Tracks'], ['rec', 'Recorder'], ['other', 'Everything else']];
 const voiceRead = (k, other) => { try { const v = localStorage.getItem('mdm.voice' + k); return v === null ? other : v; } catch (e) { return other; } };
 const voiceKeep = (k, v) => { try { localStorage.setItem('mdm.voice' + k, v); } catch (e) { /* no storage */ } };
-const voiceLevel = () => window.speechSynthesis ? voiceRead('Level', 'stages') : 'off';
+const voiceLevel = () => window.speechSynthesis ? voiceLevelOf(voiceRead('Level', 'all')) : 'off';
 const voiceCardsOff = () => voiceRead('CardsOff', '').split(',').filter(Boolean);
 const voiceLang = () => (window.I18N && I18N.get()) || 'en';
 const voicesFor = lang => window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang)) : [];
@@ -1320,16 +1324,33 @@ function voiceToast(text, isError) { if (!voiceQuiet()) voiceOnce(text, { min: '
 function voiceProblem(title) { if (!voiceQuiet()) { voiceAfterProgress = false; voiceOnce(title, { problem: true }); say('Please check the screen.', null, { force: voiceLevel() !== 'off' }); } }
 function voiceQuestion(text) { if (!voiceQuiet()) voiceOnce(String(text || '').split('\n')[0], { min: 'results' }); }
 function voiceWatch(unsaid) {                                                    // one per progress bar: each new step once, and (every track) each number finished
-  const said = new Set(), card = voiceCard;
-  let count = 0;
-  return text => {
+  const said = new Set(), card = voiceCard, begun = Date.now();
+  let count = 0, lastTold = 0, lastCounted = -1;
+  const watch = text => {
     voiceAfterProgress = true;
     if (voiceNow) return;
     const plain = String(text || '').replace(/^Stage \d+ of \d+: /, ''), m = /(\d+) of (\d+)\b(?! ?[KMG]B)/.exec(plain);
+    const cm = /^(.*?)\b(track|file|part)\s+(\d+) of (\d+)$/i.exec(plain.split(/ — |: | \(|, |\s{2,}| · /)[0].replace(/\s*\d+(\.\d+)?\s*%.*$/, '').replace(/[“"].*$/, '').trim());
+    if (cm) {                                                                    // "Reading track 3 of 12": said in full as each one starts, instead of a bare "Reading"
+      if (Number(cm[3]) !== lastCounted) {
+        lastCounted = Number(cm[3]);
+        const verb = cm[1].trim().replace(/^./, c => c.toUpperCase());
+        say(verb ? verb + ' ' + cm[2].toLowerCase() + ' {n} of {m}.' : 'Track {n} of {m}.', { n: cm[3], m: cm[4] }, { min: 'track', kind: 'track', card });
+      }
+      return;
+    }
     const step = plain.split(/ — |: | \(|, |\s{2,}| · /)[0].replace(/\s*\d+(\.\d+)?\s*%.*$/, '').replace(/\s*(\b(track|file|part)\b)?\s*\d+ of \d+.*$/i, '').replace(/[“"].*$/, '').trim();
     if (step && !/^starting/i.test(step) && !(unsaid && unsaid.test(step)) && !said.has(step)) { said.add(step); voiceOnce(step, { min: 'stages', card }); }
     if (m) { const n = Number(m[1]); if (count && n > count) say('Done {n} of {m}.', { n: count, m: m[2] }, { min: 'track', kind: 'track', card }); count = n; }
   };
+  watch.time = (secs, whole) => {                                                // the time left, said once there is a steady estimate and then every 2 minutes (adding / ripping say their own)
+    const now = Date.now();
+    if (voiceNow || !(secs >= 75) || now - begun < 60000 || (lastTold && now - lastTold < 120000)) return;
+    lastTold = now;
+    const minutes = Math.round(secs / 60);
+    say(whole ? (minutes <= 1 ? 'About one minute left in total.' : 'About {n} minutes left in total.') : (minutes <= 1 ? 'About one minute left in this stage.' : 'About {n} minutes left in this stage.'), { n: minutes }, { min: 'stages', card });
+  };
+  return watch;
 }
 // Lyrics jobs that listen: each track is announced once, with its title.
 function voiceLyricTracks() {
@@ -1342,10 +1363,15 @@ function voiceLyricTracks() {
   };
 }
 const VOICE_STAGES = { reading: 'Reading the CD.', surround: 'Now creating the surround versions.', writing: 'Now writing to the disc.', spatial: 'Now writing the spatial audio.' };
+const VOICE_STEPS = {                                                        // what is being done to one track while its spatial version is made (spoken at the "Every track" level)
+  stereo: 'Track {n}: making the stereo version.', spatial: 'Track {n}: creating the spatial version.',
+  'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into vocals, drums, bass and the other instruments.',
+  'smart-placing': 'Track {n}: placing the parts around the room.', 'smart-writing': 'Track {n}: building the surround file.', 'encode-spatial': 'Track {n}: encoding the spatial version.' };
 const VOICE_TRACKS = { reading: 'Read {n} of {m}.', surround: 'Surround {n} of {m} done.', encode: 'Encoded {n} of {m}.', writing: 'Written {n} of {m}.', spatial: 'Spatial {n} of {m} written.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
   const card = voiceCard, current = {};
-  let stage = '', since = Date.now(), told = false, over = false, encoding = null;
+  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null;
+  const steps = {};                                                          // per track: which steps of its spatial version have been said
   voiceStop();
   const track = (kind, i, m) => say(VOICE_TRACKS[kind], { n: i + 1, m }, { min: 'track', kind: 'track', card });
   const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m); delete current[kind]; } };
@@ -1354,7 +1380,7 @@ function voiceJob() {                                                        // 
     stage(name) {
       if (over || name === stage) return;
       if (stage) complete(stage);                                            // the last track of the stage before
-      stage = name; since = Date.now(); told = false;
+      stage = name; since = Date.now(); lastTold = 0;
       say(VOICE_STAGES[name], null, { min: 'stages', card });
     },
     tick(kind, i, m) {                                                       // work on item i (from 0) of m: the one before it is finished
@@ -1369,12 +1395,25 @@ function voiceJob() {                                                        // 
       if (msg.event === 'encoding' || msg.event === 'encodeProgress') { if (msg.format !== 'pcm' && msg.format !== 'decode') encoding = msg.file; return; }
       if (encoding === msg.file) { encoding = null; track('encode', msg.file, m); }
     },
-    progress(f) {                                                            // how far the stage has got (0 to 1): once, if a very long time is left
-      const spent = Date.now() - since;
-      if (over || told || spent < 60000 || !(f > 0.08)) return;
+    step(m, smart) {                                                         // a step of the spatial preparation of track m.file (from 0): said once per track and step
+      if (over) return;
+      const st = steps[m.file] = steps[m.file] || { smart: false, said: {} };
+      let key = m.step === 'smart' ? 'smart-' + (m.detail || '') : m.step;
+      if (m.step === 'smart') st.smart = true;
+      else if (m.step === 'spatial' && st.smart) key = 'encode-spatial';       // the spatial file is made after the parts are placed
+      else if (m.step === 'spatial' && smart) return;                          // Smart: the steps below say it better
+      if (st.said[key] || !VOICE_STEPS[key]) return;
+      st.said[key] = true;
+      say(VOICE_STEPS[key], { n: m.file + 1 }, { min: 'track', kind: 'track', card });
+    },
+    progress(f) {                                                            // how far the stage has got (0 to 1): the time left is said once the stage is known to be long, then again every 2 minutes
+      const now = Date.now(), spent = now - since;
+      if (over || spent < 60000 || !(f > 0.08)) return;
+      if (lastTold && now - lastTold < 120000) return;
       const minutes = Math.round(spent * (1 - f) / f / 60000);
-      told = true;
-      if (minutes >= 4) say('About {n} minutes left in this stage.', { n: minutes }, { min: 'stages', card });
+      if (minutes < (lastTold ? 1 : 3)) return;                              // a short stage is not announced; the last minute is, once it is being counted
+      lastTold = now;
+      say(minutes === 1 ? 'About one minute left in this stage.' : 'About {n} minutes left in this stage.', { n: minutes }, { min: 'stages', card });
     },
     done(added, check) {
       if (over) return;
@@ -1393,7 +1432,7 @@ function voiceJob() {                                                        // 
 function voiceSettingsRow() {
   if (!window.speechSynthesis) return '';
   const level = el('select', { onchange: () => { voiceKeep('Level', level.value); paint(); } },
-    ...[['off', 'Off'], ['results', 'Finished and problems only'], ['stages', 'Include stages'], ['track', 'Every track']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === voiceLevel() })));
+    ...[['off', 'Off'], ['problems', 'Problems only'], ['all', 'Everything']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === voiceLevel() })));
   const voiceSel = el('select', { onchange: () => voiceKeep('Name-' + voiceLang(), voiceSel.value), style: 'max-width:260px' });
   const voiceLabel = el('span', { className: 'meta', textContent: 'Voice' });
   const volume = el('input', { type: 'range', min: '0.1', max: '1', step: '0.1', value: voiceRead('Volume', '1'), onchange: () => voiceKeep('Volume', volume.value) });
@@ -1703,7 +1742,7 @@ async function appSettingSet(key, value) {
   toast((r && r.error) || 'The setting could not be saved'); return false;
 }
 async function tidySpatial() {
-  if (!await askOk('Remove the spatial files on this disc that no track uses any more? (A track that was deleted leaves its spatial file behind.) Do not unplug the recorder.')) return;
+  if (!await askOk('Remove the spatial files on this disc that no track uses any more? (They are left over from tracks deleted earlier.) Do not unplug the recorder.')) return;
   const r = await api().spatial_remove(current, null);
   if (r.error) { toast(r.error, true, 8000); return; }
   toast(r.removed ? 'Removed ' + r.removed + ' unused spatial ' + (r.removed === 1 ? 'file' : 'files') + '.' : 'Nothing to remove.'); scan();
@@ -4922,14 +4961,13 @@ const helpText = () => ({
     ['Choosing how much', [
       'Open Settings and look for “Spoken prompts”. The prompts are on to begin with.',
       '• Off: nothing is said.',
-      '• Finished and problems only: the end of a job, questions and problems.',
-      '• Include stages (the usual choice): also the start and each step.',
-      '• Every track: also each track as it is finished.',
+      '• Problems only: only problems are said.',
+      '• Everything (the usual choice): the start, each step of a job, each track as it is finished, the time left in a long stage, questions, the end and problems.',
       '• You can pick the voice and its volume, try it with “Test the voice”, and untick any card you do not want to hear from. Problems are still said.',
       '• While music is playing only problems are said.',
     ]],
     ['Good to know', [
-      '• The voices are the ones installed on your computer. If there is none for the chosen language, English is spoken.',
+      '• The voices are built into the program: natural-sounding voices for English, French, German, Dutch and Spanish (pick one in Settings). If a language has none, the voices installed on your computer are used.',
     ]],
   ]],
   lyrics: ['Lyrics', [
@@ -5146,7 +5184,7 @@ const helpText = () => ({
     ]],
     ['Looking after it', [
       '• Click a track’s HMSA codec to remove its spatial version and free the room.',
-      '• Deleting a track leaves its spatial file behind; the TIDY button in the disc size line removes the unused ones.',
+      '• Deleting a track also removes its spatial file; the TIDY button in the disc size line removes any left over from earlier deletes.',
       '• Renaming, moving and grouping keep the link. Clone, Split and Recorder to recorder carry the spatial version across (a split track gets a spatial version for each part). Fade & level and Combine do not; Convert starts from a standard disc, which cannot hold one.',
       '• The Channels button in the player bar sets the volume of each channel (-12 to +6 dB) for the headphone mix and for the sound sent to a Google TV.',
     ]],
@@ -6359,10 +6397,12 @@ $('del').addEventListener('click', async () => {
   go.onclick = () => runDelete(nums);
   const secure = nums.filter(n => trackMap.get(n).secure);       // PCM / ATRAC, including the recorder's own recordings
   const sure = el('input', { type: 'checkbox', onchange: () => { go.disabled = !sure.checked; } });
+  const withSp = netmd ? [] : nums.filter(n => trackMap.get(n).spatial);                  // their spatial versions are removed with them
   const parts = [el('h2', { textContent: 'Delete from the disc?' }), list,
     el('div', { className: 'notice', textContent: r.result.netmd
       ? 'This frees ' + len(r.result.freedSeconds) + ' of audio. The tracks after it move up. A standard disc has no way to rehearse this first, so the app can only check the track list afterwards.'
       : 'This frees about ' + fmtSize(Math.max(r.result.freedBytes, 0)) + '. The tracks after it move up; their audio is unchanged and the app checks that after the delete.' }),
+    ...(withSp.length ? [el('div', { className: 'notice', textContent: withSp.length === 1 && nums.length === 1 ? 'The spatial version of this track is removed from the disc with it.' : withSp.length + ' of these tracks have a spatial version, which is removed from the disc with them.' })] : []),
     el('div', { className: 'notice warn', textContent: 'The audio is removed from the disc for good and cannot be undone. After a delete, “Undo last change” can no longer restore earlier renames.' })];
   if (secure.length) {
     go.disabled = true;
@@ -6385,7 +6425,7 @@ async function runDelete(nums) {
       el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet })));
     return;
   }
-  closeSheet(); toast('Deleted ' + r.deleted + (r.deleted === 1 ? ' track' : ' tracks') + ', freed ' + (r.netmd ? len(r.freedSeconds) : fmtSize(Math.max(r.freed, 0))) + (r.groupsNote ? '. ' + r.groupsNote : ''), !!r.groupsNote, r.groupsNote ? 9000 : 0); scan();
+  closeSheet(); toast('Deleted ' + r.deleted + (r.deleted === 1 ? ' track' : ' tracks') + ', freed ' + (r.netmd ? len(r.freedSeconds) : fmtSize(Math.max(r.freed, 0))) + (r.groupsNote ? '. ' + r.groupsNote : '') + (r.spatialNote ? '. ' + r.spatialNote : ''), !!(r.groupsNote || r.spatialNote), (r.groupsNote || r.spatialNote) ? 9000 : 0); scan();
 }
 
 // ---- Formatting a disc -----------------------------------------------------
@@ -7150,10 +7190,12 @@ async function cloneWrite() {
     el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window until it finishes. The copy on this PC is deleted only after the new disc has been read back and matched.' }));
   if (netmdW) sheet.append(el('div', { className: 'notice', textContent: 'Standard discs are written at about the speed of playing, so this can take a long time for a full disc. The recorder’s display shows it is receiving audio.' }));
   const t0 = Date.now(); let frac = 0, curKey = '';
+  const vwatch = voiceWatch();                                                  // spoken: each step, each track finished, the time left
   const fmtT = ms => { const sec = Math.max(0, Math.round(ms / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
   const tick = () => {
     const el1 = Date.now() - t0;
     timing.textContent = 'Time so far: ' + fmtT(el1) + (frac > .06 && el1 > 20000 ? ' · About ' + fmtT(el1 / frac * (1 - frac)) + ' left (a rough guess)' : '');
+    if (frac > .06 && el1 > 20000) vwatch.time(el1 / frac * (1 - frac) / 1000, true);
   };
   tick(); const timer = setInterval(tick, 1000);
   cloneWriteStop = () => clearInterval(timer);
@@ -7163,7 +7205,7 @@ async function cloneWrite() {
   };
   window.onCloneProgress = m => {
     const k = key(m); if (!span[k]) return;
-    if (k !== curKey) { curKey = k; mark(k); }
+    if (k !== curKey) { curKey = k; mark(k); say(steps.find(x => x[0] === k)[1] + '.', null, { min: 'stages' }); }
     const sub = m.total ? Math.min(1, m.done / m.total) : 0;
     const within = (k === 'writing' || k === 'verifying') && m.count ? ((m.n || 0) + sub) / m.count : sub;
     frac = Math.max(frac, span[k][0] + (span[k][1] - span[k][0]) * Math.min(1, within));
@@ -7174,6 +7216,7 @@ async function cloneWrite() {
     if (k === 'writing' && m.name !== 'spatial audio') now.textContent = 'Writing track ' + ((m.n || 0) + 1) + ' of ' + m.count + ': “' + (m.name || '') + '”' + (m.total ? ' (' + mb(m.done) + ' of ' + mb(m.total) + ')' : '');
     else if (k === 'verifying') now.textContent = 'Checking track ' + ((m.n || 0) + 1) + ' of ' + m.count + ': “' + (m.name || '') + '”';
     else now.textContent = steps.find(x => x[0] === k)[1] + '…';
+    if (k === 'writing' || k === 'verifying') vwatch(now.textContent);                       // “Done n of m” as each track finishes
   };
   const r = await api().clone_write(current);
   window.onCloneProgress = null; uploading = false; if (cloneWriteStop) { cloneWriteStop(); cloneWriteStop = null; }
@@ -7735,8 +7778,10 @@ async function startAdd(paths, meta, opts) {                                  //
 }async function runUpload(rows, format, kbps, { spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
   uploading = true; stopPlayer();
   const prog = liveProgress('Starting…', 6, true), voice = voiceJob();
-  openFloat(el('h2', { textContent: 'Writing to the disc' }), prog.what, prog.bar, prog.stallBox,
-    el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window until it finishes.' }));
+  const WRITING_NOTE = 'Do not unplug the recorder or close this window until it finishes.';
+  const head = el('h2', { textContent: spatial ? 'Preparing the spatial audio' : 'Writing to the disc' });          // with spatial versions the first part is work on this computer: nothing is written to the disc yet
+  const headNote = el('div', { className: 'notice warn', textContent: spatial ? 'Working on this computer. Nothing has been written to the disc yet.' : WRITING_NOTE });
+  openFloat(head, prog.what, prog.bar, prog.stallBox, headNote);
   window.onUploadProgress = m => {                                              // no percentage (converting, encoding): the bar sweeps; the time so far keeps counting
     voice.upload(m, rows.length); voice.progress((m.file + (m.total ? m.done / m.total : m.frac || 0)) / rows.length);
     if (m.event === 'encodeProgress') {                                           // the ATRAC3+ encoder: how far it has got, then the check that the result does not clip
@@ -7759,7 +7804,7 @@ async function startAdd(paths, meta, opts) {                                  //
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
     const SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
     window.onSpatialProgress = m => { if (m.phase !== 'prepare') return;
-      voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count);
+      voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count); voice.step(m, !!(spatial.up && spatial.up.method === 'smart'));
       if (m.step === 'smart') { const f = Math.max(0, Math.min(1, m.frac || 0)); prog.set('Creating the Spatial version: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + ' (' + (SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)…', f, (m.file + f) / m.count); return; }
       prog.set('Preparing the spatial audio: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + (m.step === 'stereo' ? ' (the stereo version)' : ' (the spatial version)') + '…', 0); };
     const pr = await api().spatial_prepare(spRows.map(x => ({ path: x.f.path, layout: spatial.layouts[x.f.path] || '', title: nameOf(x), upmix: !spatial.info[x.f.path] && spatial.up ? spatial.up.mode : '', rear_db: spatial.up ? spatial.up.rear : 'auto', method: spatial.up ? spatial.up.method : 'standard' })), spatial.codec, spatial.quality);
@@ -7768,6 +7813,7 @@ async function startAdd(paths, meta, opts) {                                  //
     spToken = pr.token; spRows.forEach((x, i) => { spPaths[x.f.path] = pr.files[i].path; });
     spUpNote = spRows.map((x, i) => pr.files[i].upmix ? nameOf(x) + (pr.files[i].upmix.smart ? ' (Smart)' : ' (rear channels ' + (pr.files[i].upmix.rear_db > 0 ? '+' : '') + pr.files[i].upmix.rear_db + ' dB' + (pr.files[i].upmix.gap_db === null ? ', nearly mono: little to put in the rear' : '') + ')') : '').filter(Boolean).join(', ');
   }
+  head.textContent = 'Writing to the disc'; headNote.textContent = WRITING_NOTE; prog.set('Starting to write to the disc…', 0);
   const r = await api().upload(rows.map(x => ({ path: spPaths[x.f.path] || x.f.path, title: nameOf(x), artist: x.artist.value.trim(), album: albumAll || x.f.album })), format || 'sp', kbps || 192);
   prog.stop(); uploading = false; window.onUploadProgress = null;
   if (spToken && r.error) api().spatial_discard(spToken);
@@ -8036,7 +8082,7 @@ async function runRip(p) {
   if (sur) window.onSpatialProgress = m => {
     if (m.phase !== 'prepare') return;
     const f = m.step === 'smart' ? Math.max(0, Math.min(1, m.frac || 0)) : 0, name = (picked[m.file] && picked[m.file].title.value.trim()) || m.name;
-    voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + f) / m.count);
+    voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + f) / m.count); voice.step(m, sur.method === 'smart');
     prog.set('Stage 2 of 3: creating the surround version, track ' + (m.file + 1) + ' of ' + m.count + ': ' + name + (m.step === 'smart' ? ' (' + (SUR_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)' : ''), f, W_RIP + W_SUR * (m.file + f) / m.count);
   };
   const r = await api().cd_rip_add(current, p.letter, tracks, p.fmt, p.kbps, p.setName ? discNameFor(p.album, p.albumArtist) : '', p.cover, sur);

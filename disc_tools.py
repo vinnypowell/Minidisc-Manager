@@ -85,6 +85,31 @@ class DiscToolsMixin:
         return {'ok': True, 'deleted': len(numbers), 'freed': 0, 'freedSeconds': freed, 'netmd': True}
 
     def delete_tracks(self, index, numbers):
+        """WRITES TO THE DISC. numbers are 1-based track numbers. Verified by reading the disc back. A Hi-MD track's spatial version (the hidden SPnnnnnn.HMS file and its line in
+        SPATIAL.JSN) is removed with it, so nothing is left behind for Tidy. Returns the usual result plus spatialRemoved (how many) and spatialNote (if that part failed)."""
+        try:
+            nums = sorted({int(n) for n in numbers})
+        except (TypeError, ValueError):
+            nums = []
+        victims = []
+        if not self._is_netmd(index):
+            victims = [t['spatial']['file'] for t in (self._tracks or []) if t.get('number') in nums and t.get('spatial')]
+        res = self._delete_tracks_core(index, numbers)
+        if victims and isinstance(res, dict) and res.get('ok'):
+            r = {}
+            for attempt in range(2):                          # the recorder can still be busy for a moment after the delete
+                time.sleep(2.5 if attempt == 0 else 4)
+                r = self._sp_remove_names(victims)
+                if 'error' not in r:
+                    break
+            if 'error' in r:
+                res['spatialNote'] = 'The tracks were deleted, but their spatial versions could not be removed (%s). Press TIDY to remove them.' % r['error']
+                self.log('Delete: spatial versions not removed: %s' % r['error'])
+            else:
+                res['spatialRemoved'] = r.get('removed', 0)
+        return res
+
+    def _delete_tracks_core(self, index, numbers):
         """WRITES TO THE DISC. numbers are 1-based track numbers. Verified by reading the disc back."""
         numbers = sorted({int(n) for n in numbers})
         if self._is_netmd(index):

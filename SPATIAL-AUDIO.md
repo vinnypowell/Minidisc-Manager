@@ -172,7 +172,7 @@ Files are named `NN - Title (surround).ext` and carry the title, artist, album a
 
 - **Disc size line.** The *Spatial (HMSA)* figure shows how much room the spatial files use.
 - **Remove one.** Click the blue **HMSA** in a track's Codec column and confirm. Its hidden file is deleted and the room freed. The stereo track stays.
-- **Deleting a track leaves its hidden file behind.** A **TIDY** button then appears in the disc size line; it removes spatial files that no track uses any more.
+- **Deleting a track also removes its hidden file.** A **TIDY** button appears in the disc size line only if some are left over; it removes spatial files that no track uses any more.
 - **Renaming, moving and grouping** a track keep its spatial version. **Clone** copies each track's spatial file to the new disc along with the track (the file is copied exactly as stored, then its size is checked on the new disc). **Split** cuts the spatial file at the same places as the stereo track, so every part gets its own spatial version: lossless (WavPack) parts are cut sample-exactly, Opus parts are cut without re-encoding, so there is no further quality loss (the first 80 ms of an Opus part may sound very slightly different). If the spatial file cannot be cut, the split still happens and the result says so. Deleting the original after a split leaves its spatial file behind; TIDY removes it. **Fade & level and Combine** do not carry the spatial version across, and **Convert** starts from a standard disc, which cannot hold one.
 - **Copy first.** As with any writing, copy recordings you cannot replace to your PC before editing a disc.
 

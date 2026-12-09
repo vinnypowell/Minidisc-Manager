@@ -2,7 +2,15 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.63.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.64.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.64.0: simpler, fuller spoken prompts
+
+- **Three levels:** Off, Problems only and Everything (the default). Settings you made earlier carry over.
+- **Everything says as much as possible, for every operation:** the start, each step, each item as it starts in full ("Reading track 2 of 5."), the time left in any long stage every 2 minutes, questions, the end and problems. Clone and Write from a package are announced step by step too.
+- **Spatial versions explain themselves:** making the stereo version, analysing the music, splitting it into vocals, drums, bass and the other instruments, placing the parts around the room, building the surround file, encoding the spatial version.
+- **A truer window title:** the Add window says "Preparing the spatial audio" (and that nothing has been written yet) while the spatial versions are made on the computer, and "Writing to the disc" only once the real write begins.
+- **Deleting a track also removes its spatial version** from a Hi-MD disc, so nothing is left behind. The TIDY button is still there for leftovers from earlier deletes, and tells you if the automatic removal ever fails.
 
 ## New in 0.63.0: natural voices, and faster file checking
 
@@ -93,6 +101,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.64.0:** **Simpler, fuller spoken prompts** (Off, Problems only, Everything; every operation announced step by step, each item in full, time left every 2 minutes); the Add window says "Preparing the spatial audio" until the real write begins; deleting a track also removes its spatial version.
 - **0.63.0:** **Natural voices** for the spoken prompts (eleven free offline voices in five languages, built in; credits in Settings); adding tracks is checked in seconds instead of minutes on a network drive.
 - **0.62.0:** **Optional patch for older NetMD recorders** (MZ-N710, MZ-NF810): a Settings switch, off to begin with, with a warning you must tick; untried by the author. **Check this recorder** on the Recorder card reads which firmware a recorder reports (also for the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.
 - **0.61.0:** **Spoken prompts**: the computer says what the program is doing (Settings can turn them down or off); making lyrics by listening names each track; the Lyrics window says when lyrics still need saving to the disc; an ATRAC3plus encoder crash on an unusual track is now retried.
@@ -194,7 +203,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.63.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.64.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 
