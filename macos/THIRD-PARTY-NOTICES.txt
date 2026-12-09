@@ -203,6 +203,16 @@ Whisper "small" model      MIT   OpenAI's Whisper speech model in the ggml forma
 These are not part of the installer. They run on this PC and no audio is sent anywhere; "Remove the recogniser" in the Listen sheet deletes them.
 The online lyrics lookups (LRCLIB, NetEase Cloud Music, lyrics.ovh) are separate third-party services; only a track's artist, title, album and length are sent.
 
+Natural voices for the spoken prompts (separate programs and data, run on this computer only)
+---------------------------------------------------------------------------------------------
+Piper speech engine         Windows: Piper 2023.11.14-2, MIT (Michael Hansen / Rhasspy)    LICENSES\piper-MIT.txt      https://github.com/rhasspy/piper
+                            macOS:   piper-tts 1.9.0, GPL-3.0 (Open Home Foundation)       LICENSES\GPL-3.0.txt        https://github.com/OHF-Voice/piper1-gpl
+                            tts\piper\ is a separate program that this program starts; you may replace it with another build of Piper. Source at the addresses above.
+espeak-ng                   GPL-3.0 (part of Piper: turns words into sounds)                LICENSES\GPL-3.0.txt        https://github.com/espeak-ng/espeak-ng
+Piper voices (11)           the licence of each voice is listed with its credits in         LICENSES\voices.txt         https://huggingface.co/rhasspy/piper-voices
+                            (CC0, CC BY 3.0 / 4.0, CC BY-SA 4.0, and the Jenny (Dioco) dataset licence; the voices are unchanged copies). The same file explains
+                            that most Piper voices were fine-tuned from the Lessac voice, whose data licence is for research use.
+
 Photographs of recorders
 -------------------------
 The recorder pictures in ui\recorders\ are freely licensed photographs from Wikimedia Commons (CC BY, CC BY-SA, or public domain), scaled down.

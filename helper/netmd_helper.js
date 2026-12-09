@@ -320,6 +320,30 @@ function omaInfo(file) {
     return o;
 }
 
+// The plan only needs a file's length, name and size: read them from its header (a quick look, no decoding, no temporary WAV) instead of converting the whole file
+// as inspect() does for the upload. Null when that is not possible, and the caller then inspects the file in full as before.
+function quickInspect(f) {
+    const file = typeof f === 'string' ? f : f.path;
+    if (/\.oma$/i.test(file)) return null;
+    const title = cleanTitle((typeof f === 'object' && f.title) || path.basename(file, path.extname(file)));
+    const bytes = fs.statSync(file).size, kind = path.extname(file).slice(1).toLowerCase() || 'audio';
+    if (/\.wav$/i.test(file)) {
+        const fd = fs.openSync(file, 'r');
+        try {
+            const head = Buffer.alloc(65536), n = fs.readSync(fd, head, 0, head.length, 0), buf = head.subarray(0, n);
+            const d = parseWav(buf);                                  // throws unless 16-bit 44.1 kHz stereo (the full inspect then explains it)
+            const len = Math.min(buf.readUInt32LE(d.start - 4), bytes - d.start);
+            return { path: file, kind, bytes, seconds: len / 176400, title };
+        } catch (e) { return null; } finally { fs.closeSync(fd); }
+    }
+    try {
+        const r = require('child_process').spawnSync(path.join(RT, 'ffmpeg.exe'), ['-hide_banner', '-i', file], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30000 });
+        const m = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(r.stderr || '');
+        const secs = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + parseFloat(m[3]) : 0;
+        return secs > 0 ? { path: file, kind, bytes, seconds: secs, title } : null;
+    } catch (e) { return null; }
+}
+
 function inspect(f) {
     const file = typeof f === 'string' ? f : f.path;
     const isWav = /\.wav$/i.test(file);
@@ -424,8 +448,8 @@ const commands = {
         let needUnits = 0;
         for (const f of files) {
             try {
-                const i = inspect(f);
-                i.release();
+                const i = quickInspect(f) || inspect(f);
+                if (i.release) i.release();
                 const tags = omaInfo(i.path) || readTags(i.path);   // MP3 ID3 tags: the title replaces the file name, the artist is kept for "Artist - Title"
                 out.push({ path: i.path, kind: i.kind, bytes: i.bytes, seconds: Math.round(i.seconds), title: cleanTitle(tags.title || i.title), artist: tags.artist, album: tags.album });
                 needUnits += Math.ceil(i.seconds * UNITS_PER_SECOND);

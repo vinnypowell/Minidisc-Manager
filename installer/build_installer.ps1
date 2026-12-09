@@ -39,6 +39,10 @@ Set-Content "$work\version_info.txt" $vi -Encoding utf8
 # feature works at once after installing. The model is kept outside the source tree (it is large): see smart_engine.py for where a development copy lives.
 $smartModel = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\smart\spleeter'
 if (-not (Get-ChildItem $smartModel -Recurse -Filter 'spleeter5*.onnx' -ErrorAction SilentlyContinue)) { throw "The Smart surround model was not found in $smartModel (see smart_engine.py)." }
+# Natural voices for the spoken prompts (natural_voice.py): the Piper speech engine and the eleven voices go into the program, kept outside the source tree (about 730 MB):
+# %LOCALAPPDATA%\MiniDiscManager\tts-bundle\piper\piper.exe and ...\voices\*.onnx(+.json). Size is not a concern for this program.
+$ttsBundle = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\tts-bundle'
+if (-not (Test-Path (Join-Path $ttsBundle 'piper\piper.exe')) -or -not (Get-ChildItem (Join-Path $ttsBundle 'voices') -Filter '*.onnx' -ErrorAction SilentlyContinue)) { throw "The natural voices were not found in $ttsBundle (see natural_voice.py)." }
 & python -c "import onnxruntime, numpy" 2>$null
 if ($LASTEXITCODE -ne 0) { throw 'Smart surround needs the Python package onnxruntime in the build Python: pip install onnxruntime' }
 
@@ -48,7 +52,7 @@ Write-Host '1/3  PyInstaller: building the program folder...'
     --add-data "$app\runtime;runtime" --add-data "$app\helper;helper" --add-data "$app\ui;ui" `
     --add-data "$app\DRIVER-SETUP.html;." --add-data "$app\LICENSE.txt;." --add-data "$app\THIRD-PARTY-NOTICES.txt;." `
     --add-data "$app\README.txt;." --add-data "$app\MiniDisc-Manager-User-Manual.pdf;." --add-data "$app\SPATIAL-AUDIO.txt;." --add-data "$app\LICENSES;LICENSES" `
-    --add-data "$smartModel;models\spleeter" --collect-all onnxruntime --hidden-import smart_engine `
+    --add-data "$smartModel;models\spleeter" --add-data "$ttsBundle;tts" --collect-all onnxruntime --hidden-import smart_engine `
     --collect-all webview --hidden-import clr_loader --exclude-module tkinter `
     "$app\himd_app.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }

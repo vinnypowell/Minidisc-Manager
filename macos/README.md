@@ -1,8 +1,10 @@
 # MiniDisc Manager for macOS
 
-Version 0.62.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.63.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 
-**New in 0.62.0:** an **optional patch for older NetMD recorders** (MZ-N710, MZ-NF810), a Settings switch that is off to begin with and shows a warning you must tick (the author has not been able to try it on these recorders); and **Check this recorder** on the Recorder card, which reads which firmware a recorder reports (also the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.
+**New in 0.63.0:** **natural voices** for the spoken prompts (eleven free offline voices in English, French, German, Dutch and Spanish, built in; pick one in Settings, where its credit is shown), and adding tracks is checked in seconds instead of minutes on a network drive. The app is larger because the voices are included.
+
+**Also in 0.62.0:** an **optional patch for older NetMD recorders** (MZ-N710, MZ-NF810), a Settings switch that is off to begin with and shows a warning you must tick (the author has not been able to try it on these recorders); and **Check this recorder** on the Recorder card, which reads which firmware a recorder reports (also the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.
 
 **Also in 0.61.0:** **spoken prompts** (the computer says what the program is doing; Settings can turn them down or off); making lyrics by listening names each track; the Lyrics window says when lyrics still need saving; an ATRAC3plus encoder crash on an unusual track is now retried.
 
@@ -27,7 +29,7 @@ Version 0.62.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 **Two recorders** (0.52.0): choose one at the top right; only that one is read and written. Copying between two Hi-MD discs has been tried on a Mac; between two standard discs it has had little or no testing there.
 
 This folder is the Mac version of MiniDisc Manager: the same program as the Windows version in the main folder, adapted for macOS.
-The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.62.0-mac-arm64.dmg`).
+The download is the `.dmg` on the Releases page (`MiniDisc-Manager-0.63.0-mac-arm64.dmg`).
 
 ## What is different on the Mac
 

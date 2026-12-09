@@ -1,3 +1,10 @@
+MiniDisc Manager for Mac - version 0.63.0
+====================================================================
+
+* NEW: natural voices for the spoken prompts. Eleven free offline voices (English, French, German, Dutch, Spanish) are built in, so the prompts sound natural instead of robotic. Settings > Spoken prompts > Voice picks one for the program's language and shows its credit. The system voice is the fallback. The app is larger because the voices are included.
+* FASTER: adding tracks no longer reads every whole file just to check it, so a long album on a network drive is checked in seconds.
+
+
 MiniDisc Manager for Mac - version 0.62.0
 ====================================================================
 

@@ -1239,6 +1239,25 @@ function voiceSleep() {
   clearTimeout(voiceRest);
   voiceRest = setTimeout(() => { if (voiceHiss && !voiceBusy && !voiceQueue.length) { try { voiceHiss.stop(); } catch (e) { /* stopped already */ } voiceHiss = null; } }, 4000);
 }
+// The natural voice (natural_voice.py: Piper, offline, English): used instead of the Windows voice when it is installed and chosen in Settings; if it fails the Windows voice speaks.
+let nvStatus = { ready: false, voices: [] };
+function nvLoad(cb) { try { Promise.resolve(api().nv_status()).then(r => { if (r && r.voices) nvStatus = r; if (cb) cb(); }).catch(() => { /* no natural voice */ }); } catch (e) { /* api not ready */ } }
+setTimeout(nvLoad, 1500);
+const NV_DEFAULT = { en: 'en_GB-jenny_dioco-medium', fr: 'fr_FR-siwis-medium', de: 'de_DE-thorsten-medium', nl: 'nl_NL-pim-medium', es: 'es_ES-davefx-medium' };
+const nvVoices = lang => nvStatus.voices.filter(v => v.lang === lang);
+const nvChosen = lang => { lang = lang || voiceLang(); const list = nvVoices(lang); return (list.find(v => v.id === voiceRead('Natural-' + lang, '')) || list.find(v => v.id === NV_DEFAULT[lang]) || list[0] || {}).id || ''; };
+const nvOn = item => nvStatus.ready && nvVoices(item.lang).length > 0;                    // the Windows voice is only the fallback (no natural voice for the language, or it failed)
+function nvPlay(item, fallback, next) {
+  try {
+    Promise.resolve(api().nv_speak(item.text, nvChosen(item.lang))).then(r => {
+      if (voiceBusy !== item) return;
+      if (!r || !r.audio) { fallback(); return; }
+      clearTimeout(item.guard); item.guard = setTimeout(next, 30000);
+      const a = new Audio(r.audio); a.volume = item.u.volume; item.audio = a; a.onended = a.onerror = next;
+      a.play().catch(() => { clearTimeout(item.guard); item.guard = setTimeout(next, 20000); fallback(); });
+    }).catch(() => { if (voiceBusy === item) fallback(); });
+  } catch (e) { fallback(); }
+}
 // One thing is said at a time. A newer track message replaces one still waiting, so the voice never falls behind the screen.
 const voiceQueue = [];
 let voiceBusy = null;
@@ -1249,11 +1268,11 @@ function voicePump() {
   voiceBusy = item;
   const next = () => { if (voiceBusy !== item) return; clearTimeout(item.guard); voiceBusy = null; setTimeout(voicePump, item.kind === 'track' ? 1500 : 250); };
   item.u.onend = item.u.onerror = next;
-  const speak = () => { if (voiceBusy !== item) return; item.guard = setTimeout(next, 20000); speechSynthesis.speak(item.u); };      // the guard: in case the voice never reports that it has finished
+  const speak = () => { if (voiceBusy !== item) return; item.guard = setTimeout(next, 20000); if (nvOn(item)) nvPlay(item, () => speechSynthesis.speak(item.u), next); else speechSynthesis.speak(item.u); };      // the guard: in case the voice never reports that it has finished
   const lead = voiceWake();
   if (lead) item.guard = setTimeout(speak, lead); else speak();
 }
-function voiceStop() { voiceQueue.length = 0; if (voiceBusy) clearTimeout(voiceBusy.guard); voiceBusy = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
+function voiceStop() { voiceQueue.length = 0; if (voiceBusy) { clearTimeout(voiceBusy.guard); try { if (voiceBusy.audio) voiceBusy.audio.pause(); } catch (e) { /* stopped already */ } } voiceBusy = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
 // say(text, vars, { min: the level it needs, problem, kind: 'track', card, force })
 function say(text, vars, o = {}) {
   const level = voiceLevel();
@@ -1266,7 +1285,7 @@ function say(text, vars, o = {}) {
   let lang = voiceLang(), words = english;
   if (lang !== 'en') {
     words = I18N.t(english);
-    if (words === english || !voicesFor(lang).length) { words = english; lang = 'en'; }      // no translation or no voice: English, with an English voice
+    if (words === english || (!voicesFor(lang).length && !nvVoices(lang).length)) { words = english; lang = 'en'; }      // no translation or no voice (Windows or natural): English, with an English voice
   }
   const u = new SpeechSynthesisUtterance(words);
   u.lang = VOICE_LANGS[lang];
@@ -1275,7 +1294,7 @@ function say(text, vars, o = {}) {
   u.volume = Math.max(0.1, Math.min(1, Number(voiceRead('Volume', '1')) || 1));
   if (o.kind === 'track') { for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].kind === 'track') voiceQueue.splice(i, 1); }
   if (o.problem) voiceStop();                                                // a problem does not wait its turn
-  voiceQueue.push({ u, kind: o.kind });
+  voiceQueue.push({ u, kind: o.kind, text: words, lang });
   voicePump();
 }
 // The first sentence or two of what is on the screen, without symbols.
@@ -1379,12 +1398,21 @@ function voiceSettingsRow() {
   const level = el('select', { onchange: () => { voiceKeep('Level', level.value); paint(); } },
     ...[['off', 'Off'], ['results', 'Finished and problems only'], ['stages', 'Include stages'], ['track', 'Every track']].map(([v, t]) => el('option', { value: v, textContent: t, selected: v === voiceLevel() })));
   const voiceSel = el('select', { onchange: () => voiceKeep('Name-' + voiceLang(), voiceSel.value), style: 'max-width:260px' });
+  const voiceLabel = el('span', { className: 'meta', textContent: 'Voice' });
   const volume = el('input', { type: 'range', min: '0.1', max: '1', step: '0.1', value: voiceRead('Volume', '1'), onchange: () => voiceKeep('Volume', volume.value) });
   const noVoice = el('div', { className: 'notice warn', style: 'display:none;margin-top:6px;white-space:normal', textContent: 'No voice for this language is installed, so English is spoken. To add one, open Windows Settings, then Time & language, then Speech, and choose Add voices. Then close this program and open it again.' });
   const fill = () => {
-    noVoice.style.display = voiceLang() !== 'en' && speechSynthesis.getVoices().length && !voicesFor(voiceLang()).length ? '' : 'none';      // no voice for the chosen language: say why English is heard
+    noVoice.style.display = voiceLang() !== 'en' && speechSynthesis.getVoices().length && !voicesFor(voiceLang()).length && !nvVoices(voiceLang()).length ? '' : 'none';      // no voice for the chosen language: say why English is heard
     const lang = voiceLang(), list = voicesFor(lang).length ? voicesFor(lang) : voicesFor('en');
     voiceSel.replaceChildren(...list.map(v => el('option', { value: v.name, textContent: v.name, selected: v.name === voiceRead('Name-' + lang, '') })));
+  };
+  const credit = el('div', { className: 'meta', style: 'white-space:normal;margin-top:4px' });                      // who recorded the chosen voice, and under which licence
+  const showCredit = () => { const v = nvVoices(voiceLang()).find(x => x.id === nvChosen(voiceLang())); credit.textContent = v && v.credit ? 'Voice: ' + v.credit : ''; };
+  const natSel = el('select', { onchange: () => { voiceKeep('Natural-' + voiceLang(), natSel.value); showCredit(); }, style: 'max-width:260px' });
+  const fillNat = () => { natSel.replaceChildren(...nvVoices(voiceLang()).map(v => el('option', { value: v.id, textContent: v.name, selected: v.id === nvChosen(voiceLang()) }))); showCredit(); };
+  const paintEngine = () => {                                                  // the natural voice is offered only when it is installed (and the language is English)
+    const nat = nvStatus.ready && nvVoices(voiceLang()).length > 0;                // one list of voices: the natural ones when there are some for this language, else the Windows ones
+    natSel.style.display = nat ? '' : 'none'; voiceSel.style.display = nat ? 'none' : '';
   };
   const test = el('button', { textContent: 'Test the voice', onclick: e => { e.preventDefault(); voiceStop(); say('Finished. {n} tracks added.', { n: 10 }, { force: true }); } });
   const off = voiceCardsOff();
@@ -1394,11 +1422,11 @@ function voiceSettingsRow() {
       return el('label', { style: 'display:flex;gap:5px;align-items:center;cursor:pointer' }, box, el('span', { textContent: name }));
     }));
   const line = el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px' },
-    el('span', { className: 'meta', textContent: 'Voice' }), voiceSel, el('span', { className: 'meta', textContent: 'Volume' }), volume, test);
-  const extra = el('div', {}, noVoice, line, cards);
-  window.addEventListener('languagechange-app', () => { if (extra.isConnected) setTimeout(fill); });
+    voiceLabel, voiceSel, natSel, el('span', { className: 'meta', textContent: 'Volume' }), volume, test);
+  const extra = el('div', {}, noVoice, line, credit, cards);
+  window.addEventListener('languagechange-app', () => { if (extra.isConnected) setTimeout(() => { fill(); fillNat(); paintEngine(); }); });
   const paint = () => { extra.style.display = level.value === 'off' ? 'none' : ''; };
-  fill(); paint();
+  fill(); paint(); fillNat(); paintEngine(); nvLoad(() => { fillNat(); paintEngine(); });
   speechSynthesis.onvoiceschanged = fill;                                     // the list of voices can arrive a moment later
   return el('div', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, level,
     el('span', {}, el('b', { textContent: 'Spoken prompts' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The computer says what is happening: the start and steps of a job, when it finishes, questions and problems. Only problems are said while music plays.' }), extra, helpLink('voice')));
@@ -7526,6 +7554,7 @@ async function startAdd(paths, meta, opts) {                                  //
   if (!(opts && opts.noVideo)) { const vids = paths.filter(x => VIDEO_RE.test(x)); if (vids.length === 1) { openVideoAudio(vids[0], paths, meta, opts); return; } }          // one MKV / M2TS file: streams, chapters and names first
   const prog = liveProgress('Reading the files and the disc to see what fits. Nothing is written yet.', 4);
   openFloat(el('h2', { textContent: 'Checking the files…' }), prog.what, prog.bar, prog.stallBox);          // a moving bar and the time so far: a long file takes a while to read
+  const tPlan = performance.now();
   const r = await api().plan_upload(paths);
   prog.stop();
   if (r.error) { openFloat(el('h2', { textContent: 'Could not check the files' }), el('div', { className: 'notice warn', textContent: r.error }),
@@ -7550,6 +7579,7 @@ async function startAdd(paths, meta, opts) {                                  //
   if (!p.netmd) { try { const pr = await api().spatial_probe(good.map(f => f.path)); for (const x of (pr && pr.files) || []) { if (x.spatial) spInfo[x.path] = x; else if (x.upmix && opts && opts.upmix) upInfo[x.path] = x; } } catch (e) { /* no spatial files */ } }
   let smartOK = false;                                                                // Smart surround (splitting the audio components first) is set up on this computer
   if (opts && opts.upmix && !p.netmd) { try { const st = await api().smart_status(); smartOK = !!(st && st.ready); } catch (e) { /* not available */ } }
+  try { api().log('Add: the confirm window was ready ' + ((performance.now() - tPlan) / 1000).toFixed(1) + ' s after the files were picked (' + good.length + ' files; the rest of that time was the spatial and Smart checks)'); } catch (e) { /* log only */ }
   const spFiles = () => rows.filter(r => spInfo[r.f.path]);
   const spLayout = {};                                                                // path -> layout chosen
   let spKeep = true, spCodec = 'opus', spQuality = 'medium';

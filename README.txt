@@ -661,6 +661,16 @@ Older NetMD recorders: the optional patch, and "Check this recorder" (0.62.0)
   program asks, so a "no answer" is a normal result there; the wait is cut to about ten seconds, and if the deck seems stuck afterwards, unplug its
   USB cable and plug it back in. The decks are not patched: the check is only to find out what they report, so support can be added when it is known.
 
+Natural voices and faster file checking (0.63.0)
+- The spoken prompts now use natural-sounding voices instead of the old robotic system voices (David, Mark, Zira). They are inside the program, work offline and send nothing
+  anywhere: eleven free Piper voices in five languages. English: Jenny (the default), Alba, Northern English (male); French: Siwis; German: Thorsten, Thorsten expressive;
+  Dutch: Pim, Ronnie, Nathalie (Flemish); Spanish: Davefx, Sharvard. The voice follows the program's language; Settings > Spoken prompts > Voice offers the voices for that
+  language, and shows who recorded the chosen one and under which licence. A prompt is made the first time it is needed (about half a second) and kept, so repeats are instant.
+  If a natural voice ever fails, or a language has none, the system voice speaks instead, so a prompt is never lost. The credits and licences are in LICENSES\voices.txt.
+- Adding tracks: "Checking the files" no longer reads and decodes every file in full just to find its length. It takes the length from each file's header, so a long album
+  on a network drive (or a slow disk) is checked in seconds instead of minutes (17 files on a network drive went from about 2 minutes 15 seconds to about 8 seconds). The real
+  write still reads every file in full. app.log now records how long the check took (lines starting "Add:"), which helps trace any remaining slowness.
+
 Lyrics (its own group, Lyrics)
 - Press Lyrics... to see the ticked tracks (or the whole disc when none is ticked), each marked Timed, Text only or None. "Find..." searches three free
   lyrics services for that track: LRCLIB (a community database of timed lyrics), NetEase Cloud Music (a very large catalogue, also timed) and lyrics.ovh
@@ -829,6 +839,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.63.0: NEW: NATURAL VOICES for the spoken prompts: eleven free offline Piper voices in English, French, German, Dutch and Spanish are built in (Jenny is the English default), with credits and licences shown in Settings; the system voice remains as a fallback. FASTER: adding tracks no longer reads every whole file to check it, so a long album on a network drive is checked in seconds instead of minutes. The program is larger because the voices are included.
 - 0.62.0: NEW: OPTIONAL PATCH FOR OLDER NetMD RECORDERS (MZ-N710, MZ-NF810). Many people with these recorders asked for tracks to be sent back to the PC. It is a Settings switch, off to begin with, with a warning window you must tick before it turns on: the author has not been able to try it on these recorders, so use a spare disc and fresh batteries. It only ever patches USB ID 054C:00C8 with firmware S1.x, and the patch lives in the recorder's memory only (unplugging it clears it). NEW: "Check this recorder" on the Recorder card (for these portables and the full-size decks MDS-JB980 / JE780 / NT1) reads which firmware the recorder reports and whether the patch library covers it, loads no patch and writes nothing, and gives a text to copy and send so support can be added. The warning and the check are translated into French, German, Dutch and Spanish.
 - 0.61.0: NEW: SPOKEN PROMPTS. The computer says what the program is doing: the stages of a job, when it finishes, questions and problems. They are on to begin with; a window says so once, and Settings can turn them down or off, choose the voice and volume, and pick which cards speak. Making lyrics by listening announces each track by its title. The Lyrics window now says when found lyrics still need saving to the disc, and the saved message counts timed and text-only tracks. FIXED: an ATRAC3+ encoder crash on an unusual track ("The ATRAC3+ encoder failed: TODO") is now retried at a very slightly lower level. Errors are written to app.log with the track and format.
 - 0.60.1: HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.

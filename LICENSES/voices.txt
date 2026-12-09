@@ -1,0 +1,33 @@
+Natural voices (spoken prompts): credits and licences
+======================================================
+
+The spoken prompts can use eleven free neural voices from the Piper project's voice collection (https://huggingface.co/rhasspy/piper-voices, released as
+version 1.0.0). They are inside the program, in the "tts\voices" folder, and run on this computer only. Nothing is sent anywhere.
+
+Voice (file name)                          Language   Licence of the recordings                        Source of the recordings
+-----------------------------------------  ---------  -----------------------------------------------  ----------------------------------------------
+Jenny (en_GB-jenny_dioco-medium)           English    Jenny (Dioco): attribution required, commercial  https://github.com/dioco-group/jenny-tts-dataset
+                                                      use permitted. The voice is called "Jenny (Dioco)".
+Alba (en_GB-alba-medium)                   English    CC BY 4.0                                        https://creativecommons.org/licenses/by/4.0/
+Northern English male                      English    CC BY-SA 4.0                                     the Piper voices page above
+  (en_GB-northern_english_male-medium)
+Siwis (fr_FR-siwis-medium)                 French     CC BY 4.0                                        SIWIS French speech synthesis database
+Thorsten (de_DE-thorsten-medium)           German     CC0 (Thorsten Mueller)                           https://github.com/thorstenMueller/Thorsten-Voice
+Thorsten, expressive                       German     CC0 (Thorsten Mueller)                           https://github.com/thorstenMueller/Thorsten-Voice
+  (de_DE-thorsten_emotional-medium)
+Pim (nl_NL-pim-medium)                     Dutch      CC0                                              the Piper voices page above
+Ronnie (nl_NL-ronnie-medium)               Dutch      CC0                                              the Piper voices page above
+Nathalie (nl_BE-nathalie-medium)           Flemish    CC0                                              the Piper voices page above
+Davefx (es_ES-davefx-medium)               Spanish    CC0                                              the Piper voices page above
+Sharvard (es_ES-sharvard-medium)           Spanish    CC BY 3.0                                        https://creativecommons.org/licenses/by/3.0/
+
+Each voice's own model card (MODEL_CARD, next to its file on the Piper voices page) states its licence. The voices are unchanged copies.
+
+A note on where the voices come from: most of these Piper voices were made by fine-tuning the Piper "Lessac" voice (recordings by Lessac Technologies / Voice Factory,
+Blizzard Challenge 2013), whose own data licence is for research use. MiniDisc Manager is free and is given away without charge. If you copy these voice files to use
+somewhere else, check each voice's licence and its origin for your own use.
+
+The speech engine that makes the sound is Piper (https://github.com/rhasspy/piper, MIT licence, text in LICENSES\piper-MIT.txt). On Windows it is Piper 2023.11.14-2 and on the
+Mac it is piper-tts 1.9.0 from https://github.com/OHF-Voice/piper1-gpl (GPL-3.0, text in LICENSES\GPL-3.0.txt). Both use espeak-ng (GPL-3.0,
+https://github.com/espeak-ng/espeak-ng) to turn words into sounds, and ONNX Runtime (MIT, LICENSES\python\onnxruntime.txt) to run the voice. The engine is a separate
+program that this program starts; you may replace it with another build of Piper. The source code of these GPL-3.0 programs is at the addresses above.

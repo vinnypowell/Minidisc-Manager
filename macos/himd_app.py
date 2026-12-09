@@ -45,6 +45,7 @@ import folder_add
 import smart_surround
 import track_wave
 import discogs_link
+import natural_voice
 import wiki_link
 import saved_data
 import mkv_audio                # audio from an MKV / video file you already have: streams, chapters, names
@@ -77,7 +78,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.62.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.63.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -150,7 +151,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -877,11 +878,21 @@ class Api(wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMi
         return folder_add.expand(paths)
 
     def plan_upload(self, paths):
-        """Dry run: reads the disc, writes nothing."""
+        """Dry run: reads the disc, writes nothing. The time it takes is written to app.log (how long it waited for the recorder to be free, and what the helper spent
+        on the files, on opening the disc and on reading its free space), so a slow "Checking the files" can be traced."""
+        t0 = time.time()
         with self._lock:
-            if self._loaded_netmd:
-                return self._run_helper('plan', {'files': list(paths)}, helper=NETMD_HELPER)
-            return self._run_helper('plan', {'files': list(paths)})
+            waited = time.time() - t0
+            t1 = time.time()
+            res = self._run_helper('plan', {'files': list(paths)}, helper=NETMD_HELPER) if self._loaded_netmd else self._run_helper('plan', {'files': list(paths)})
+        try:
+            tm = (res.get('result') or {}).get('timing') or {}
+            self.log('Add: checked %d files and the disc in %.1fs (waited %.1fs for the recorder to be free; helper %.1fs%s)' % (
+                len(paths), time.time() - t0, waited, time.time() - t1,
+                ''.join(', %s %.1fs' % (k[:-2], tm[k] / 1000.0) for k in ('openDiscMs', 'inspectFilesMs', 'statMs') if k in tm) + (', slow files: ' + '; '.join(tm['slowFiles']) if tm.get('slowFiles') else '')))
+        except Exception:
+            pass
+        return res
 
     def upload(self, files, fmt='sp', mp3_kbps=192):
         """WRITES TO THE DISC. `files` is a list of {path, title, artist, album}. On a standard disc `fmt` is sp, lp2 or lp4; on a

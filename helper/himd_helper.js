@@ -126,12 +126,32 @@ function probeSeconds(file) {
     return Number(m[1]) * 3600 + Number(m[2]) * 60 + parseFloat(m[3]);
 }
 
-// Returns what we know about a file without touching the recorder.
-function inspectFile(file) {
+// The length from the file's own header (one quick look, no decoding): what the plan needs. Null when the header has none (then the file is decoded as before).
+function headerSeconds(file) {
+    try {
+        const r = require('child_process').spawnSync(path.join(RT, 'ffmpeg.exe'), ['-hide_banner', '-i', file], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30000 });
+        const m = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(r.stderr || '');
+        const secs = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + parseFloat(m[3]) : 0;
+        return secs > 0 ? secs : null;
+    } catch (e) { return null; }
+}
+// A 16-bit 44.1 kHz stereo WAV's data length from its first 64 KB, without reading the whole file (a long hi-res album is gigabytes). Null if the header is not there.
+function wavHeaderData(file) {
+    const fd = fs.openSync(file, 'r');
+    try {
+        const head = Buffer.alloc(65536), n = fs.readSync(fd, head, 0, head.length, 0), buf = head.subarray(0, n);
+        const d = parseWav(buf);                                   // throws when it is not 16-bit 44.1 kHz stereo, or the data chunk starts later
+        return Math.min(buf.readUInt32LE(d.start - 4), fs.fstatSync(fd).size - d.start);
+    } catch (e) { return null; } finally { fs.closeSync(fd); }
+}
+
+// Returns what we know about a file without touching the recorder. fast: only what the plan needs (the length from the header, no decoding
+// and no reading of the whole file); the upload itself always inspects without it, so what is written is measured exactly.
+function inspectFile(file, fast) {
     const ext = path.extname(file).toLowerCase();
     const base = path.basename(file, path.extname(file));
     const other = () => {                                          // anything else ffmpeg can decode (or a WAV that is not 16-bit 44.1 kHz stereo)
-        const secs = probeSeconds(file), tags = ffmpegTags(file);
+        const secs = (fast && headerSeconds(file)) || probeSeconds(file), tags = ffmpegTags(file);
         return { path: file, kind: 'audio', label: ext.slice(1) || 'audio', bytes: fs.statSync(file).size, seconds: Math.round(secs), exactSeconds: secs, title: tags.title || base, artist: tags.artist, album: tags.album };
     };
     if (ext === '.oma') {                                          // Sony ATRAC: unprotected 44.1 kHz stereo ATRAC3 / 3+ can go to the disc as it is
@@ -143,14 +163,17 @@ function inspectFile(file) {
                  title: o.title || base, artist: o.artist, album: o.album };
     }
     if (ext === '.mp3') {
-        const buf = fs.readFileSync(file);
-        const tags = NodeID3.read(buf) || {};
-        const secs = probeSeconds(file);
-        return { path: file, kind: 'mp3', bytes: buf.length, seconds: Math.round(secs), exactSeconds: secs, title: tags.title || base, artist: tags.artist || '', album: tags.album || '' };
+        const buf = fast ? null : fs.readFileSync(file);
+        const tags = NodeID3.read(fast ? file : buf) || {};
+        const secs = (fast && headerSeconds(file)) || probeSeconds(file);
+        return { path: file, kind: 'mp3', bytes: fast ? fs.statSync(file).size : buf.length, seconds: Math.round(secs), exactSeconds: secs, title: tags.title || base, artist: tags.artist || '', album: tags.album || '' };
     }
     if (ext === '.wav') {
         let data;
-        try { data = parseWav(fs.readFileSync(file)); } catch (e) { return other(); }
+        const hdr = fast ? wavHeaderData(file) : null;
+        if (hdr !== null) data = { length: hdr };
+        else if (fast) return other();                              // the plan never reads a whole file (over a network drive that is the slow part); other() takes the length from the header
+        else try { data = parseWav(fs.readFileSync(file)); } catch (e) { return other(); }
         const tags = ffmpegTags(file);
         return { path: file, kind: 'wav', bytes: data.length, seconds: Math.round(data.length / 176400), exactSeconds: data.length / 176400, title: tags.title || base, artist: tags.artist, album: tags.album };
     }
@@ -195,9 +218,9 @@ function blocksNeeded(info, format = 'auto', mp3Kbps = 192) {
 }
 
 // Accepts a path string or {path, title, artist, album}; the latter lets the caller override the tags.
-function describe(f) {
-    if (typeof f === 'string') return inspectFile(f);
-    const info = inspectFile(f.path);
+function describe(f, fast) {
+    if (typeof f === 'string') return inspectFile(f, fast);
+    const info = inspectFile(f.path, fast);
     for (const k of ['title', 'artist', 'album']) if (typeof f[k] === 'string') info[k] = f[k];
     return info;
 }
@@ -703,23 +726,31 @@ const commands = {
 
     // Read-only dry run: check the files against the disc and report what an upload would do.
     async plan({ files }) {
+        const T0 = Date.now(), timing = { files: files.length };
         const ctx = await openDisc();
+        timing.openDiscMs = Date.now() - T0;
         try {
             const { himd } = ctx;
-            const infos = files.map(f => { try { return describe(f); } catch (e) { return { path: typeof f === 'string' ? f : f.path, error: e.message }; } });
+            const T1 = Date.now(), slow = [];
+            const infos = files.map(f => { const t = Date.now(); try { return describe(f, true); } catch (e) { return { path: typeof f === 'string' ? f : f.path, error: e.message }; } finally { const d = Date.now() - t; if (d > 2000) slow.push(path.basename(typeof f === 'string' ? f : f.path) + ' ' + d + ' ms'); } });
+            timing.inspectFilesMs = Date.now() - T1; if (slow.length) timing.slowFiles = slow.slice(0, 5);
             for (const i of infos) {                                  // what each file alone needs, so the page can add up only the files that stay ticked
                 if (i.error) continue;
                 i.need = { byFormat: Object.fromEntries(['auto', 'pcm', 'lp2', 'lp4', 'at3p', 'hisp', 'hilp', 'hi48'].map(k => [k, blocksNeeded(i, k) * himdjs.BLOCK_SIZE])),
                            mp3: Object.fromEntries(MP3_RATES.map(k => [k, blocksNeeded(i, 'mp3', k) * himdjs.BLOCK_SIZE])) };
             }
+            const T2 = Date.now();
             const space = await ctx.fsDriver.statFilesystem();
+            timing.statMs = Date.now() - T2;
             const needFor = (fmt, kbps) => infos.reduce((n, i) => n + (i.error ? 0 : blocksNeeded(i, fmt, kbps)), 0) * himdjs.BLOCK_SIZE;
             const needMp3 = Object.fromEntries(MP3_RATES.map(k => [k, needFor('mp3', k)]));
             const needByFormat = { auto: needFor('auto'), pcm: needFor('pcm'), mp3: needMp3[192], lp2: needFor('lp2'), lp4: needFor('lp4'), at3p: needFor('at3p'), hisp: needFor('hisp'), hilp: needFor('hilp'), hi48: needFor('hi48') };
             const needBytes = needByFormat.auto;
             const fitsIn = v => v < space.left * 0.98;
             const good = infos.filter(i => !i.error);
+            timing.totalMs = Date.now() - T0;
             return {
+                timing,
                 files: infos,
                 trackCountNow: himd.getTrackCount(),
                 freeBytes: space.left,

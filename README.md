@@ -2,7 +2,14 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.62.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.63.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.63.0: natural voices, and faster file checking
+
+- **The spoken prompts now sound natural.** Eleven free, offline neural voices are built into the program, in English, French, German, Dutch and Spanish, so the prompts no longer sound like the old robotic system voices. Nothing is downloaded and nothing is sent anywhere. English: Jenny (the default), Alba and Northern English; French: Siwis; German: Thorsten (and an expressive one); Dutch: Pim, Ronnie and Nathalie; Spanish: Davefx and Sharvard.
+- **Pick one in Settings:** Spoken prompts > Voice offers the voices for the program's language and shows who recorded the chosen one and under which licence. The system voice stays as a fallback, so a prompt is never lost.
+- **Adding tracks is much faster to check.** "Checking the files" no longer reads and decodes every whole file just to find its length, so a long album on a network drive is checked in seconds instead of minutes.
+- The program is larger because the voices are included (about 860 MB for Windows, about 910 MB for the Mac). Credits and licences are in `LICENSES/voices.txt` and `THIRD-PARTY-NOTICES.txt`.
 
 ## New in 0.62.0: an optional patch for older NetMD recorders
 
@@ -86,6 +93,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.63.0:** **Natural voices** for the spoken prompts (eleven free offline voices in five languages, built in; credits in Settings); adding tracks is checked in seconds instead of minutes on a network drive.
 - **0.62.0:** **Optional patch for older NetMD recorders** (MZ-N710, MZ-NF810): a Settings switch, off to begin with, with a warning you must tick; untried by the author. **Check this recorder** on the Recorder card reads which firmware a recorder reports (also for the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.
 - **0.61.0:** **Spoken prompts**: the computer says what the program is doing (Settings can turn them down or off); making lyrics by listening names each track; the Lyrics window says when lyrics still need saving to the disc; an ATRAC3plus encoder crash on an unusual track is now retried.
 - **0.60.1:** HMSA (Hi-MD Spatial Audio) is now credited as a file format devised for MiniDisc Manager, in the licence, the spatial audio guide, Help and the manual. No other changes.
@@ -186,7 +194,7 @@ Read the full guide, including exactly what was and was not tested: **[SPATIAL-A
 
 ## Download
 
-See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.62.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
+See the Releases page for the Windows installer, the portable zip and the Mac disk image (`MiniDisc-Manager-0.63.0-mac-arm64.dmg`). The highly experimental Intel Mac disk image stays at 0.34.5 (release `v_0_34_5`) and is no longer updated.
 
 ## macOS
 
@@ -214,3 +222,5 @@ MiniDisc Manager can write to and erase MiniDiscs. It has been tried mainly on t
 The Python program and the window are under the MIT licence; the helper scripts in `helper/` that load the GPL-2.0 libraries are under GPL-2.0. `LICENSE.txt` says which is which, and `THIRD-PARTY-NOTICES.txt` lists the libraries the program uses.
 
 Dolby, Dolby Audio, Dolby Digital Plus and Dolby Atmos are trademarks of Dolby Laboratories. Not affiliated with, authorised or endorsed by Sony, Sonos, Google or Dolby. Product and company names belong to their owners.
+
+**Building from this source:** the natural voices (`tts/piper` and `tts/voices`) are not in this repository because of their size; the installers contain them, and `natural_voice.py` falls back to the system voice when they are absent.
