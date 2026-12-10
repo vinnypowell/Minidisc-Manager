@@ -5,8 +5,8 @@ A standard disc has no command to cut or join a track, so the track is read to t
 back as NEW tracks, which are then moved next to the originals. The originals are not touched: the page offers to delete them afterwards.
   - SP: the recorder only takes raw sound and encodes it itself, so the audio is decoded and encoded once more (one generation of loss).
   - LP2 / LP4: written the way "Add tracks" writes them (encoded on the PC), so also one more generation.
-Reading a track back works on an MZ-RH1 directly, on a Hi-MD recorder such as the MZ-NH700 with the patch download (one track
-per run), or from the copy this app saved when it added the track."""
+Reading a track back works on an MZ-RH1 directly, with the patch download (MZ-NH700, MZ-N710...: several tracks are read one after
+another, with a rest between them), or from the copy this app saved when it added the track."""
 import os
 import secrets
 import shutil
@@ -22,6 +22,17 @@ NETMD_CODECS = ('SP', 'LP2', 'LP4')                  # stereo only: a mono track
 class NetMdEditMixin:
     _fresh = False                                   # True: read tracks from the disc even when the app has a saved copy (set by each call that reads)
     _kept = False                                    # True when the last patched read was kept as a saved copy
+
+    PATCH_REST = 12                                  # seconds between two patched reads (the same as Identify uses)
+
+    def _netmd_rest(self, seconds):
+        """Waits, but gives up at once when Cancel is pressed. False when cancelled."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if self._edit_cancel:
+                return False
+            time.sleep(min(0.25, max(0.0, end - time.time())))
+        return not self._edit_cancel
 
     def _netmd_edit_ok(self, t):
         """Can this standard-disc track be split or combined? (stereo SP / LP2 / LP4)"""
@@ -143,8 +154,6 @@ class NetMdEditMixin:
         if unreadable and not prep:
             return {'error': ('This recorder can only send audio back with the patch download: allow it, then try again.' if self._exploit_possible(index)
                               else 'This recorder cannot send audio back, and the app has no saved copy of “%s”.' % name(unreadable[0]))}
-        if not prep and self._exploit_possible(index) and not self._can_fetch(index) and sum(1 for t in tracks if self._netmd_can_read(index, t, use_exploit) == 'patch') > 1:
-            return {'error': 'On this recorder the patch download reads one track at a time. Do this with one track, or with tracks the app saved copies of.'}
         if op == 'split':
             if len(tracks) != 1:
                 return {'error': 'Choose one track to split.'}
@@ -210,7 +219,9 @@ class NetMdEditMixin:
         src_bytes = sum(t['seconds'] * 176400 for t in v['tracks'])
         tmp_need = int(src_bytes * 2.2) + 50 * 1000 * 1000
         tmp_free = shutil.disk_usage(tempfile.gettempdir()).free
-        return {'netmd': True, 'outs': [{'title': o['title'], 'seconds': o['seconds']} for o in v['outs']], 'needSeconds': need, 'freeSeconds': left,
+        reads = [] if v['prep'] else [t for t in v['tracks'] if self._netmd_can_read(index, t, use_exploit) != 'copy']       # what has to come off the disc first
+        return {'netmd': True, 'reads': [t['title'] if t['title'] != '(untitled)' else 'Track %d' % t['number'] for t in reads],
+                'copies': 0 if v['prep'] else len(v['tracks']) - len(reads), 'outs': [{'title': o['title'], 'seconds': o['seconds']} for o in v['outs']], 'needSeconds': need, 'freeSeconds': left,
                 'originalsSeconds': originals, 'fits': need * 1.01 + 2 < left and not p.get('writeProtected'), 'writeProtected': bool(p.get('writeProtected')),
                 'fitsAfterDelete': self._delete_first_need(v['outs'], v['fmt']) < left + originals, 'tmpNeed': tmp_need, 'tmpFree': tmp_free, 'tmpFits': tmp_free > tmp_need,
                 'kind': 'pcm', 'mode': 'pcm', 'codec': v['codec']}
@@ -267,7 +278,14 @@ class NetMdEditMixin:
             if prep and os.path.isfile(prep['path']):
                 srcs = [prep['path']]
             else:
+                patched = False
                 for i, t in enumerate(tracks):
+                    how = self._netmd_can_read(index, t, use_exploit)
+                    if how == 'patch' and patched:                      # the patched download works the drive hard: let it settle before the next one
+                        tell(phase='settling', n=i, count=len(tracks), name=t['title'] if t['title'] != '(untitled)' else 'Track %d' % t['number'], done=0, total=0)
+                        if not self._netmd_rest(self.PATCH_REST):
+                            return {'cancelled': True}
+                    patched = patched or how == 'patch'
                     wav, err = self._netmd_read_wav(index, t, tmp, use_exploit, i, len(tracks))
                     if err == 'cancelled':
                         return {'cancelled': True}

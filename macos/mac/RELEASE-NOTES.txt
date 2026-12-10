@@ -1,3 +1,9 @@
+MiniDisc Manager for Mac - version 0.64.1
+====================================================================
+
+* COMBINE AND FADE & LEVEL NOW READ THE TRACKS THEMSELVES on a standard disc when the recorder uses the patch download (MZ-N710 / NF810, MZ-NH700 and similar): tick the tracks and go; there is no need to open Split on each one first. A window lists what will be read before anything starts, and each step is shown while it works, with a short rest between reads. FIXED: Split and the other editing tools on an older NetMD recorder now follow that recorder’s own patch switch, not the Hi-MD one. Not yet tried on an MZ-N710.
+
+
 MiniDisc Manager for Mac - version 0.64.0
 ====================================================================
 

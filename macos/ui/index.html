@@ -627,6 +627,8 @@
 <script src="lang_es_p36.js"></script>
 <script src="lang_p38.js"></script>
 <script src="lang_es_p38.js"></script>
+<script src="lang_p39.js"></script>
+<script src="lang_es_p39.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -4778,7 +4780,7 @@ const helpText = () => ({
       '• Turn the mouse wheel over the waveform to zoom in (Shift + wheel moves along), and play from just before a point to check it by ear.',
       'The new tracks are written together, read back and checked, and placed right after the original. The original stays on the disc until you choose to delete it.',
       'On a standard (SP / LP) disc it works differently, because such a disc has no command to cut a track:',
-      '• The app reads the track back to this PC: directly on an MZ-RH1; on an MZ-NH700 with the patch download, one track at a time; or from the copy this app saved when it added the track.',
+      '• The app reads the audio back to this PC: directly on an MZ-RH1; with the patch download on an MZ-NH700, MZ-N710 and the other recorders the patch supports; or from the copy this app saved when it added the track. Combine reads each track it needs, one after another.',
       '• You cut it in the same editor, and the new tracks are written to the disc and moved next to the original.',
       '• The recorder encodes the sound again, so there is one more generation of quality loss (small, but not zero), and writing takes about as long as the audio plays.',
       '• There must be room for the new tracks while the original is still on the disc (see the next entry if there is not).',
@@ -4824,7 +4826,7 @@ const helpText = () => ({
   ]],
   fade: ['Fade & level', [
     ['Fade & level', [
-      'Adds a fade in / out, changes the volume, or evens it out. Works on PCM and ATRAC tracks of a Hi-MD disc, and on SP / LP2 / LP4 tracks of a standard disc when the recorder can send them back to the PC (an MZ-RH1, an MZ-NH700 one track at a time, or tracks the app has a saved copy of).',
+      'Adds a fade in / out, changes the volume, or evens it out. Works on PCM and ATRAC tracks of a Hi-MD disc, and on SP / LP2 / LP4 tracks of a standard disc when the recorder can send them back to the PC (an MZ-RH1, a recorder using the patch download such as the MZ-NH700 or MZ-N710, or tracks the app has a saved copy of).',
       '• Tick one or more tracks and press “Fade & level…”.',
       '• Fade: choose a fade in and / or a fade out, up to 30 seconds each.',
       '• Volume, “louder or quieter by a set amount”: enter dB (+ louder, − quieter; about 6 dB is twice or half the loudness). The boost is applied in full and then limited so the loudest peaks stay just under the maximum: a track that already peaks near full scale gets louder by lifting its quieter parts, and sounds more compressed the bigger the boost.',
@@ -5628,7 +5630,7 @@ const netmdReadable = n => { const t = trackMap.get(n); return !!t && (t.hasCopy
 const freshRead = () => !!(netmd && $('freshRead').checked);        // standard disc: read from the disc, ignoring the app's saved copy (not remembered between runs)
 $('freshRead').addEventListener('change', () => { $('freshRead2').checked = $('freshRead').checked; updateDel(); });
 $('freshRead2').addEventListener('change', () => { $('freshRead').checked = $('freshRead2').checked; updateDel(); });       // the same switch, repeated in the Fade & level tab
-const allowedPatch = () => appSettings.allowPatch !== false;                    // Settings > "Use the temporary firmware patch": on unless switched off
+const allowedPatch = () => canExploitDev;                                       // the app already weighed the Settings switch that belongs to THIS recorder (Hi-MD or older NetMD)
 async function askPatch() { return !(netmd && canExploitDev && !canFetchDev) || allowedPatch(); }   // nothing is asked: the setting decides
 function updateDel() {
   const boxes = [...document.querySelectorAll('#rows tr[data-num] input[type=checkbox]:not(:disabled)')], ticked = boxes.filter(b => b.checked).length;       // the heading's tick box: all, none or some
@@ -5637,7 +5639,7 @@ function updateDel() {
   const picked = [...selected];
   $('split').disabled = picked.length !== 1 || !editKind(picked[0]) || (netmd && !netmdReadable(picked[0]));
   $('join').disabled = picked.length < 2 || !editKind(picked[0]) || !picked.every(n => editKind(n) === editKind(picked[0]))
-    || (netmd && (new Set(picked.map(n => trackMap.get(n).codec)).size !== 1 || !(canFetchDev || (!freshRead() && picked.every(n => trackMap.get(n).hasCopy)))));    // standard disc: one recording mode; the NH700 reads one track per run, so only tracks with a saved copy
+    || (netmd && (new Set(picked.map(n => trackMap.get(n).codec)).size !== 1 || !(canFetchDev || canExploitDev || (!freshRead() && picked.every(n => trackMap.get(n).hasCopy)))));    // standard disc: one recording mode, and the audio must be readable back
   $('det').disabled = selected.size < 1;
   $('spAudio').disabled = netmd || picked.length !== 1;
   $('vidRemove').disabled = ![...trackMap.values()].some(t => t.video);                       // nothing to remove when no track has a link
@@ -5651,8 +5653,8 @@ function updateDel() {
   $('pst').disabled = selected.size < 1;
   $('idf').disabled = !picked.length || (!netmd && !picked.every(n => editKind(n)));          // a standard disc: any track (the RH1 sends SP audio back)
   $('adj').disabled = picked.length < 1 || !editKind(picked[0]) || !picked.every(n => editKind(n) === editKind(picked[0]))
-    || (netmd && (new Set(picked.map(n => trackMap.get(n).codec)).size !== 1       // standard disc: one recording mode, and the audio must be readable back (RH1; NH700 one track per run; or saved copies)
-      || !(canFetchDev || (canExploitDev && picked.length === 1) || (!freshRead() && picked.every(n => trackMap.get(n).hasCopy)))));
+    || (netmd && (new Set(picked.map(n => trackMap.get(n).codec)).size !== 1       // standard disc: one recording mode, and the audio must be readable back (RH1, patch download, or saved copies)
+      || !(canFetchDev || canExploitDev || (!freshRead() && picked.every(n => trackMap.get(n).hasCopy)))));
   $('del').disabled = selected.size === 0 || picked.some(n => !(trackMap.get(n) || {}).deletable);
   $('tidy').disabled = $('split').disabled;                                                    // split + trim + name in one go: any track Split can take (standard discs, and PCM / ATRAC on Hi-MD)
   $('del').textContent = selected.size ? 'Delete ' + selected.size + (selected.size === 1 ? ' track…' : ' tracks…') : 'Delete…';
@@ -6173,6 +6175,14 @@ async function openEditPlan(op, nums, params) {
     r.netmd
       ? el('div', { className: 'notice', textContent: 'A standard disc cannot be cut or joined on the disc itself, so the app reads the audio from the recorder to this PC, ' + (op === 'split' ? 'cuts' : op === 'adjust' ? 'applies the fade and volume to' : 'joins') + ' it, and writes the new track' + (r.outs.length > 1 ? 's' : '') + ' to the disc, then moves ' + (r.outs.length > 1 ? 'them' : 'it') + ' next to the original' + (nums.length > 1 ? 's' : '') + '. The recorder encodes the sound again as ' + r.codec + ', so there is one more generation of quality loss (small, but not zero). Writing takes about as long as the audio plays, and the disc’s track list is checked afterwards. ' + (delFirst ? '' : 'Your original track' + (nums.length > 1 ? 's are' : ' is') + ' not changed or deleted; afterwards you choose.') })
       : el('div', { className: 'notice', textContent: 'The app reads the audio from the disc, writes the new track' + (r.outs.length > 1 ? 's' : '') + ', then reads ' + (r.outs.length > 1 ? 'them' : 'it') + ' back and compares every byte. For a long track that takes several minutes. Your original track' + (nums.length > 1 ? 's are' : ' is') + (r.fits ? ' not changed or deleted; afterwards you choose.' : ' not changed while the new tracks are being saved.') })];
+  if (r.netmd && r.reads && r.reads.length) {                   // what comes off the disc first, so a long read is expected
+    const names = el('div', { className: 'filelist' });
+    r.reads.forEach(t => names.append(el('div', { className: 'file', style: 'grid-template-columns:1fr' }, el('span', { textContent: t }))));
+    parts.push(el('div', { className: 'notice' },
+      el('b', { textContent: r.reads.length > 1 ? 'First, these tracks are read from the recorder to this PC, one after another:' : 'First, this track is read from the recorder to this PC:' }), names,
+      el('div', { textContent: 'You do not need to do anything. Reading can take a few minutes for each track, and writing starts when it is done.' }),
+      r.copies ? el('div', { textContent: 'The other tracks already have a copy on this PC, so they are not read again.' }) : ''));
+  }
   if (r.kind === 'atrac') parts.push(el('div', { className: 'notice', textContent: r.mode === 'lossless'
     ? 'Lossless: the ATRAC frames are copied exactly as they are on the disc, so there is no quality loss and no re-encoding. ' + (op === 'split' ? 'The very start of the second part (about 46 ms for ATRAC3+, 23 ms for ATRAC3) can sound distorted.' : 'The join falls on a frame boundary.')
     : 'The track is decoded and written as lossless PCM, so the new track' + (r.outs.length > 1 ? 's are' : ' is') + ' much larger than the original.' }));
@@ -6289,11 +6299,12 @@ async function runEdit(op, nums, params) {
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().edit_cancel(); } });
   const note = el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window until it finishes.' });
   const sp0 = op === 'split' && !(params && params.keepSpatial === false) && !!((trackMap.get(nums[0]) || {}).spatial);
-  const steps = stepsNote(op === 'adjust' ? ['Reading the track from the disc', 'Changing the sound', 'Writing the new track and checking it'] : params && params.stage
+  const reading = nums.length > 1 ? 'Reading each track from the disc, one after another' : 'Reading the track from the disc';
+  const steps = stepsNote(op === 'combine' && netmd ? [reading, 'Joining them', 'Writing the new track and checking it'] : op === 'adjust' ? [reading, 'Changing the sound', 'Writing the new track and checking it'] : params && params.stage
     ? ['Reading the track from the disc', 'Cutting it into the new tracks and saving them on this PC'].concat(sp0 ? ['Reading the spatial audio from the disc and cutting it to match'] : [], ['Next: the original is deleted and the new tracks are written (you are asked first)'])
     : ['Reading the track from the disc', 'Cutting it up'].concat(sp0 ? ['Reading the spatial audio from the disc and cutting it to match'] : [], ['Writing the new tracks and checking each one']), sp0 && !(params && params.stage));
   openSheet(el('h2', { textContent: params && params.stage ? 'Saving the new tracks…' : op === 'split' ? 'Splitting…' : op === 'adjust' ? 'Adjusting…' : 'Combining…' }), prog.what, prog.bar, prog.stallBox, steps, note, el('div', { className: 'row' }, cancel));
-  const verbs = { spatialread: 'Reading the spatial audio from the disc (the slowest step: several minutes for a long track)', spatialcut: 'Cutting the spatial audio to match', reading: 'Reading', preparing: 'Preparing the new audio', copycheck: 'Saving and checking a copy of the original on this PC', deleting: 'Deleting the original from the disc', writing: 'Writing', checking: 'Checking the disc', verifying: 'Reading back to check', finishing: 'Storing the spatial audio' };
+  const verbs = { spatialread: 'Reading the spatial audio from the disc (the slowest step: several minutes for a long track)', spatialcut: 'Cutting the spatial audio to match', reading: 'Reading', settling: 'Waiting for the recorder before reading', preparing: 'Preparing the new audio', copycheck: 'Saving and checking a copy of the original on this PC', deleting: 'Deleting the original from the disc', writing: 'Writing', checking: 'Checking the disc', verifying: 'Reading back to check', finishing: 'Storing the spatial audio' };
   window.onEditProgress = m => {
     const step = m.count > 1 && m.name ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
     prog.set((verbs[m.phase] || '') + (m.name && m.phase !== 'copycheck' ? ' “' + m.name + '”' : '') + step + '…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0,
