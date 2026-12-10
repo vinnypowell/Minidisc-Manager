@@ -20,16 +20,33 @@ INDEX_NAME = 'SPATIAL.JSN'
 NAME_RE = re.compile(r'^SP[0-9A-Z]{1,6}\.HMS$')
 
 
+class _Gate:
+    """What the surround work asks "stop now?". While the user has paused, the question is simply not answered, so the work waits at its next safe point."""
+    def __init__(self, cancel, pause, tell):
+        self.cancel, self.pause, self.tell = cancel, pause, tell
+
+    def is_set(self):
+        told = False
+        while self.pause.is_set() and not self.cancel.is_set():
+            if not told:
+                told = True
+                self.tell(phase='prepare', step='paused')
+            time.sleep(0.2)
+        return self.cancel.is_set()
+
+
 class SpatialMixin:
     _sp_staged = None                    # token -> {'folder', 'items': [{'hms', 'seconds', 'title', 'bytes'}]}
     _sp_entries = ()                     # the index of the disc now showing: dicts {key, title, seconds, file, codec, channels, layout, quality, bytes}
     _sp_sizes = None                     # root file name -> size, for every spatial file on the disc now showing
     _sp_cancel = None
+    _sp_wait = None                      # set while the user has paused the making of the spatial files
     _sp_cache = None                     # (disc key, file, size) -> rendered WAV path
 
     def _sp_state(self):
         if self._sp_staged is None:
             self._sp_staged, self._sp_cancel, self._sp_cache, self._sp_sizes = {}, threading.Event(), {}, {}
+            self._sp_wait = threading.Event()
 
     def _sp_say(self, **msg):
         if getattr(self, '_window', None):
@@ -70,12 +87,16 @@ class SpatialMixin:
         and the spatial file, into a working folder. Returns {token, files: [{path (the stereo WAV), seconds, bytes}]}. Nothing touches the disc."""
         self._sp_state()
         self._sp_cancel.clear()
+        self._sp_wait.clear()
+        gate = _Gate(self._sp_cancel, self._sp_wait, self._sp_say)
         token = uuid.uuid4().hex[:12]
         folder = os.path.join(SPATIAL_DIR, token)
         os.makedirs(folder, exist_ok=True)
         done = []
         try:
             for i, it in enumerate(items):
+                if gate.is_set():
+                    raise spatial.SpatialError('Cancelled.')
                 self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='stereo')
                 down, hms = os.path.join(folder, '%02d-stereo.wav' % i), os.path.join(folder, '%02d.hms' % i)
                 info = spatial.probe(it['path'])
@@ -89,7 +110,7 @@ class SpatialMixin:
                     self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='spatial')
                     if it.get('method') == 'smart':                         # separate the track and place the parts (a few minutes; smart_worker.py)
                         nm = os.path.basename(it['path'])
-                        self._smart_run(it['path'], src, fake, lambda st, fr: self._sp_say(phase='prepare', file=i, count=len(items), name=nm, step='smart', detail=st, frac=fr), self._sp_cancel)
+                        self._smart_run(it['path'], src, fake, lambda st, fr: (self._sp_say(phase='prepare', file=i, count=len(items), name=nm, step='smart', detail=st, frac=fr), gate.is_set()), gate)
                         upinfo = {'smart': True, 'rear_db': 0.0, 'gap_db': 0.0}
                         self._sp_log('smart %s: %s' % (fake, nm))
                     else:
@@ -99,11 +120,11 @@ class SpatialMixin:
                                  '' if upinfo.get('gap_db') is None else ' (they came out %.1f dB below the front pair)' % upinfo['gap_db']))
                 else:
                     spatial.downmix(it['path'], down, layout)
-                if self._sp_cancel.is_set():
+                if gate.is_set():
                     raise spatial.SpatialError('Cancelled.')
                 self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='spatial')
                 try:
-                    r = spatial.encode(src, hms, codec, quality, layout, it.get('title') or '', cancel=self._sp_cancel)
+                    r = spatial.encode(src, hms, codec, quality, layout, it.get('title') or '', cancel=gate)
                 finally:
                     if fake:
                         self._rm(src)                                       # the multichannel WAV is not kept
@@ -125,6 +146,14 @@ class SpatialMixin:
     def spatial_cancel(self):
         self._sp_state()
         self._sp_cancel.set()
+        self._sp_wait.clear()
+        return {'ok': True}
+
+    def spatial_pause(self, on):
+        """Pause (or carry on with) the making of the spatial files. Nothing is being written to the disc at that stage."""
+        self._sp_state()
+        (self._sp_wait.set if on else self._sp_wait.clear)()
+        self._sp_log('spatial preparation %s' % ('paused' if on else 'carried on'))
         return {'ok': True}
 
     def spatial_discard(self, token):

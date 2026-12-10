@@ -556,6 +556,86 @@
   .wiki-line button { padding: 2px 8px; font-size: 12px; border-radius: 7px; }
   .wiki-line input, .wiki-line .sub { flex: 1 1 100%; font-size: 12px; }
   .wiki-line .sub:empty { display: none; }
+  /* The summary at the end of an add or a CD rip (doneSheet) */
+  .ds-head { display: flex; gap: 18px; align-items: center; margin: 6px 0 16px; }
+  .ds-pic { flex: none; position: relative; width: 112px; height: 112px; }
+  .ds-pic > img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; box-shadow: 0 6px 22px rgba(0, 0, 0, .35); }
+  .ds-pic > svg { width: 100%; height: 100%; } .ds-pic .c { fill: var(--ok); } .ds-pic.warn .c { fill: var(--warn); }
+  .ds-badge { position: absolute; right: -9px; bottom: -9px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #06150e; font-size: 18px; font-weight: 800; border: 3px solid var(--panel); animation: dspop .5s cubic-bezier(.2,1.6,.4,1) both .15s; }
+  .ds-pic.warn .ds-badge { background: var(--warn); }
+  .ds-head h2 { margin: 0 0 4px; }
+  .ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .ds-tile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; text-align: center; }
+  .ds-tile b { display: block; font-size: 26px; line-height: 1.2; } .ds-tile span { font-size: 12px; color: var(--muted); }
+  .ds-tile.spatial { border-color: transparent; background: linear-gradient(var(--panel-2), var(--panel-2)) padding-box, linear-gradient(90deg, #ff6b6b, #ffa94d, #ffe066, #69db7c, #4dabf7, #9775fa) border-box; border-width: 2px; }
+  .ds-list { list-style: none; margin: 0 0 6px; padding: 0; }
+  .ds-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line); animation: dsin .35s ease both; }
+  .ds-list i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; background: var(--ok); color: #06150e; }
+  .ds-list li.info i { background: var(--chip); color: var(--muted); } .ds-list li.warn i { background: var(--warn); }
+  .ds-more { margin: 6px 0; font-size: 13px; color: var(--muted); } .ds-more ol { max-height: 22vh; overflow: auto; margin: 6px 0 0; }
+  @keyframes dspop { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes dsin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .ds-badge, .ds-list li { animation: none; } }
+  /* The step-by-step progress window of a long job (jobBoard) */
+  .jb-head { display: flex; gap: 18px; align-items: center; margin: 14px 0 10px; }
+  .jb-ring { flex: none; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) 0, var(--accent-2) var(--p, 0%), var(--chip) var(--p, 0%)); }
+  .jb-art { width: 94px; height: 94px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; position: relative; overflow: hidden; }
+  .jb-art svg { width: 70px; height: 70px; }
+  .jb-art .a { fill: var(--accent); } .jb-art .b { fill: var(--accent-2); } .jb-art .c { fill: var(--ok); } .jb-art .d { fill: var(--warn); } .jb-art .m { fill: var(--muted); }
+  .jb-art .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+  .jb-art .eq rect { transform-box: fill-box; transform-origin: center; animation: jbeq .9s ease-in-out infinite alternate; }
+  .jb-art .ripple { fill: none; stroke: var(--accent-2); stroke-width: 2; transform-origin: 32px 32px; animation: jbripple 1.8s ease-out infinite; }
+  .jb-art .part { transform: translateY(calc(var(--dy) * .8)); animation: jbpart 2.2s ease-in-out infinite alternate; }
+  .jb-art .spk { animation: jbspk 1.4s ease-in-out infinite; }
+  .jb-art .fly { animation: jbfly 1.5s linear infinite; }
+  .jb-art .glass { position: absolute; inset: 0; margin: auto; animation: jbglass 3s ease-in-out infinite; }
+  .jb-art .jb-disc.jb-sp { width: 58px; height: 58px; background: radial-gradient(circle, var(--panel) 0 6px, var(--muted) 7px 9px, transparent 10px), conic-gradient(from 20deg, var(--panel-2), var(--ok) 14%, var(--panel-2) 28%, var(--warn) 48%, var(--panel-2) 63%, var(--ok) 82%, var(--panel-2)); animation-duration: 1.6s; }
+  .jb-art .jb-disc.jb-cd { background: radial-gradient(circle, var(--panel) 0 11px, #9aa3b2 12px 14px, transparent 15px), conic-gradient(#d7dce6, #9fd8ff 12%, #d7dce6 24%, #ffd9a8 38%, #c3c9d6 52%, #cdb6ff 64%, #d7dce6 78%, #b5f0cf 90%, #d7dce6); animation-duration: 1.2s; }
+  .jb-art svg.orbit { position: absolute; inset: 0; width: 94px; height: 94px; }
+  .jb-paused .jb-art *, .jb-paused .jb-dot { animation-play-state: paused !important; }
+  @keyframes jbeq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @keyframes jbripple { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+  @keyframes jbpart { 0% { transform: translateY(calc(var(--dy) * .3)); } 70%, 100% { transform: translateY(var(--dy)); } }
+  @keyframes jbspk { 0%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  @keyframes jbfly { from { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateX(26px); opacity: 0; } }
+  @keyframes jbglass { 0%, 100% { transform: translate(-9px, -7px); } 33% { transform: translate(11px, -2px); } 66% { transform: translate(0, 11px); } }
+  .jb-disc { width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(circle, var(--panel) 0 9px, var(--muted) 10px 12px, transparent 13px), conic-gradient(from 20deg, var(--panel-2), var(--accent) 14%, var(--panel-2) 30%, var(--accent-2) 62%, var(--panel-2) 80%, var(--panel-2)); animation: jbspin 2.4s linear infinite; }
+  .jb-pct { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .jb-left { font-weight: 600; }
+  .jb-steps { list-style: none; margin: 0; padding: 0; }
+  .jb-step { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .jb-dot { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .jb-step[data-s="on"] .jb-dot { border-color: var(--chip); border-top-color: var(--accent); animation: jbspin .9s linear infinite; font-size: 0; }
+  .jb-step[data-s="done"] .jb-dot { border-color: var(--ok); background: var(--ok); color: #06150e; }
+  .jb-step[data-s="bad"] .jb-dot { border-color: var(--warn); color: var(--warn); }
+  .jb-step[data-s="wait"] b { color: var(--muted); font-weight: 500; }
+  .jb-time { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: right; }
+  .jb-step[data-s="on"] .jb-time { color: var(--text); font-weight: 600; }
+  .jb-step .bar { grid-column: 2 / 4; margin: 7px 0 3px; height: 8px; }
+  .jb-step .sub { grid-column: 2 / 4; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-step:not([data-s="on"]) .bar, .jb-step:not([data-s="on"]) .sub { display: none; }
+  .jb-tracks { max-height: 24vh; overflow: auto; border-top: 1px solid var(--line); margin-bottom: 10px; }
+  .jb-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 84px); gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+  .jb-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-row.jb-cols { position: sticky; top: 0; z-index: 5; background: var(--panel); color: var(--muted); font-size: 12px; }
+  .jb-row.jb-cols span + span { text-align: center; }
+  .jb-cell { position: relative; height: 15px; border-radius: 5px; background: var(--chip); overflow: hidden; text-align: center; font-size: 11px; line-height: 15px; font-weight: 700; }
+  .jb-cell i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .6s; }
+  .jb-cell.full i { background: var(--ok); }
+  .jb-cell.full.k-read i { background: color-mix(in srgb, var(--ok) 35%, #3fa9f5); }       /* each column its own green: blue-green (CD read), */
+  .jb-cell.full.k-prep i { background: color-mix(in srgb, var(--ok) 50%, #22c3dd); }       /* teal (surround), plain green (written), */
+  .jb-cell.k-store i, .jb-cell.full.k-store i { background: linear-gradient(90deg, #ff6b6b, #ffa94d, #ffe066, #69db7c, #4dabf7, #9775fa, #e599f7) left / 84px 100%; }      /* a rainbow (spatial), uncovered as the file goes on */
+  .jb-cell.full::after { content: "✓"; position: relative; color: #06150e; }
+  .jb-cell.none { background: none; color: var(--muted); }
+  .jb-cell.full.k-store::before { content: ""; position: absolute; inset: 0; z-index: 1;      /* the finished rainbows sparkle: a soft glint passes over, with a few twinkles */
+    background: radial-gradient(circle at 18% 35%, #fff 0 1px, transparent 2.5px), radial-gradient(circle at 71% 68%, #fff 0 1px, transparent 2.5px), radial-gradient(circle at 87% 28%, #fff 0 .8px, transparent 2px),
+      linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%) no-repeat; background-size: auto, auto, auto, 250% 100%; animation: jbsparkle 2.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+  .jb-cell.full.k-store::after { z-index: 2; }
+  .jb-paused .jb-cell.k-store::before { animation-play-state: paused; }
+  @keyframes jbsparkle { 0% { background-position: 0 0, 0 0, 0 0, 100% 0; opacity: .35; } 35% { opacity: 1; } 60%, 100% { background-position: 0 0, 0 0, 0 0, 0 0; opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .jb-cell.k-store::before { animation: none !important; display: none; } }
+  @keyframes jbspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .jb-disc, .jb-art *, .jb-step[data-s="on"] .jb-dot { animation: none !important; } }
 </style>
 <script src="i18n.js"></script>
 <script src="lang.js"></script>
@@ -629,6 +709,8 @@
 <script src="lang_es_p38.js"></script>
 <script src="lang_p39.js"></script>
 <script src="lang_es_p39.js"></script>
+<script src="lang_p40.js"></script>
+<script src="lang_es_p40.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -1192,6 +1274,220 @@ function liveProgress(first, stallMins, writing, unsaid) {
   return { what, bar, stallBox, stop: () => clearInterval(timer),
     set(t, frac, whole) { watch(t); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
 }
+// ---- The step-by-step progress window of a long job (adding tracks with spatial versions) ----
+// Seconds of work for each second of music, to start with (measured on an NUC10 with an MZ-NH700); every finished step is remembered, so the next estimate is this computer's own.
+const JOB_RATE = { 'prep.smart': 0.3, 'prep.standard': 0.05, 'prep.real': 0.08, 'write.pcm': 0.4, 'write.mp3': 0.1, 'write.lp2': 0.12, 'write.lp4': 0.1, 'write.md.sp': 0.55, 'write.md.lp2': 0.2, 'write.md.lp4': 0.13, 'read.cd': 0.2, 'read.disc': 0.4, 'extract.disc': 0.06, 'write.hisp': 0.3, 'write.hilp': 0.22, 'write.hi48': 0.15, 'write.at3p': 0.33,
+  'store.opus.low': 0.2, 'store.opus.medium': 0.28, 'store.opus.high': 0.4, 'store.lossless': 1.2 };
+const jobKept = key => { try { return Number(localStorage.getItem('mdm.jobRate.' + key)) || 0; } catch (e) { return 0; } };
+const jobRate = key => jobKept(key) || JOB_RATE[key] || 0.2;
+const jobLearn = (key, rate) => { if (!(rate > 0.005)) return; const old = jobKept(key); try { localStorage.setItem('mdm.jobRate.' + key, String(old ? (old + rate) / 2 : rate)); } catch (e) { /* no storage */ } };
+const jobSpan = s => { if (s < 45) return 'under a minute'; const m = Math.max(1, Math.round(s / 60)); return 'about ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'); };
+// The seconds a step still needs: the estimate at first, then more and more the pace actually seen.
+function jobLeft(est, spent, f) {
+  if (f >= 1) return 0;
+  const seen = f > 0.01 ? spent / f : 0, w = seen && spent > 20 ? Math.min(1, Math.max(f * 4, spent / 180)) : 0;
+  return Math.max(w * seen + (1 - w) * est - spent, (1 - f) * est * 0.2);
+}
+// The picture in the middle of the ring: it shows what is being done. The disc only appears once the disc is being written to.
+const jbRects = (n, x, w, gap, cls, h) => Array.from({ length: n }, (_, i) => '<rect class="' + cls + '" x="' + (x + i * (w + gap)) + '" y="' + (32 - h[i] / 2) + '" width="' + w + '" height="' + h[i] + '" rx="1.5" style="animation-delay:-' + (i * 0.17).toFixed(2) + 's"/>').join('');
+const jbSpeakers = [[32, 6], [13, 13], [51, 13], [6, 34], [58, 34], [16, 54], [48, 54]];
+const jbSvg = body => '<svg viewBox="0 0 64 64" aria-hidden="true">' + body + '</svg>';
+const jbOrbit = '<svg class="orbit" viewBox="0 0 94 94" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => { const a = (-90 + i * 360 / 7) * Math.PI / 180; return '<circle class="spk ' + (i % 2 ? 'd' : 'c') + '" cx="' + (47 + 39 * Math.cos(a)).toFixed(1) + '" cy="' + (47 + 39 * Math.sin(a)).toFixed(1) + '" r="4.5" style="animation-delay:-' + ((6 - i) * 0.2).toFixed(1) + 's"/>'; }).join('') + '</svg>';
+const JB_SCENES = {
+  cd: '<div class="jb-disc jb-cd"></div>',                                    // reading a CD or other optical disc
+  spdisc: '<div class="jb-disc jb-sp"></div>' + jbOrbit,                  // writing the spatial audio
+  read: jbSvg('<g class="eq">' + jbRects(9, 5, 4, 2, 'a', [18, 30, 22, 40, 28, 44, 24, 34, 16]) + '</g>'),
+  listen: jbSvg('<circle class="ripple" cx="32" cy="32" r="24"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-.6s"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-1.2s"/><ellipse class="a" cx="27" cy="40" rx="7" ry="5.5"/><rect class="a" x="31" y="18" width="3.5" height="23"/><path class="a" d="M34 18c8 2 10 7 8 13-1-5-4-6-8-7z"/>'),
+  split: jbSvg(['a', 'b', 'c', 'd'].map((c, i) => '<g class="part" style="--dy:' + [-21, -7, 7, 21][i] + 'px">' + '<path class="line" style="stroke:var(' + ['--accent', '--accent-2', '--ok', '--warn'][i] + ')" d="M8 32q4-8 8 0t8 0t8 0t8 0t8 0t8 0"/></g>').join('')),
+  place: jbSvg('<circle class="m" cx="32" cy="34" r="8"/><circle class="m" cx="23" cy="34" r="2.5"/><circle class="m" cx="41" cy="34" r="2.5"/>' + jbSpeakers.map(([x, y], i) => '<rect class="spk ' + (i % 2 ? 'b' : 'a') + '" x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.2).toFixed(1) + 's"/>').join('')),
+  encode: jbSvg([18, 32, 46].map((y, i) => '<rect class="fly ' + ['a', 'b', 'c'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5) + 's"/><rect class="fly ' + ['b', 'c', 'a'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5 + 0.75) + 's"/>').join('') + '<rect x="40" y="14" width="19" height="36" rx="4" class="line"/>' + [22, 30, 38].map(y => '<rect class="m" x="45" y="' + y + '" width="9" height="3" rx="1"/>').join('')),
+  done: jbSvg('<circle class="c" cx="32" cy="32" r="26"/><path d="M19 33l9 9 17-19" fill="none" stroke="var(--panel)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'),
+  paused: jbSvg('<rect class="m" x="18" y="14" width="10" height="36" rx="3"/><rect class="m" x="36" y="14" width="10" height="36" rx="3"/>'),
+  disc: '<div class="jb-disc"></div>',
+  check: '<div class="jb-disc jb-sp"></div><svg class="glass" viewBox="0 0 64 64" aria-hidden="true"><circle cx="28" cy="28" r="14" fill="color-mix(in srgb, var(--ok) 28%, transparent)" stroke="var(--text)" stroke-width="4"/><path d="M39 39l13 13" stroke="var(--text)" stroke-width="6" stroke-linecap="round"/></svg>',
+};
+// The job's steps and their timings go to app.log, so an estimate can be compared with what really happened.
+const jbLog = text => { try { Promise.resolve(api().log(text)).catch(() => {}); } catch (e) { /* log only */ } };
+// A recorder can be silent for a minute while it writes: the figure is worked out at the last report that moved the step on, and counts down from there (never up).
+const jbNeed = (s, now) => { const at = s.seen || s.start; return Math.max(jobLeft(s.est, (at - s.start) / 1000, s.f) - (now - at) / 1000, 10); };
+// names: the track titles. secs: their lengths. steps: { key, title, col (heading of its track column, if it has one), rows (the tracks it works on), rate, est (seconds, when there is no rate), stall (minutes), writing }
+function jobBoard(names, secs, steps) {
+  let t0 = Date.now(), pausedAt = 0, scene = '';
+  const clock = s => clockText(Math.max(0, s));
+  const art = el('div', { className: 'jb-art' }), ring = el('div', { className: 'jb-ring' }, art);
+  const paint = name => { if (art.dataset.scene !== name) { art.dataset.scene = name; art.innerHTML = JB_SCENES[name]; } };       // the pictures are fixed text of this program
+  const show = name => { if (name) { scene = name; if (!pausedAt) paint(name); } };
+  const pct = el('div', { className: 'jb-pct', textContent: '0%' }), left = el('div', { className: 'jb-left' }), when = el('div', { className: 'meta' });
+  const stallBox = el('div', { className: 'notice warn', style: 'display:none;margin-top:10px' });
+  const cols = steps.filter(s => s.col);
+  const list = el('ol', { className: 'jb-steps' });
+  steps.forEach((s, i) => {
+    s.state = 'wait'; s.f = 0; s.part = {}; s.total = s.secs || (s.rows || []).reduce((a, r) => a + (secs[r] || 1), 0);
+    if (s.rate && s.total) s.est = Math.max(10, s.total * jobRate(s.rate));
+    s.dot = el('span', { className: 'jb-dot', textContent: String(i + 1) }); s.time = el('span', { className: 'jb-time' }); s.fill = el('div'); s.text = el('div', { className: 'sub' });
+    s.li = el('li', { className: 'jb-step' }, s.dot, el('b', { textContent: s.title }), s.time, el('div', { className: 'bar' }, s.fill), s.text);
+    s.li.dataset.s = 'wait'; list.append(s.li);
+  });
+  const rowStyle = 'grid-template-columns:minmax(0,1fr) repeat(' + cols.length + ',' + (cols.length === 1 ? 160 : 84) + 'px)';
+  const table = el('div', { className: 'jb-tracks' }, el('div', { className: 'jb-row jb-cols', style: rowStyle }, el('span', { textContent: 'Track' }), ...cols.map(s => el('span', { textContent: s.col }))));
+  cols.forEach(s => { s.cells = {}; });
+  names.forEach((name, r) => {
+    const row = el('div', { className: 'jb-row', style: rowStyle }, el('span', { textContent: (r + 1) + '. ' + name, title: name }));
+    for (const s of cols) {
+      if (!s.rows.includes(r)) { row.append(el('span', { className: 'jb-cell none', textContent: '–' })); continue; }
+      const fill = el('i'), cell = el('span', { className: 'jb-cell k-' + s.key }, fill);
+      cell.style.setProperty('--d', '-' + (r * 0.43 % 2.8).toFixed(2) + 's');                      // the sparkles do not all flash together
+      s.cells[r] = { cell, fill }; row.append(cell);
+    }
+    table.append(row);
+  });
+  if (!cols.length) table.style.display = 'none';
+  const root = el('div', {}, el('div', { className: 'jb-head' }, ring, el('div', {}, pct, left, when)), list, table);
+  let beat = Date.now(), shown = 0, noted = Date.now();
+  const on = () => steps.find(s => s.state === 'on');
+  const paintCell = (s, r) => { const c = s.cells && s.cells[r]; if (!c) return; const f = s.part[r] || 0; c.fill.style.width = f >= 1 ? '100%' : Math.round(100 * f) + '%'; c.cell.classList.toggle('full', f >= 1); };
+  const draw = () => {
+    const now = pausedAt || Date.now(); let rest = 0, late = false;
+    for (const s of steps) {
+      if (s.state === 'on') {
+        const spent = (now - s.start) / 1000, need = jbNeed(s, now);
+        rest += need; if (!pausedAt && now - beat > 60000 && spent > s.est * 1.5) late = true;
+        s.time.textContent = (pausedAt ? 'paused' : late ? 'taking longer than usual' : jobSpan(need) + ' left') + '  ·  ' + clock(spent) + ' so far';
+        s.fill.style.width = Math.min(100, 100 * s.f) + '%'; s.fill.parentNode.classList.toggle('busy', !(s.f > 0));
+      } else if (s.state === 'wait') { rest += s.est; s.time.textContent = jobSpan(s.est); }
+      else s.time.textContent = (s.state === 'done' ? 'done in ' : 'stopped after ') + clock(s.took);
+    }
+    const spent = (now - t0) / 1000, all = steps.every(s => s.state === 'done' || s.state === 'bad');
+    shown = all ? 1 : Math.max(shown, Math.min(0.99, spent / (spent + rest || 1)));          // never goes backwards
+    ring.style.setProperty('--p', (100 * shown).toFixed(1) + '%'); pct.textContent = Math.floor(100 * shown) + '%';
+    left.textContent = all ? 'Finished' : pausedAt ? 'Paused' : late ? 'Taking longer than usual' : jobSpan(rest) + ' left';
+    when.textContent = all ? clock(spent) + ' altogether' : late ? clock(spent) + ' so far' : pausedAt ? 'Press Resume to carry on  ·  ' + jobSpan(rest) + ' of work left' : 'Finishes around ' + new Date(now + rest * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '  ·  ' + clock(spent) + ' so far';
+  };
+  const timer = setInterval(() => {
+    if (!root.isConnected && Date.now() - t0 > 2000) { clearInterval(timer); return; }
+    draw();
+    const s = on();
+    if (s && !pausedAt && Date.now() - noted >= 60000) { noted = Date.now(); const spent = (noted - s.start) / 1000; jbLog('Job: "' + s.title + '" ' + Math.round(100 * s.f) + '% after ' + Math.round(spent) + ' s; shows ' + Math.round(jbNeed(s, noted)) + ' s left'); }
+    if (s && s.stall && !pausedAt && stallBox.style.display === 'none' && Date.now() - beat > s.stall * 60000) { stallBox.replaceChildren(...stallHelp(Math.round((Date.now() - beat) / 60000), s.writing)); stallBox.style.display = ''; }
+  }, 1000);
+  const end = (s, ok) => {
+    if (!s || s.state === 'done' || s.state === 'bad') return;
+    s.took = s.start ? (Date.now() - s.start) / 1000 : 0; s.state = ok ? 'done' : 'bad'; s.li.dataset.s = s.state; s.dot.textContent = ok ? '✓' : '!';
+    jbLog('Job: "' + s.title + '" ' + (ok ? 'done' : 'stopped') + ' in ' + Math.round(s.took) + ' s (first estimate ' + Math.round(s.est) + ' s' + (s.total ? ', ' + Math.round(s.total) + ' s of music' : '') + ')');
+    if (!ok) return;
+    s.f = 1; (s.rows || []).forEach(r => { s.part[r] = 1; paintCell(s, r); });
+    if (s.rate && s.start && s.total > 60) jobLearn(s.rate, s.took / s.total);
+  };
+  const begin = key => {
+    const s = steps.find(x => x.key === key);
+    if (s.state !== 'wait') return s;
+    for (const x of steps) { if (x === s) break; end(x, true); }                  // the steps before it are over
+    s.state = 'on'; s.start = beat = noted = Date.now(); s.li.dataset.s = 'on'; draw();
+    jbLog('Job: "' + s.title + '" started, estimate ' + Math.round(s.est) + ' s');
+    return s;
+  };
+  draw(); show('read');
+  return {
+    el: root, stallBox, stop: () => clearInterval(timer),
+    begin(key, text, name) { const s = begin(key); if (text) s.text.textContent = text; show(name); beat = Date.now(); stallBox.style.display = 'none'; draw(); },
+    pause(on) {                                                                  // the clocks stand still while paused
+      if (!!pausedAt === !!on) return;
+      if (on) { pausedAt = Date.now(); stallBox.style.display = 'none'; paint('paused'); const a = steps.find(x => x.state === 'on'); if (a) a.text.textContent = 'Paused. Nothing is running.'; }
+      else { const gap = Date.now() - pausedAt, s = steps.find(x => x.state === 'on'); pausedAt = 0; t0 += gap; if (s) { s.start += gap; if (s.seen) s.seen += gap; } beat = Date.now(); paint(scene); }
+      root.classList.toggle('jb-paused', !!on); draw(); jbLog('Job: ' + (on ? 'paused' : 'carried on'));
+    },
+    note(text) { const s = steps.find(x => x.state === 'on'); if (s) s.text.textContent = text; },
+    took: () => (Date.now() - t0) / 1000,
+    left() { const s = steps.find(x => x.state === 'on'); return s ? jbNeed(s, pausedAt || Date.now()) : 0; },     // seconds, as the step shows
+    frac(key, f, text, name) {                                                  // a step with no track list: how far it has got
+      const s = begin(key); if (s.state !== 'on') return;
+      show(name); if (f > s.f + 0.001) s.seen = Date.now(); s.f = Math.max(s.f, Math.min(1, f || 0)); s.text.textContent = text; s.text.title = text; beat = Date.now(); stallBox.style.display = 'none'; draw();
+    },
+    track(key, r, f, text, name) {                                                     // how far track r (from 0) has got in this step; the tracks before it are finished
+      const s = begin(key); if (s.state !== 'on') return;
+      show(name);
+      for (const x of s.rows) { if (x === r) break; if (s.part[x] !== 1) { s.part[x] = 1; paintCell(s, x); } }
+      s.part[r] = Math.max(s.part[r] || 0, Math.min(1, f || 0)); paintCell(s, r);
+      const at = s.cells && s.cells[r];
+      if (at && s.at !== r) { s.at = r; const a = at.cell.getBoundingClientRect(), b = table.getBoundingClientRect(); table.scrollTop += a.top - b.top - b.height / 2; }   // the list follows the track being worked on
+      const was = s.f;
+      s.f = s.rows.reduce((a, x) => a + (secs[x] || 1) * (s.part[x] || 0), 0) / (s.total || 1);
+      if (s.f > was + 0.001) s.seen = Date.now();
+      s.text.textContent = text; s.text.title = text; beat = Date.now(); stallBox.style.display = 'none'; draw();
+    },
+    done(key, ok = true) { end(steps.find(s => s.key === key), ok); if (steps.every(s => s.state === 'done')) show('done'); draw(); },
+  };
+}
+// ---- What the program's messages mean for the step-by-step window (the add and the CD rip share these) ----
+function jbWriting(board, n, nameOf, head) {                       // the write: converting / encoding on this PC, then onto the disc
+  const encoded = {};                                        // which tracks the PC had to encode (that is then part of their writing step)
+  return m => {
+    const g = m.total ? Math.min(1, m.done / m.total) : 0, busy = m.event === 'encoding' || m.event === 'encodeProgress';
+    let f = 0.01, doing = (m.format === 'pcm' || m.format === 'decode' ? 'converting' : 'encoding');
+    if (m.event === 'encodeProgress') { encoded[m.file] = true; f = 0.4 * m.frac; doing = (m.step === 'checking' ? 'checking the level ' : 'encoding ') + Math.round(100 * m.frac) + '%'; }
+    else if (m.event !== 'encoding') { const base = encoded[m.file] ? 0.4 : 0; f = base + (1 - base) * (m.phase === 'encrypting' ? 0.08 * g : 0.08 + 0.92 * g); doing = (m.phase === 'encrypting' ? 'preparing ' : 'writing ') + Math.round(100 * g) + '%'; }
+    if (head) head.textContent = busy ? 'Encoding audio' : 'Writing to the disc';          // the heading says which of the two is going on
+    board.track('write', m.file, f, 'Track ' + (m.file + 1) + ' of ' + n + ': ' + nameOf(m) + ' (' + doing + ')', busy ? 'encode' : 'disc');
+  };
+}
+const JB_SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
+function jbSurround(board, rowOf, nameOf, made) {            // making the spatial versions, one track after another
+  const smartRows = new Set(), upped = new Set();
+  return m => {
+    const g = Math.max(0, Math.min(1, m.frac || 0)), r = rowOf(m.file);
+    if (m.step === 'smart') smartRows.add(m.file);
+    const picture = m.step === 'stereo' ? 'read' : m.step === 'smart' ? ({ reading: 'read', analysing: 'listen', separating: 'split', placing: 'place', writing: 'encode' })[m.detail] || 'split'
+      : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
+    if (m.step === 'spatial') upped.add(m.file);
+    board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
+      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? 'the stereo version' : 'the spatial version') + ')', picture);
+  };
+}
+function jbStoring(board, rowOf) {                           // the spatial files onto the disc, each read back and checked
+  return m => {
+    const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
+    board.track('store', rowOf(m.n), w ? 0.75 + 0.25 * f : 0.75 * f,         // writing is about three quarters of a file's time, the check the rest
+      'Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'), w ? 'check' : 'spdisc');
+  };
+}
+// The buttons of a job that can still be stopped (nothing on the disc yet). setPause(on) may be null: then there is only Cancel.
+function jbHold(board, voice, setPause, stop) {
+  const hold = { paused: false, cancelled: false };
+  let armed = 0;
+  const pauseBtn = setPause ? el('button', { textContent: 'Pause', onclick: () => {
+    hold.paused = !hold.paused; pauseBtn.textContent = hold.paused ? 'Resume' : 'Pause';
+    setPause(hold.paused); voice.pause(hold.paused);
+    if (!hold.paused) board.pause(false); else board.note('Pausing at the next safe point…');
+  } }) : '';
+  const cancelBtn = el('button', { textContent: 'Cancel', onclick: () => {
+    if (!armed) { cancelBtn.textContent = 'Press again to cancel'; armed = setTimeout(() => { armed = 0; cancelBtn.textContent = 'Cancel'; }, 4000); return; }
+    clearTimeout(armed); hold.cancelled = true; cancelBtn.disabled = true; if (pauseBtn) pauseBtn.disabled = true; cancelBtn.textContent = 'Cancelling…';
+    board.pause(false); stop();
+  } });
+  hold.actions = el('div', { className: 'row' }, cancelBtn, pauseBtn);
+  hold.over = () => { clearTimeout(armed); hold.actions.remove(); };          // the point of no return (or the job is over)
+  return hold;
+}
+// ---- The summary at the end of an add or a CD rip: what was done, at a glance ----
+// tiles: [big figure, words under it, 'spatial'?]; lines: { text, kind: 'ok' | 'info' | 'warn' }; tracks: the titles, folded away.
+function doneSheet({ sub, tiles, lines, tracks, onClose }) {
+  lines = lines.filter(l => l && l.text && l.text.trim()).map(l => ({ text: l.text.trim(), kind: l.kind || 'ok' }));
+  const warn = lines.some(l => l.kind === 'warn'), cover = curDisc && (curDisc.cover || curDisc.pcCover);
+  const pic = el('div', { className: 'ds-pic' + (warn ? ' warn' : '') });
+  if (cover) pic.append(el('img', { src: cover, alt: '' }), el('span', { className: 'ds-badge', textContent: warn ? '!' : '✓' }));
+  else pic.innerHTML = JB_SCENES.done;                                          // fixed text of this program
+  const list = el('ul', { className: 'ds-list' }, ...lines.map((l, i) => {
+    const li = el('li', { className: l.kind, style: 'animation-delay:' + (0.2 + i * 0.09).toFixed(2) + 's' }, el('i', { textContent: l.kind === 'warn' ? '!' : l.kind === 'info' ? '–' : '✓' }), el('span', { textContent: l.text }));
+    return li;
+  }));
+  openFloat(el('div', { className: 'ds-head' }, pic, el('div', {}, el('h2', { textContent: warn ? 'Done, but please check' : 'All done' }), el('div', { className: 'sub', textContent: sub || '' }))),
+    el('div', { className: 'ds-tiles' }, ...tiles.filter(Boolean).map(([big, words, kind]) => el('div', { className: 'ds-tile' + (kind ? ' ' + kind : '') }, el('b', { textContent: String(big) }), el('span', { textContent: words })))),
+    list,
+    tracks && tracks.length ? el('details', { className: 'ds-more' }, el('summary', { textContent: 'Show the tracks' }), el('ol', {}, ...tracks.map(t => el('li', { textContent: t })))) : '',
+    el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: onClose })));
+  if (warn) logError('shown: summary: ' + lines.filter(l => l.kind === 'warn').map(l => l.text).join(' '));
+}
+const jbTook = s => { const m = Math.round(s / 60); return m < 1 ? Math.max(1, Math.round(s)) + ' s' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 // The handler for upload progress messages of a job that adds n tracks: converting / encoding (with its percentage), preparing, writing. Each track counts
 // as half converting and half writing; the whole job covers the share of `prog`'s overall bar from `base` to `base + span` (0 and 1 when it is the only stage).
 // ---- Spoken prompts ----------------------------------------------------------------------------------------------------------------------
@@ -1298,6 +1594,7 @@ function say(text, vars, o = {}) {
   if (o.kind === 'track') { for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].kind === 'track') voiceQueue.splice(i, 1); }
   if (o.problem) voiceStop();                                                // a problem does not wait its turn
   voiceQueue.push({ u, kind: o.kind, text: words, lang });
+  try { Promise.resolve(api().log('Voice: ' + words)).catch(() => {}); } catch (e) { /* log only */ }
   voicePump();
 }
 // The first sentence or two of what is on the screen, without symbols.
@@ -1370,17 +1667,28 @@ const VOICE_STEPS = {                                                        // 
   'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into vocals, drums, bass and the other instruments.',
   'smart-placing': 'Track {n}: placing the parts around the room.', 'smart-writing': 'Track {n}: building the surround file.', 'encode-spatial': 'Track {n}: encoding the spatial version.' };
 const VOICE_TRACKS = { reading: 'Read {n} of {m}.', surround: 'Surround {n} of {m} done.', encode: 'Encoded {n} of {m}.', writing: 'Written {n} of {m}.', spatial: 'Spatial {n} of {m} written.' };
+// With the track's title (the usual case); the numbered wording above is used when a track has none.
+const VOICE_STEPS_NAMED = {
+  stereo: '“{title}”: making the stereo version.', spatial: '“{title}”: creating the spatial version.',
+  'smart-analysing': '“{title}”: analysing the music.', 'smart-separating': '“{title}”: splitting it into vocals, drums, bass and the other instruments.',
+  'smart-placing': '“{title}”: placing the parts around the room.', 'smart-writing': '“{title}”: building the surround file.', 'encode-spatial': '“{title}”: encoding the spatial version.' };
+const VOICE_TRACKS_NAMED = { reading: '“{title}” read. {n} of {m}.', surround: '“{title}”: surround done. {n} of {m}.', encode: '“{title}” encoded. {n} of {m}.', writing: '“{title}” written. {n} of {m}.', spatial: '“{title}”: spatial audio written. {n} of {m}.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
   const card = voiceCard, current = {};
-  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null;
+  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null, sent = null, held = 0, clock = null, surround = false;
   const steps = {};                                                          // per track: which steps of its spatial version have been said
   voiceStop();
-  const track = (kind, i, m) => say(VOICE_TRACKS[kind], { n: i + 1, m }, { min: 'track', kind: 'track', card });
-  const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m); delete current[kind]; } };
+  let titles = [], spTitles = [];                                            // the tracks' titles: all of them, and those that get a spatial version (their own numbering)
+  const titleOf = (kind, i) => ((kind === 'surround' || kind === 'spatial' ? spTitles : titles)[i] || '').trim();
+  const track = (kind, i, m, last) => { const title = titleOf(kind, i); say((title ? VOICE_TRACKS_NAMED : VOICE_TRACKS)[kind], { title, n: i + 1, m }, { min: 'track', kind: last ? undefined : 'track', card }); };      // the last of a stage is never dropped for a newer line
+  const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m, true); delete current[kind]; } };
   const end = () => { over = true; voiceNow = null; voiceAfterProgress = false; voiceMuteUntil = Date.now() + 2500; };
   const job = {
+    clock(left) { clock = left; },                                            // where the time left comes from: the window on screen
+    titles(all, spatial) { titles = all; spTitles = spatial || all; },
     stage(name) {
       if (over || name === stage) return;
+      if (name === 'surround') surround = true;
       if (stage) complete(stage);                                            // the last track of the stage before
       stage = name; since = Date.now(); lastTold = 0;
       say(VOICE_STAGES[name], null, { min: 'stages', card });
@@ -1391,11 +1699,16 @@ function voiceJob() {                                                        // 
       current[kind] = { i, m };
     },
     upload(msg, m) {                                                         // a progress message of the disc write
-      if (over) return;
-      job.stage('writing');
+      if (over || msg.file === undefined) return;                            // the timing note after each track on a standard disc names no track
+      if (stage && stage !== 'writing') { complete(stage); stage = ''; since = Date.now(); lastTold = 0; }     // the surround versions or the CD read are over: say so now
       job.tick('writing', msg.file, m);
-      if (msg.event === 'encoding' || msg.event === 'encodeProgress') { if (msg.format !== 'pcm' && msg.format !== 'decode') encoding = msg.file; return; }
-      if (encoding === msg.file) { encoding = null; track('encode', msg.file, m); }
+      const now = (text, plain) => { const title = titleOf('writing', msg.file); say(title ? text : plain, { title, n: msg.file + 1 }, { min: 'track', kind: 'track', card }); };     // each track is named as its stage starts
+      if (msg.event === 'encoding' || msg.event === 'encodeProgress') {
+        if (msg.format !== 'pcm' && msg.format !== 'decode' && encoding !== msg.file) { encoding = msg.file; if (surround) now('“{title}”: encoding the stereo version.', 'Track {n}: encoding the stereo version.'); else now('“{title}”: encoding.', 'Track {n}: encoding.'); }
+        return;
+      }
+      job.stage('writing');                                                  // said when the writing really starts, not while the PC is still encoding
+      if (sent !== msg.file) { sent = msg.file; if (surround) now('“{title}”: writing the stereo version to the disc.', 'Track {n}: writing the stereo version to the disc.'); else now('“{title}”: writing to the disc.', 'Track {n}: writing to the disc.'); }
     },
     step(m, smart) {                                                         // a step of the spatial preparation of track m.file (from 0): said once per track and step
       if (over) return;
@@ -1406,17 +1719,25 @@ function voiceJob() {                                                        // 
       else if (m.step === 'spatial' && smart) return;                          // Smart: the steps below say it better
       if (st.said[key] || !VOICE_STEPS[key]) return;
       st.said[key] = true;
-      say(VOICE_STEPS[key], { n: m.file + 1 }, { min: 'track', kind: 'track', card });
+      const title = titleOf('surround', m.file);
+      say((title ? VOICE_STEPS_NAMED : VOICE_STEPS)[key], { title, n: m.file + 1 }, { min: 'track', kind: 'track', card });
     },
     progress(f) {                                                            // how far the stage has got (0 to 1): the time left is said once the stage is known to be long, then again every 2 minutes
       const now = Date.now(), spent = now - since;
-      if (over || spent < 60000 || !(f > 0.08)) return;
+      if (over || held || spent < 60000 || (!clock && !(f > 0.08))) return;
       if (lastTold && now - lastTold < 120000) return;
-      const minutes = Math.round(spent * (1 - f) / f / 60000);
+      const minutes = Math.round(clock ? clock() / 60 : spent * (1 - f) / f / 60000);
       if (minutes < (lastTold ? 1 : 3)) return;                              // a short stage is not announced; the last minute is, once it is being counted
       lastTold = now;
       say(minutes === 1 ? 'About one minute left in this stage.' : 'About {n} minutes left in this stage.', { n: minutes }, { min: 'stages', card });
     },
+    pause(on) {                                                              // the user paused the job: the time spent waiting does not count
+      if (over || !!held === !!on) return;
+      if (on) held = Date.now(); else { since += Date.now() - held; held = 0; }
+      say(on ? 'Paused.' : 'Carrying on.', null, { min: 'stages', card });
+    },
+    note(text) { if (over) return; if (stage) complete(stage); say(text, null, { min: 'stages', card }); },     // a step after the writing: the look-ups online (the last track is announced first)
+    finish(text) { if (over) return; end(); say(text, null, { min: 'results', card }); },     // a job that ends without adding anything to a disc
     done(added, check) {
       if (over) return;
       if (stage) complete(stage);
@@ -4724,6 +5045,13 @@ const helpText = () => ({
       "• Choose the recording format: PCM, MP3, ATRAC3 LP2 / LP4 or ATRAC3+ (SP / LP2 / LP4 on a standard disc).",
       "• Check the list in the Add window, then press Add. Nothing is written to the disc before that.",
     ]],
+    ["The progress window", [
+      "While tracks are added or a CD is ripped, a window shows each step, the time left and every track as it is done.",
+      "• The pictures show what is happening: making the surround version, encoding, writing to the disc or checking it.",
+      "• Pause and Cancel are there while the surround versions are made (and while a CD is read), until the writing starts. Nothing has been written to the disc at that point.",
+      "• The times are estimates. They get closer as the program learns how fast your computer and recorder are.",
+      "• High-resolution files (24-bit, 96 kHz and so on) are converted for the disc automatically.",
+    ]],
     ['Dropping a folder', 'Drop a folder, such as an album, and the audio files in it and in its sub-folders are listed in the Add window. Each folder’s files follow the track numbers in their tags, or the file names when they do not all have one. When you drop one folder, its name is offered as the group name (Hi-MD discs), and as the album when the files have none. Up to 254 files at a time. If the drop panel opens by mistake, move the mouse, click or press Esc to close it.'],
     ['Split one long file first', 'If you have one long file that is really a whole album (a DVD-Audio or vinyl rip that could not be split), add it on its own: the Add window then shows “This is one long recording: split it into tracks first”. Tick it and paste or type the tracks, one per line, with each track’s length (or its start time). If the file carries chapter marks, they are filled in for you. The program cuts the file on this PC into one lossless file per track (a 5.1 or 7.1 file stays 5.1 or 7.1 and gets its own spatial version), moves each cut to the quietest moment within 2 seconds of the listed time, and then adds all the tracks to the disc in one go. The original file is not changed, and nothing is written to the disc until you press Add.'],
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 or Dolby Atmos to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
@@ -7417,7 +7745,7 @@ function parseSplitList(text, mode, total) {                       // -> { track
   return { tracks: tracks.map(t => ({ title: t.title, seconds: t.time })), note: tracks.length + ' tracks. The first ' + (tracks.length - 1) + ' add up to ' + clockText(sum) + '; the last one runs to the end of the file (' + clockText(total) + ').'
     + (off > 3 ? ' Its length in your list (' + clockText(last) + ') differs from what is left (' + clockText(total - sum) + '); check the list.' : '') };
 }
-function splitFirstRow(path, info) {
+function splitFirstRow(path, info, meta, opts) {              // meta, opts: what the Add window was opened with, so reopening it keeps them (the spatial choice among them)
   const wide = 'width:100%;box-sizing:border-box';
   const hasChapters = !!(info.chapters && info.chapters.length > 1);
   const box = el('input', { type: 'checkbox', checked: hasChapters, style: 'width:auto', onchange: () => show() });
@@ -7454,9 +7782,9 @@ function splitFirstRow(path, info) {
     let r;
     try { r = await api().presplit_run(path, parsed.tracks, modeSel.value, snapBox.checked); } catch (e) { r = { error: String(e) }; }
     prog.stop(); window.onPresplitProgress = null;
-    if (r.cancelled || cancelled) { startAdd([path]); return; }
-    if (r.error) { errorSheet('The file could not be split', r.error, { kept: 'The original file was not changed and nothing was written to the disc.', onClose: () => startAdd([path]) }); floatSheet(true); return; }
-    startAdd(r.files.map(f => f.path));                            // the pieces are planned like any other files: each 5.1 / 7.1 piece gets its own spatial version
+    if (r.cancelled || cancelled) { startAdd([path], meta, opts); return; }
+    if (r.error) { errorSheet('The file could not be split', r.error, { kept: 'The original file was not changed and nothing was written to the disc.', onClose: () => startAdd([path], meta, opts) }); floatSheet(true); return; }
+    startAdd(r.files.map(f => f.path), meta, opts);                // the pieces are planned like any other files: each 5.1 / 7.1 piece gets its own spatial version
   };
   const hint = hasChapters ? 'This file has ' + info.chapters.length + ' chapter marks, which are filled in below as the track starts.'
     : info.seconds > 20 * 60 ? 'This file is ' + clockText(info.seconds) + ' long: if it is a whole album in one piece, split it into its tracks first.' : 'If this file is a whole album in one piece, it can be split into its tracks first.';
@@ -7713,7 +8041,7 @@ async function startAdd(paths, meta, opts) {                                  //
   go.onclick = () => runUpload(picked(), chosen, kbps, { spatial: spOn() ? { info: spInfo, layouts: spLayout, codec: spCodec, quality: spQuality, up: upSel() ? { info: upInfo, mode: upMode, rear: upRear, method: upMethod } : null } : null, group: gc && gc.get(), artistInTitle: p.netmd && artistBox.checked, discTitle: nameBox.checked ? nameText.value.trim() : '', wantArt: !!albumBox.value.trim() && artBox.checked, folderArt: folderArtBox && folderArtBox.checked ? folderArt : '', albumAll: albumBox.value.trim() });
   let psInfo = null;                                                                  // one file: it might be a whole album in one piece
   if (good.length === 1) { try { const q = await api().presplit_probe(good[0].path); if (q && !q.error && q.seconds > 60) psInfo = q; } catch (e) { /* the option is simply not offered */ } }
-  const parts = [el('h2', { textContent: opts && opts.upmix ? 'Add to disc and create a Spatial surround version' : 'Add to disc' }), el('div', { className: 'sub', textContent: 'Edit the titles if you like, and untick any file you do not want to add. Nothing has been written yet.' + (opts && opts.upmix ? ' Choose 5.1 or 7.1 below. A Spatial version is made from each stereo file you leave ticked; the recorder still plays the original stereo.' : '') }), list, ...(psInfo ? [splitFirstRow(good[0].path, psInfo)] : [])];
+  const parts = [el('h2', { textContent: opts && opts.upmix ? 'Add to disc and create a Spatial surround version' : 'Add to disc' }), el('div', { className: 'sub', textContent: 'Edit the titles if you like, and untick any file you do not want to add. Nothing has been written yet.' + (opts && opts.upmix ? ' Choose 5.1 or 7.1 below. A Spatial version is made from each stereo file you leave ticked; the recorder still plays the original stereo.' : '') }), list, ...(psInfo ? [splitFirstRow(good[0].path, psInfo, meta, opts)] : [])];
   {
     const names = p.netmd
       ? { sp: ['SP', 'best sound, 80 minutes on a disc'], lp2: ['LP2', 'about 2 × as much music, good sound'], lp4: ['LP4', 'about 4 × as much music, lower quality'] }
@@ -7788,45 +8116,74 @@ async function startAdd(paths, meta, opts) {                                  //
   openFloat(...parts);
 }async function runUpload(rows, format, kbps, { spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
   uploading = true; stopPlayer();
-  const prog = liveProgress('Starting…', 6, true), voice = voiceJob();
+  const voice = voiceJob();
   const WRITING_NOTE = 'Do not unplug the recorder or close this window until it finishes.';
+  let board = null;                                                                 // the step-by-step window (jobBoard)
   const head = el('h2', { textContent: spatial ? 'Preparing the spatial audio' : 'Writing to the disc' });          // with spatial versions the first part is work on this computer: nothing is written to the disc yet
   const headNote = el('div', { className: 'notice warn', textContent: spatial ? 'Working on this computer. Nothing has been written to the disc yet.' : WRITING_NOTE });
-  openFloat(head, prog.what, prog.bar, prog.stallBox, headNote);
-  window.onUploadProgress = m => {                                              // no percentage (converting, encoding): the bar sweeps; the time so far keeps counting
+  let writing = null;
+  voice.clock(() => board ? board.left() : 0);
+  window.onUploadProgress = m => {
+    if (!writing || m.file === undefined) return;
     voice.upload(m, rows.length); voice.progress((m.file + (m.total ? m.done / m.total : m.frac || 0)) / rows.length);
-    if (m.event === 'encodeProgress') {                                           // the ATRAC3+ encoder: how far it has got, then the check that the result does not clip
-      prog.set('Track ' + (m.file + 1) + ' of ' + rows.length + ': ' + (m.step === 'checking' ? 'checking the level of ' : 'encoding ') + m.name + (m.pass ? ' again, a little quieter, so it does not clip' : '') + '  ' + Math.round(100 * m.frac) + '%', m.frac);
-      return;
-    }
-    if (m.event === 'encoding') { prog.set('Track ' + (m.file + 1) + ' of ' + rows.length + ': ' + (m.format === 'pcm' ? 'converting ' : 'encoding ') + m.name + (m.format === 'pcm' ? '' : ' as ' + m.format.toUpperCase()) + '…', 0); return; }
-    prog.set((m.phase === 'encrypting' ? 'Preparing the audio for the disc: track ' : 'Writing to the disc: track ') + (m.file + 1) + ' of ' + rows.length + ': ' + m.name + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0,
-      rows.length > 1 && m.total ? (m.file + (m.phase === 'encrypting' ? 0.5 * m.done / m.total : 0.5 + 0.5 * m.done / m.total)) / rows.length : undefined);        // the bar fills once for each stage; several files: the share of the whole job (each file: half preparing, half writing)
+    writing(m);
   };
+  voice.titles(rows.map(x => x.title.value));
   const before = trackMap.size;
   const nameOf = x => {                                                         // standard disc: "Artist - Title", unless the title already starts with the artist
     const title = x.title.value.trim(), artist = x.artist.value.trim();
     return artistInTitle && artist && !title.toLowerCase().startsWith(artist.toLowerCase() + ' - ') ? artist + ' - ' + title : title;
   };
   let spToken = null, spPaths = {}, spPos = [], spUpNote = '';                                  // spatial: the stereo versions that are written in place of the originals
+  if (!spatial) {                                                               // an ordinary add: writing, then finishing
+    const writeAs = netmd ? 'md.' + (format || 'sp') : format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
+    board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
+      { key: 'write', title: rows.length === 1 ? 'Write the track to the disc' : 'Write the tracks to the disc', col: 'Written', rows: rows.map((x, i) => i), rate: 'write.' + writeAs, stall: 6, writing: true },
+      { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+    openFloat(head, board.el, board.stallBox, headNote);
+  }
   if (spatial) {
     const isSp = x => !!spatial.info[x.f.path] || !!(spatial.up && spatial.up.info[x.f.path]);          // a real spatial file, or a stereo one that gets a pseudo surround version
     const spRows = rows.filter(isSp);
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
-    const SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
-    window.onSpatialProgress = m => { if (m.phase !== 'prepare') return;
+    voice.titles(rows.map(x => x.title.value), spRows.map(x => x.title.value));
+    const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
+    const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
+    board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
+      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? 'Surround' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? spatial.up.method : 'real'), stall: 6 },
+      { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
+      { key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
+      { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+    // Until the writing starts the job can be paused or cancelled: nothing has touched the disc yet.
+    const hold = jbHold(board, voice, on => api().spatial_pause(on), () => api().spatial_cancel());
+    openFloat(head, board.el, board.stallBox, headNote, hold.actions);
+    board.begin('prep', 'Starting…');
+    const surround = jbSurround(board, i => spPos[i], m => m.name, made);
+    window.onSpatialProgress = m => { if (m.phase !== 'prepare' || hold.cancelled) return;
+      if (m.step === 'paused') { if (hold.paused) board.pause(true); return; }
       voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count); voice.step(m, !!(spatial.up && spatial.up.method === 'smart'));
-      if (m.step === 'smart') { const f = Math.max(0, Math.min(1, m.frac || 0)); prog.set('Creating the Spatial version: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + ' (' + (SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)…', f, (m.file + f) / m.count); return; }
-      prog.set('Preparing the spatial audio: file ' + (m.file + 1) + ' of ' + m.count + ' — ' + m.name + (m.step === 'stereo' ? ' (the stereo version)' : ' (the spatial version)') + '…', 0); };
+      surround(m); };
     const pr = await api().spatial_prepare(spRows.map(x => ({ path: x.f.path, layout: spatial.layouts[x.f.path] || '', title: nameOf(x), upmix: !spatial.info[x.f.path] && spatial.up ? spatial.up.mode : '', rear_db: spatial.up ? spatial.up.rear : 'auto', method: spatial.up ? spatial.up.method : 'standard' })), spatial.codec, spatial.quality);
     window.onSpatialProgress = null;
-    if (pr.error) { voice.fail(); prog.stop(); uploading = false; window.onUploadProgress = null; errorSheet('Preparing the spatial audio failed', pr.error, { kept: 'Nothing was written to the disc.' }); floatSheet(true); return; }
+    if (hold.paused && !hold.cancelled) board.pause(true);                       // it finished before it could stop: the writing still waits for Resume
+    while (hold.paused && !hold.cancelled) await new Promise(done => setTimeout(done, 200));
+    hold.over();
+    if (hold.cancelled) {
+      if (pr.token) api().spatial_discard(pr.token);
+      voice.cancel(); board.stop(); uploading = false; window.onUploadProgress = null; closeSheet(); toast('Cancelled. Nothing was written to the disc.');
+      return;
+    }
+    if (pr.error) { voice.fail(); board.stop(); uploading = false; window.onUploadProgress = null; errorSheet('Preparing the spatial audio failed', pr.error, { kept: 'Nothing was written to the disc.' }); floatSheet(true); return; }
     spToken = pr.token; spRows.forEach((x, i) => { spPaths[x.f.path] = pr.files[i].path; });
     spUpNote = spRows.map((x, i) => pr.files[i].upmix ? nameOf(x) + (pr.files[i].upmix.smart ? ' (Smart)' : ' (rear channels ' + (pr.files[i].upmix.rear_db > 0 ? '+' : '') + pr.files[i].upmix.rear_db + ' dB' + (pr.files[i].upmix.gap_db === null ? ', nearly mono: little to put in the rear' : '') + ')') : '').filter(Boolean).join(', ');
   }
-  head.textContent = 'Writing to the disc'; headNote.textContent = WRITING_NOTE; prog.set('Starting to write to the disc…', 0);
+  head.textContent = 'Writing to the disc'; headNote.textContent = WRITING_NOTE; 
+  writing = jbWriting(board, rows.length, m => (rows[m.file] && rows[m.file].title.value.trim()) || m.name, head);
+  if (['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(format)) head.textContent = 'Encoding audio';                    // these are encoded on this PC first
+  board.begin('write', 'Starting to write to the disc…', ['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(format) ? 'encode' : 'disc');
   const r = await api().upload(rows.map(x => ({ path: spPaths[x.f.path] || x.f.path, title: nameOf(x), artist: x.artist.value.trim(), album: albumAll || x.f.album })), format || 'sp', kbps || 192);
-  prog.stop(); uploading = false; window.onUploadProgress = null;
+  uploading = false; window.onUploadProgress = null;
+  if (r.error) board.stop();
   if (spToken && r.error) api().spatial_discard(spToken);
   if (r.error) {
     voice.fail();
@@ -7835,22 +8192,24 @@ async function startAdd(paths, meta, opts) {                                  //
   }
   try { api().presplit_clear(); } catch (e) { /* nothing to clear */ }          // the tracks made by "split it first" are on the disc now
   let spNote = '';
+  if (!spToken) { head.textContent = 'Finishing off'; board.begin('finish', 'Putting the new tracks in order…'); }
   if (spToken) {                                                                  // the tracks are on the disc: now the hidden spatial files, linked to them
     uploading = true;
-    const sprog = liveProgress('Starting…', 10, true);                          // which file, writing or checking, how much of it, the time left
-    openFloat(el('h2', { textContent: 'Storing the spatial audio…' }), sprog.what, sprog.bar, sprog.stallBox,
-      el('div', { className: 'notice', textContent: 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.' }));
+    head.textContent = 'Storing the spatial audio…'; headNote.className = 'notice';
+    headNote.textContent = 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
+    board.begin('store', 'Starting…', 'spdisc');
+    const storing = jbStoring(board, i => spPos[i]);
     window.onSpatialProgress = m => {
       if (m.phase !== 'store') return;
       voice.stage('spatial'); voice.tick('spatial', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
-      const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
-      sprog.set('Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'),
-        f, (m.n + (w ? 0.75 + 0.25 * f : 0.75 * f)) / m.count);                // writing is about three quarters of a file's time, the check the rest
+      storing(m);
     };
-    try { const c = await api().spatial_commit(spToken, current, rows.length, spPos); spNote = c.error ? ' Spatial audio: ' + c.error : ' The spatial version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.'; if (c.error) api().log('spatial_commit: ' + c.error); }
+    let stored = false;
+    try { const c = await api().spatial_commit(spToken, current, rows.length, spPos); stored = !c.error; spNote = c.error ? ' Spatial audio: ' + c.error : ' The spatial version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.'; if (c.error) api().log('spatial_commit: ' + c.error); }
     catch (e) { spNote = ' The spatial audio could not be stored.'; }
-    finally { uploading = false; window.onSpatialProgress = null; sprog.stop(); }
-    if (spUpNote && spNote.indexOf('Spatial audio:') < 0 && spNote.indexOf('could not') < 0) spNote += ' Pseudo surround: ' + spUpNote + '.';
+    finally { uploading = false; window.onSpatialProgress = null; board.done('store', stored); }
+    head.textContent = 'Finishing off'; headNote.className = 'notice warn'; headNote.textContent = WRITING_NOTE;
+    board.begin('finish', 'Putting the new tracks in order…');
   }
   const gn = await groupNew(before, albumAll || commonAlbum(rows.map(x => x.f.album)), group);
   let named = '', art = '', nameWarn = false;
@@ -7862,7 +8221,9 @@ async function startAdd(paths, meta, opts) {                                  //
         nameWarn = n.mark === '✗'; named = ' The disc ' + (nameWarn ? n.text : 'is now called “' + discTitle + '”') + '.';
       }
       if (wantArt) {                                                            // the album art, found online like the "missing details" window does (MusicBrainz, then Discogs)
-        openFloat(el('h2', { textContent: 'Looking for the album art…' }), el('div', { className: 'notice', textContent: 'Searching MusicBrainz and Discogs for this album. Do not unplug the recorder.' }));
+        voice.note('The disc is written. Looking for the album art.');
+        if (board) board.begin('finish', 'Looking for the album art…');
+        else openFloat(el('h2', { textContent: 'Looking for the album art…' }), el('div', { className: 'notice', textContent: 'Searching MusicBrainz and Discogs for this album. Do not unplug the recorder.' }));
         try {
           await load();                                                         // the app needs the new track list to match the album
           const a = await api().auto_identify(current, ['cover'], discTitle || (curDisc && curDisc.title) || '');
@@ -7884,12 +8245,28 @@ async function startAdd(paths, meta, opts) {                                  //
   if (appSettings.autoWiki !== false && rows.some(x => albumAll || x.f.album)) {   // the new albums' Wikipedia links
     uploading = true;
     try {
-      openFloat(el('h2', { textContent: 'Looking up Wikipedia…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+      voice.note(wantArt ? 'Looking up the Wikipedia and Discogs links.' : 'The disc is written. Looking up the Wikipedia and Discogs links.');
+      if (board) board.begin('finish', 'Looking up the Wikipedia and Discogs links…');
+      else openFloat(el('h2', { textContent: 'Looking up Wikipedia and Discogs…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
       await load(); wiki = await wikiAuto();
     } catch (e) { /* the tracks are on the disc; the link can be found later */ } finally { uploading = false; }
   }
+  if (board) { board.done('finish'); board.stop(); }
   voice.done(r.result.added, !!(gn && gn.warn) || nameWarn || /Spatial audio:|could not/.test(spNote));
-  closeSheet(); toast('Added ' + r.result.added + (r.result.added === 1 ? ' track' : ' tracks') + (gn ? '. ' + gn.text : '.') + named + art + wiki + spNote, !!(gn && gn.warn) || nameWarn || /Spatial audio:/.test(spNote), gn || named || art || spNote ? 9000 : 0); scan();
+  try { await load(); } catch (e) { /* the summary does without the new picture */ }
+  const added = r.result.added, spBad = /Spatial audio:|could not/.test(spNote);
+  const made = spatial && spatial.up && spPos.length ? 'Spatial ' + spatial.up.mode : '';
+  doneSheet({
+    sub: (discTitle && !nameWarn ? discTitle : (curDisc && curDisc.title)) || '',
+    tiles: [[added, added === 1 ? 'track added' : 'tracks added'], spatial && spPos.length && !spBad ? [spPos.length, (made || 'spatial') + (spPos.length === 1 ? ' version' : ' versions'), 'spatial'] : null, [jbTook(board.took()), 'time taken']],
+    lines: [{ text: (added === 1 ? 'The track is' : 'The tracks are') + ' written to the disc.' },
+      spatial ? { text: spNote, kind: spBad ? 'warn' : 'ok' } : null,
+      made && !spBad ? { text: spatial.up.method === 'smart' ? 'Surround made with the Smart method.' : 'Surround made with the Standard method. ' + spUpNote + '.' } : null,
+      gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
+      { text: named, kind: nameWarn ? 'warn' : 'ok' },
+      { text: art, kind: /No matching album/.test(art) ? 'info' : /Album art:|Album picture:|failed|could not/.test(art) ? 'warn' : 'ok' },
+      { text: wiki }],
+    tracks: rows.map(x => nameOf(x)), onClose: () => { closeSheet(); scan(); } });
 }
 
 // ---- Ripping an audio CD to the disc ---------------------------------------------------------
@@ -8069,38 +8446,53 @@ async function showRip(letter, drives) {
 async function runRip(p) {
   uploading = true; stopPlayer();
   const voice = voiceJob();
-  const picked = p.rows.filter(r => r.on);
-  const prog = liveProgress('Starting…', 6, true), cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().cd_cancel(); } });
-  openFloat(el('h2', { textContent: 'Ripping the CD' }), prog.what, prog.bar, prog.stallBox,
-    el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder, eject the CD or close this window until it finishes.' }), el('div', { className: 'row' }, cancel));
-  // Two stages: reading the CD (about 40% of the job), then converting / encoding and writing each track (about 60%). The percentage and time left cover both.
-  // With a surround version there is a stage between the two: creating it (the longest one with the Smart method).
-  const sur = p.surround, stages = sur ? 3 : 2, W_RIP = sur ? (sur.method === 'smart' ? 0.15 : 0.35) : 0.4, W_SUR = sur ? (sur.method === 'smart' ? 0.65 : 0.2) : 0, n = picked.length, ripT0 = Date.now(), secOf = new Map();
-  const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const picked = p.rows.filter(r => r.on), n = picked.length, sur = p.surround, all = picked.map((r, i) => i), same = i => i;
+  const tracks = picked.map(r => ({ num: r.num, title: r.title.value.trim(), artist: r.artist.value.trim() || p.albumArtist, album: p.album }));
+  voice.titles(tracks.map(t => t.title));
+  const nameAt = (i, other) => (tracks[i] && tracks[i].title) || other || 'Track ' + (i + 1);
+  const writeAs = netmd ? 'md.' + (p.fmt || 'sp') : p.fmt === 'auto' ? 'pcm' : p.fmt;
+  const board = jobBoard(tracks.map((t, i) => nameAt(i)), picked.map(r => r.seconds || 0), [
+    { key: 'read', title: 'Read the CD', col: 'Read', rows: all, rate: 'read.cd', stall: 6 },
+    ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: 'Surround', rows: all, rate: 'prep.' + sur.method, stall: 6 }] : []),
+    { key: 'write', title: 'Write the ' + (sur ? 'stereo ' : '') + (n === 1 ? 'track' : 'tracks') + ' to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
+    ...(sur ? [{ key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: all, rate: 'store.' + (sur.codec === 'lossless' ? 'lossless' : 'opus.' + (sur.quality || 'medium')), stall: 10, writing: true }] : []),
+    { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+  const head = el('h2', { textContent: 'Ripping the CD' });
+  const note = el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder, eject the CD or close this window until it finishes.' });
+  const hold = jbHold(board, voice, on => api().cd_pause(on), () => api().cd_cancel());          // until the writing starts
+  voice.clock(() => board.left());
+  openFloat(head, board.el, board.stallBox, note, hold.actions);
+  board.begin('read', 'Starting…', 'cd');
+  const ripT0 = Date.now(), secOf = new Map();
+  let heldAt = 0, heldFor = 0;                                                 // the read speed leaves out the time paused
   window.onCdProgress = m => {
-    if (m.phase !== 'writing') { voice.stage('reading'); voice.tick('reading', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count); }
-    if (m.phase === 'writing') { cancel.disabled = true; cancel.textContent = 'Can’t cancel now'; prog.set((sur ? 'The surround versions are ready.' : 'Reading the CD is finished.') + ' Starting to write to the disc…', 0, W_RIP + W_SUR); return; }
+    if (m.phase === 'paused') { if (hold.paused) { board.pause(true); heldAt = heldAt || Date.now(); } return; }
+    if (m.phase === 'writing') { hold.over(); head.textContent = ['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(p.fmt) ? 'Encoding audio' : 'Writing to the disc'; board.begin('write', 'Starting to write to the disc…', ['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(p.fmt) ? 'encode' : 'disc'); return; }
+    if (hold.cancelled) return;
+    if (heldAt && !hold.paused) { heldFor += Date.now() - heldAt; heldAt = 0; }
+    voice.stage('reading'); voice.tick('reading', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
     const frac = m.total ? Math.min(1, m.done / m.total) : 0, sectors = [...secOf].filter(([k]) => k < m.n).reduce((a, [, v]) => a + v, 0) + (m.total ? m.done : 0);      // sectors read so far (75 a second of music)
     if (m.total) secOf.set(m.n, m.total);
-    const el_s = (Date.now() - ripT0) / 1000, speed = el_s > 5 && sectors ? (sectors / 75) / el_s : 0;                 // seconds of music read per second
-    prog.set('Stage 1 of ' + stages + ': reading the CD, track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '') + (speed ? '  ·  ' + speed.toFixed(1) + '× speed' : ''), frac, W_RIP * (m.n + frac) / m.count);
+    const spent = (Date.now() - ripT0 - heldFor) / 1000, speed = spent > 5 && sectors ? (sectors / 75) / spent : 0;                 // seconds of music read per second
+    board.track('read', m.n, frac, 'Track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '') + (speed ? '  ·  ' + speed.toFixed(1) + '× speed' : ''), 'cd');
   };
-  const written = writeProgress(prog, n, m => (picked[m.file] && picked[m.file].title.value.trim()) || m.name, 'Stage ' + stages + ' of ' + stages + ': ', W_RIP + W_SUR, 1 - W_RIP - W_SUR);
-  window.onUploadProgress = m => { voice.upload(m, n); voice.progress((m.file + (m.total ? m.done / m.total : 0)) / n); written(m); };     // the temporary file is track01.wav; show the title
-  const tracks = picked.map(r => ({ num: r.num, title: r.title.value.trim(), artist: r.artist.value.trim() || p.albumArtist, album: p.album }));
+  const writing = jbWriting(board, n, m => nameAt(m.file, m.name), head);           // the temporary file is track01.wav; the title is shown
+  window.onUploadProgress = m => { if (m.file === undefined) return; voice.upload(m, n); voice.progress((m.file + (m.total ? m.done / m.total : 0)) / n); writing(m); };
   const before = trackMap.size;
-  const SUR_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
-  if (sur) window.onSpatialProgress = m => {
-    if (m.phase !== 'prepare') return;
-    const f = m.step === 'smart' ? Math.max(0, Math.min(1, m.frac || 0)) : 0, name = (picked[m.file] && picked[m.file].title.value.trim()) || m.name;
-    voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + f) / m.count); voice.step(m, sur.method === 'smart');
-    prog.set('Stage 2 of 3: creating the surround version, track ' + (m.file + 1) + ' of ' + m.count + ': ' + name + (m.step === 'smart' ? ' (' + (SUR_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * f) + '%)' : ''), f, W_RIP + W_SUR * (m.file + f) / m.count);
-  };
+  if (sur) {
+    const surround = jbSurround(board, same, m => nameAt(m.file, m.name), true);
+    window.onSpatialProgress = m => {
+      if (m.phase !== 'prepare' || hold.cancelled) return;
+      if (m.step === 'paused') { if (hold.paused) board.pause(true); return; }
+      voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count); voice.step(m, sur.method === 'smart');
+      surround(m);
+    };
+  }
   const r = await api().cd_rip_add(current, p.letter, tracks, p.fmt, p.kbps, p.setName ? discNameFor(p.album, p.albumArtist) : '', p.cover, sur);
-  prog.stop(); window.onCdProgress = null; window.onUploadProgress = null; window.onSpatialProgress = null; uploading = false;
-  if (r.cancelled) { voice.cancel(); closeSheet(); toast('Cancelled. Nothing was written.'); return; }
+  window.onCdProgress = null; window.onUploadProgress = null; window.onSpatialProgress = null; uploading = false; hold.over();
+  if (r.cancelled) { board.stop(); voice.cancel(); closeSheet(); toast('Cancelled. Nothing was written.'); return; }
   if (r.error) {
-    voice.fail();
+    board.stop(); voice.fail();
     logError('shown: Rip a CD: ' + r.error);
     openFloat(el('h2', { textContent: 'It didn’t finish' }), el('div', { className: 'notice warn', textContent: r.error }),
       el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
@@ -8109,23 +8501,26 @@ async function runRip(p) {
   let surNote = null;
   if (r.spatialToken) {                                           // the tracks are on the disc: now the hidden spatial files, linked to them
     uploading = true;
-    const sprog = liveProgress('Starting…', 10, true);
-    openFloat(el('h2', { textContent: 'Storing the spatial audio…' }), sprog.what, sprog.bar, sprog.stallBox,
-      el('div', { className: 'notice', textContent: 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.' }));
+    head.textContent = 'Storing the spatial audio…'; note.className = 'notice';
+    note.textContent = 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
+    board.begin('store', 'Starting…', 'spdisc');
+    const storing = jbStoring(board, same);
     window.onSpatialProgress = m => {
       if (m.phase !== 'store') return;
       voice.stage('spatial'); voice.tick('spatial', m.n, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
-      const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
-      sprog.set('Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'),
-        f, (m.n + (w ? 0.75 + 0.25 * f : 0.75 * f)) / m.count);
+      storing(m);
     };
+    let stored = false;
     try {
       const c = await api().spatial_commit(r.spatialToken, current, r.added);
+      stored = !c.error;
       surNote = c.error ? { warn: true, text: 'Spatial audio: ' + c.error } : { text: 'The spatial version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.' };
       if (c.error) api().log('spatial_commit: ' + c.error);
     } catch (e) { surNote = { warn: true, text: 'The spatial audio could not be stored.' }; }
-    finally { uploading = false; window.onSpatialProgress = null; sprog.stop(); }
+    finally { uploading = false; window.onSpatialProgress = null; board.done('store', stored); }
   }
+  head.textContent = 'Finishing off'; note.className = 'notice warn'; note.textContent = 'Do not unplug the recorder or close this window until it finishes.';
+  board.begin('finish', 'Putting the new tracks in order…');
   const gn = await groupNew(before, p.album, p.group);
   let ga = null;                                                  // the CD cover found or chosen in this window also becomes the new group's picture (kept on this PC)
   if (gn && gn.name && !gn.warn && p.groupCover) { ga = await api().groupart_from_cd(gn.name, p.groupCover); if (ga && !ga.error) gaApply(ga); }
@@ -8133,21 +8528,27 @@ async function runRip(p) {
   if (appSettings.autoWiki !== false && p.album) {
     uploading = true;
     try {
-      openFloat(el('h2', { textContent: 'Looking up Wikipedia and Discogs…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+      voice.note('The disc is written. Looking up the Wikipedia and Discogs links.');
+      board.begin('finish', 'Looking up the Wikipedia and Discogs links…');
       await load(true); wikiNote = (await wikiAuto()).trim();
     } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
   }
-  const rip = r.rip || {}, parts = [el('h2', { textContent: 'CD added' }),
-    el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' ripped and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
-    ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
-  if (ga) parts.push(el('div', { className: 'notice' + (ga.error ? ' warn' : ''), textContent: ga.error ? 'The CD cover could not be set as the group’s picture: ' + ga.error : 'The CD cover is now the picture of the group “' + gn.name + '”. It is kept on this PC; “Save group pictures to the disc…” (Groups tab) copies it onto the disc.' }));
-  if (surNote) parts.push(el('div', { className: 'notice' + (surNote.warn ? ' warn' : ''), textContent: surNote.text }));
-  if (rip.bad || rip.suspect) parts.push(el('div', { className: 'notice warn', textContent: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.' }));
-  else if (rip.retries) parts.push(el('div', { className: 'notice', textContent: 'The drive had to re-read ' + rip.retries + ' time(s), but every sector was confirmed.' }));
-  for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
+  board.done('finish'); board.stop();
+  const rip = r.rip || {};
   voice.done(r.added, !!((surNote && surNote.warn) || rip.bad || rip.suspect || (r.notes || []).length));
-  parts.push(el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: () => { closeSheet(); scan(); } })));
-  openSheet(...parts); floatSheet(true);
+  try { await load(); } catch (e) { /* the summary does without the new picture */ }
+  doneSheet({
+    sub: [p.album, p.albumArtist].filter(Boolean).join(' – '),
+    tiles: [[r.added, r.added === 1 ? 'track added' : 'tracks added'], sur && surNote && !surNote.warn ? [r.added, 'Spatial ' + sur.mode + (r.added === 1 ? ' version' : ' versions'), 'spatial'] : null, [jbTook(board.took()), 'time taken']],
+    lines: [{ text: (r.added === 1 ? 'The track is' : 'The tracks are') + ' ripped and written to the disc.' },
+      surNote ? { text: surNote.text, kind: surNote.warn ? 'warn' : 'ok' } : null,
+      gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
+      ga ? { text: ga.error ? 'The CD cover could not be set as the group’s picture: ' + ga.error : 'The CD cover is now the picture of the group “' + gn.name + '”. It is kept on this PC; “Save group pictures to the disc…” (Groups tab) copies it onto the disc.', kind: ga.error ? 'warn' : 'ok' } : null,
+      { text: wikiNote },
+      rip.bad || rip.suspect ? { text: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.', kind: 'warn' }
+        : rip.retries ? { text: 'The drive had to re-read ' + rip.retries + ' time(s), but every sector was confirmed.' } : null,
+      ...(r.notes || []).map(n => ({ text: n, kind: 'warn' }))],
+    tracks: tracks.map((t, i) => nameAt(i)), onClose: () => { closeSheet(); scan(); } });
 }
 
 // ---- Recording from Bandcamp -----------------------------------------------------------------

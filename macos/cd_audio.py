@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import time
 import subprocess
 import sys
 import tempfile
@@ -101,6 +102,21 @@ class CdMixin:
                 else 'image/webp' if data[8:12] == b'WEBP' else 'image/jpeg')
         return {'data': 'data:%s;base64,%s' % (mime, base64.b64encode(data).decode()), 'bytes': len(data)}
 
+    def cd_pause(self, on):
+        """Pause (or carry on with) a CD rip before anything has been written to the disc."""
+        return self.spatial_pause(on)
+
+    def _cd_hold(self, tell):
+        """Waits here while the user has paused. True when the rip has been cancelled."""
+        self._sp_state()
+        told = False
+        while self._sp_wait.is_set() and not self._cd_cancel:
+            if not told:
+                told = True
+                tell(phase='paused')
+            time.sleep(0.2)
+        return self._cd_cancel
+
     def cd_cancel(self):
         self._cd_cancel = True
         self.spatial_cancel()                                   # it may be making the surround versions by now
@@ -128,6 +144,8 @@ class CdMixin:
         token = None
         tmp = tempfile.mkdtemp(prefix='mdm-cd-')
         self._cd_cancel = False
+        self._sp_state()
+        self._sp_wait.clear()
         try:
             if shutil.disk_usage(tmp).free < seconds * 176400 * (2.5 if sur else 1.15) + 100 * 1000 * 1000:
                 return {'error': 'There is not enough free space on this PC’s temporary drive for the ripped tracks (about %d MB).' % int(seconds * 176400 / 1e6)}
@@ -138,14 +156,14 @@ class CdMixin:
                 tell(phase='ripping', n=i, count=len(tracks), name=label, done=0, total=0)
                 wav = os.path.join(tmp, 'track%02d.wav' % num)
                 r = cdrip.rip_track(letter, toc, num, wav, progress=lambda d, tot, i=i, label=label: tell(
-                    phase='ripping', n=i, count=len(tracks), name=label, done=d, total=tot), cancel=lambda: self._cd_cancel)
+                    phase='ripping', n=i, count=len(tracks), name=label, done=d, total=tot), cancel=lambda: self._cd_hold(tell))
                 if r is None:
                     return {'cancelled': True}
                 for k in stats:
                     stats[k] += r[k]
                 files.append({'path': wav, 'title': label, 'artist': (t.get('artist') or '').strip(), 'album': (t.get('album') or '').strip()})
             if sur:                                             # a pseudo surround version of every track, made before anything is written
-                if self._cd_cancel:
+                if self._cd_hold(tell):
                     return {'cancelled': True}
                 pr = self.spatial_prepare([{'path': f['path'], 'title': f['title'], 'upmix': sur['mode'], 'rear_db': sur.get('rear', 'auto'),
                                             'method': sur.get('method', 'standard')} for f in files],
@@ -158,6 +176,10 @@ class CdMixin:
                 if 'error' in pr:
                     return {'error': 'The CD was ripped, but the surround version could not be made, so nothing was written to the disc: %s' % pr['error'], 'rip': stats}
                 files = [dict(f, path=made['path']) for f, made in zip(files, pr['files'])]
+            if self._cd_hold(tell):                              # the last chance to wait or stop: after this the disc is written
+                if token:
+                    self.spatial_discard(token)
+                return {'cancelled': True}
             tell(phase='writing', n=0, count=len(files), name='', done=0, total=0)
             res = self.upload(files, fmt, mp3_kbps)
             if 'error' in res:

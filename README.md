@@ -4,6 +4,37 @@ A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD 
 
 Version 0.64.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
+## New in 0.65.0: see your disc being written
+
+### A new disc writing window
+
+Adding tracks and ripping a CD now show clearly what is happening, from start to finish.
+
+- **Overall progress** at the top: a progress ring, the time left and the time it should finish.
+- **Every step**, marked waiting, in progress or done, each with its own time.
+- **Every track**, ticked off at each stage.
+- **Animated pictures** that show what is being done: making the surround version, encoding, writing to the disc or checking it.
+- **Pause and Cancel** while the surround versions are being made (and while a CD is read), up to the moment writing starts.
+- **A summary at the end** in place of a block of text: what was added, how long it took, and anything to check.
+
+The times are estimates, and get closer as the program learns how fast your computer and recorder are.
+
+### Higher-quality files are encoded for you
+
+Files such as **24-bit / 96 kHz** (and mono or other sample rates) can be added as they are: they are converted and encoded for the disc automatically. Before this release, such WAV files were refused on standard discs. Your files are not changed.
+
+### More intuitive voice prompts
+
+- Each prompt **names the track** and says what is being done to it.
+- Prompts are said when things happen, and give the same time left as the window.
+- The album art and Wikipedia / Discogs look-ups are announced.
+- In French, German, Dutch and Spanish, a title that is plainly English is said by an English voice.
+
+### Fixed
+
+- The time left could show hours while writing, after surround versions had been made.
+- Splitting a long file in the Add window lost the spatial 5.1 / 7.1 option.
+
 ## New in 0.64.0: simpler, fuller spoken prompts
 
 - **Three levels:** Off, Problems only and Everything (the default). Settings you made earlier carry over.
@@ -101,6 +132,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.65.0:** **A new disc writing window** (progress, time left, every step and track, Pause and Cancel before writing starts, a summary at the end); higher-quality files such as 24-bit / 96 kHz are encoded for you on standard discs too; more intuitive voice prompts.
 - **0.64.0:** **Simpler, fuller spoken prompts** (Off, Problems only, Everything; every operation announced step by step, each item in full, time left every 2 minutes); the Add window says "Preparing the spatial audio" until the real write begins; deleting a track also removes its spatial version.
 - **0.63.0:** **Natural voices** for the spoken prompts (eleven free offline voices in five languages, built in; credits in Settings); adding tracks is checked in seconds instead of minutes on a network drive.
 - **0.62.0:** **Optional patch for older NetMD recorders** (MZ-N710, MZ-NF810): a Settings switch, off to begin with, with a warning you must tick; untried by the author. **Check this recorder** on the Recorder card reads which firmware a recorder reports (also for the MDS-JB980 / JE780 / NT1 decks) without patching or writing anything.

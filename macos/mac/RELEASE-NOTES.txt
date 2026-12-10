@@ -1,3 +1,9 @@
+MiniDisc Manager for Mac - version 0.65.0
+====================================================================
+
+* SEE YOUR DISC BEING WRITTEN: adding tracks and ripping a CD now show a step-by-step window with the overall progress, the time left and finish time, each step marked as it is done, animated pictures for what is happening, and a tick for each track at each stage; Pause and Cancel while the surround versions are being made, until writing starts; a summary screen at the end. MORE INTUITIVE SPOKEN PROMPTS: they name each track and say what is being done to it, are said at the moment it happens, give the same time left as the window, and announce the album art and Wikipedia / Discogs look-ups (a plainly English title is said by an English voice in other languages). HIGH-RESOLUTION FILES ARE CONVERTED FOR YOU: a 24-bit or 96 kHz WAV (and mono or other rates) can now be added to a standard disc, as it already could to Hi-MD. FIXED: the time left no longer shows hours while writing after surround versions; splitting a long file in the Add window keeps the spatial option.
+
+
 MiniDisc Manager for Mac - version 0.64.1
 ====================================================================
 

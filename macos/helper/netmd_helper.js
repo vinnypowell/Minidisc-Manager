@@ -332,10 +332,10 @@ function quickInspect(f) {
         const fd = fs.openSync(file, 'r');
         try {
             const head = Buffer.alloc(65536), n = fs.readSync(fd, head, 0, head.length, 0), buf = head.subarray(0, n);
-            const d = parseWav(buf);                                  // throws unless 16-bit 44.1 kHz stereo (the full inspect then explains it)
+            const d = parseWav(buf);                                  // throws unless 16-bit 44.1 kHz stereo (then the header is read below)
             const len = Math.min(buf.readUInt32LE(d.start - 4), bytes - d.start);
             return { path: file, kind, bytes, seconds: len / 176400, title };
-        } catch (e) { return null; } finally { fs.closeSync(fd); }
+        } catch (e) { /* hi-res, mono and so on */ } finally { fs.closeSync(fd); }
     }
     try {
         const r = require('child_process').spawnSync(FFMPEG, ['-hide_banner', '-i', file], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30000 });
@@ -349,11 +349,14 @@ function inspect(f) {
     const file = typeof f === 'string' ? f : f.path;
     const isWav = /\.wav$/i.test(file);
     const sony = omaInfo(file);                          // before converting: a protected file is reported as such
-    const wavPath = isWav ? file : convertToWav(file);
-    const release = () => { if (!isWav) { try { fs.unlinkSync(wavPath); } catch (e) { /* already gone */ } } };
+    let wavPath = isWav ? file : convertToWav(file), made = !isWav;
+    const release = () => { if (made) { try { fs.unlinkSync(wavPath); } catch (e) { /* already gone */ } } };
     try {
-        const buf = fs.readFileSync(wavPath);
-        const data = parseWav(buf);
+        let buf = fs.readFileSync(wavPath), data;
+        try { data = parseWav(buf); } catch (e) {                // a WAV that is not 16-bit 44.1 kHz stereo (24-bit, 96 kHz, mono...): converted like any other file
+            if (made) throw e;
+            wavPath = convertToWav(file); made = true; buf = fs.readFileSync(wavPath); data = parseWav(buf);
+        }
         const title = cleanTitle((typeof f === 'object' && f.title) || path.basename(file, path.extname(file)));
         return { path: file, wavPath, kind: path.extname(file).slice(1).toLowerCase() || 'audio', bytes: fs.statSync(file).size, buf, data, title,
                  seconds: data.length / 176400, atrac: sony && sony.atrac, release };
