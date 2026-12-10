@@ -4,6 +4,18 @@ A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD 
 
 Version 0.64.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
+## New in 0.66.0: backing vocals behind you
+
+**The Smart surround method now tells the lead singer from the backing singers.**
+
+- Where there are clear **backing vocals**, they come from the **rear and side speakers**, with the lead in front.
+- The lead reaches a rear speaker only as a **clean** copy of an emphasised word. The old echo is gone.
+- Where there are no obvious backing vocals, the surround stays much as before.
+- Everything runs on your own computer, using the Karaoke 2 model of [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (by Anjok07, aufr33 and the UVR developers), built into the program.
+- It takes longer: about **two or three minutes a track**.
+- Surround versions already on a disc do not change. Add the track again for the new one.
+- Also fixed: "Do not ask again" on the saved-copy question after casting is now respected.
+
 ## New in 0.65.0: see your disc being written
 
 ### A new disc writing window
@@ -79,7 +91,7 @@ A stereo recording has two channels; the voice and the instruments are already m
 
 **2. It splits the sound into its audio components.** An AI model, [Spleeter](https://github.com/deezer/spleeter) by Deezer (MIT licence, built into the program), listens to the recording and estimates which parts of the sound belong to:
 
-- the **voice**
+- the **voice** (then divided into **lead** and **backing** vocals, see below)
 - the **piano**
 - the **drums**
 - the **bass**
@@ -87,22 +99,25 @@ A stereo recording has two channels; the voice and the instruments are already m
 
 The model was trained by Deezer on recordings where those parts were available separately, and has learnt what each tends to sound like. Played together, the five parts add back up to the original recording.
 
+A second model, Karaoke 2 from [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (by Anjok07, aufr33 and the UVR developers), then divides the voice into the **lead** singer and the **backing** singers.
+
 **3. It places the parts around the room.** The model only separates; where things go is decided by the program's own rules:
 
 | Part | Where it mostly goes |
 |---|---|
 | Lead voice | The centre speaker, with a little in front left and right |
+| Backing vocals | Behind and to the sides, where there are clear ones |
 | The voice's width and echo | To the sides and behind |
 | Drums | In front |
 | Bass | In front, with the low notes also in the subwoofer channel (kept light) |
 | Piano | Mostly to the sides, with some in front and behind |
 | Everything else | Shared between front and surround, moving further back as the music builds |
 
-Now and then an emphasised word is echoed briefly in one of the rear speakers.
+Now and then an emphasised word also comes from one of the rear speakers: a clean copy, with no echo.
 
 **4. It keeps the loudness true to the original.** The surround version gets louder and quieter as your stereo recording does, and the peaks are kept 2 dB below full level.
 
-**5. It stores the result on the disc**, beside the track, as a Spatial 5.1 or 7.1 copy. The recorder still plays your original stereo, and your files on the computer are not changed. It takes about a minute a track or less.
+**5. It stores the result on the disc**, beside the track, as a Spatial 5.1 or 7.1 copy. The recorder still plays your original stereo, and your files on the computer are not changed. It takes about two or three minutes a track.
 
 **What to expect**
 
@@ -121,7 +136,7 @@ The **Standard** method skips the splitting. It is a quicker surround upmix with
 
 **Turn a stereo track into a Spatial 5.1 or 7.1 recording, on your own computer, while you add it to the disc.** Press **Add tracks from PC and create a Spatial 5.1 / 7.1 version…**, pick your stereo files, choose 5.1 or 7.1 and press Add. The recorder keeps playing the original stereo; the surround version is stored on the Hi-MD disc beside it as an ordinary spatial (HMSA) copy.
 
-- **Smart** (the default) *listens to each track first*. An AI separation model (Deezer's Spleeter, built into the program and run on your own computer: no download, no account, no internet) splits the track into its **audio components: voice, piano, drums, bass and everything else**. The parts are then placed around the room: the **lead vocal in the centre**, the voice's width and the band **behind you**, the **piano mostly at the sides**, **rear speakers that take over as the music builds**, **short echoes of emphasised words in a rear speaker**, a light bass channel, and **loudness that follows the original**. The placement was tuned by comparing it with a real commercial 5.1 mix.
+- **Smart** (the default) *listens to each track first*. An AI separation model (Deezer's Spleeter, built into the program and run on your own computer: no download, no account, no internet) splits the track into its **audio components: voice, piano, drums, bass and everything else**. The parts are then placed around the room: the **lead vocal in the centre**, the voice's width and the band **behind you**, the **piano mostly at the sides**, **rear speakers that take over as the music builds**, **backing vocals behind you**, an emphasised word now and then in a rear speaker, a light bass channel, and **loudness that follows the original**. The placement was tuned by comparing it with a real commercial 5.1 mix.
 - **Standard** is fast: a surround upmix with the rear level measured and set for each track.
 - The result is a full spatial track: it plays in **headphone surround** on the computer, **casts to a Google TV** (a 7.1 version as **Dolby Atmos**), and can be saved as **FLAC 5.1 / 7.1** or **Dolby Digital Plus 5.1**.
 - It is an estimate made from stereo, not a real surround recording, and says so wherever it appears.
@@ -132,6 +147,7 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 
 - Reads and edits Hi-MD discs (PCM, ATRAC3 LP2/LP4, ATRAC3plus, MP3) and NetMD / standard MiniDisc discs.
 - Adds tracks from files, audio CDs, Bandcamp, SoundCloud, internet radio, podcasts, audiobooks, Yoto cards and a Sony Walkman (or another audio player that shows up as a drive), and copies a disc to such a player.
+- **0.66.0:** Smart surround separates **lead and backing vocals**: backing vocals come from behind, and the lead sent to the rear is clean, with no echo. About two or three minutes a track.
 - **0.65.0:** **A new disc writing window** (progress, time left, every step and track, Pause and Cancel before writing starts, a summary at the end); higher-quality files such as 24-bit / 96 kHz are encoded for you on standard discs too; more intuitive voice prompts.
 - **0.64.0:** **Simpler, fuller spoken prompts** (Off, Problems only, Everything; every operation announced step by step, each item in full, time left every 2 minutes); the Add window says "Preparing the spatial audio" until the real write begins; deleting a track also removes its spatial version.
 - **0.63.0:** **Natural voices** for the spoken prompts (eleven free offline voices in five languages, built in; credits in Settings); adding tracks is checked in seconds instead of minutes on a network drive.

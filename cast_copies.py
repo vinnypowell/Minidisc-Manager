@@ -12,7 +12,7 @@ import threading
 import saved_data
 from mdm_paths import CAST_DIR, PLAY_DIR
 
-LIMIT = 5 * 1024 ** 3                         # above this the stop prompt always appears (whatever "always keep" says)
+LIMIT = 5 * 1024 ** 3                         # above this the page mentions the size (the question itself respects "do not ask again")
 _INDEX = os.path.join(CAST_DIR, 'index.json')
 _lock = threading.Lock()
 

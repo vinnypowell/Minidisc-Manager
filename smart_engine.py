@@ -23,6 +23,7 @@ RATE = 44100
 FF = spatial.FFMPEG
 PEAK = 10 ** (-2.0 / 20)                                              # headroom: no channel above -2 dBFS
 MODEL_NAMES = ('spleeter5_fp16weights.onnx',)
+KARA_NAME = 'UVR_MDXNET_KARA_2.onnx'                              # lead / backing voices; without it the surround is made as before
 
 
 class EngineError(RuntimeError):
@@ -52,6 +53,14 @@ def model_file():
             for name in MODEL_NAMES:
                 if name in files:
                     return os.path.join(root, name)
+    return ''
+
+
+def kara_file():
+    for d in _model_dirs():
+        for root, _dirs, files in os.walk(d):
+            if KARA_NAME in files:
+                return os.path.join(root, KARA_NAME)
     return ''
 
 
@@ -189,9 +198,94 @@ def separate(wav_path, progress, cancel):
     return {nm: out[k, :, N_FFT:N_FFT + total] for k, nm in enumerate(STEMS)}
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# Lead and backing voices (Ultimate Vocal Remover's "Karaoke 2" model, by the UVR developers; MIT with credit, see THIRD-PARTY-NOTICES.txt)
+# ---------------------------------------------------------------------------------------------------------------------------------------
+K_FFT, K_HOP, K_F, K_T = 5120, 1024, 2048, 256                         # the model looks at 256 frames (5.9 s) and the lowest 2048 bins
+K_CHUNK = K_HOP * (K_T - 1)
+BACKING_MAX = RATE * 60 * 12                                          # a longer file is placed without this step (it needs a lot of memory)
+
+
+def _stft(x, nfft):                                                   # (2, n) -> (2, bins, frames), hop 1024, centred
+    win = np.hanning(nfft + 1)[:-1].astype(np.float32)
+    x = np.pad(x.astype(np.float32), ((0, 0), (nfft // 2, nfft // 2)), mode='reflect')
+    frames = 1 + (x.shape[1] - nfft) // K_HOP
+    out = np.empty((x.shape[0], nfft // 2 + 1, frames), np.complex64)
+    for c in range(x.shape[0]):
+        view = np.lib.stride_tricks.sliding_window_view(x[c], nfft)[::K_HOP][:frames]
+        for a in range(0, frames, 512):                               # a few hundred frames at a time, to keep the memory small
+            out[c, :, a:a + 512] = np.fft.rfft(view[a:a + 512] * win, axis=1).T
+    return out
+
+
+def _istft(s, nfft, length):
+    win = np.hanning(nfft + 1)[:-1].astype(np.float32)
+    frames = s.shape[2]
+    total = nfft + K_HOP * (frames - 1)
+    y, norm = np.zeros((s.shape[0], total), np.float32), np.zeros(total, np.float32)
+    for i in range(frames):
+        y[:, i * K_HOP:i * K_HOP + nfft] += np.fft.irfft(s[:, :, i], n=nfft, axis=1).astype(np.float32) * win
+        norm[i * K_HOP:i * K_HOP + nfft] += win ** 2
+    y /= np.maximum(norm, 1e-8)
+    return y[:, nfft // 2:nfft // 2 + length]
+
+
+def _share(vocals, lead_guess):
+    """Shares the separated vocal between lead and backing (a soft mask), so that the two still add up to it exactly. Returns the backing."""
+    n = vocals.shape[1]
+    block, margin = K_HOP * 1280, K_HOP * 8                           # about 30 s at a time
+    back = np.empty_like(vocals)
+    for start in range(0, n, block):
+        a, b = max(0, start - margin), min(n, start + block + margin)
+        v, g = _stft(vocals[:, a:b], 4096), _stft(lead_guess[:, a:b], 4096)
+        p, q = np.abs(g) ** 2, np.abs(v - g) ** 2
+        lead = _istft(v * (p / (p + q + 1e-10)), 4096, b - a)
+        end = min(n, start + block)
+        back[:, start:end] = vocals[:, start:end] - lead[:, start - a:end - a]
+    return back
+
+
+def backing_voices(mix, vocals, progress, cancel):
+    """The backing voices within the separated `vocals` of the stereo `mix`. The model gives the mix without the LEAD voice; what it took away is the lead."""
+    import onnxruntime as ort
+    sess = ort.InferenceSession(kara_file(), providers=['CPUExecutionProvider'])
+    name = sess.get_inputs()[0].name
+    n, trim = mix.shape[1], K_FFT // 2
+    gen = K_CHUNK - 2 * trim
+    pad = gen - n % gen
+    x = np.zeros((2, trim + n + pad + trim), np.float32)
+    x[:, trim:trim + n] = mix
+    rest = np.empty((2, n + pad), np.float32)
+    starts = range(0, n + pad, gen)
+    for i, start in enumerate(starts):
+        if cancel is not None and cancel.is_set():
+            raise Cancelled('Cancelled.')
+        s = _stft(x[:, start:start + K_CHUNK], K_FFT)[:, :K_F, :K_T]
+        inp = np.stack([s[0].real, s[0].imag, s[1].real, s[1].imag])[None].astype(np.float32)
+        inp[:, :, :3, :] = 0
+        est = (sess.run(None, {name: inp})[0] - sess.run(None, {name: -inp})[0])[0] * 0.5      # both ways round: less of the model's own noise
+        full = np.zeros((2, K_FFT // 2 + 1, K_T), np.complex64)
+        full[0, :K_F] = est[0] + 1j * est[1]
+        full[1, :K_F] = est[2] + 1j * est[3]
+        rest[:, start:start + gen] = _istft(full, K_FFT, K_CHUNK)[:, trim:-trim]
+        if progress:
+            progress('backing', 0.30 + 0.62 * (i + 1) / len(starts))
+    return _share(vocals, mix - rest[:, :n] * 1.065)
+
+
+def backing_presence(vocals, backing):
+    """0..1 over time: how clearly there are backing voices. 0 = they are 10 dB or more under the whole vocal (or near silent), 1 = within 5 dB of it."""
+    idx, ks = env_db(np.sqrt((backing ** 2).sum(0)), 1.0)
+    _, v = env_db(np.sqrt((vocals ** 2).sum(0)), 1.0)
+    x = np.clip((ks - v + 10.0) / 5.0, 0, 1) * np.clip((ks + 42.0) / 6.0, 0, 1)
+    x = mavg(x, 30)                                                   # a lone blip does not count
+    return idx, smoothstep(np.clip(smooth_ar(x, 0.5, 1.5), 0, 1))
+
+
 class Mix:
-    def __init__(self, S, driver):
-        self.V, self.D, self.B, self.O = S['vocals'], S['drums'], S['bass'], S['other']
+    def __init__(self, S, driver, backing=None):
+        self.K = backing                                              # None: the voices as one; else the backing voices go round the back
+        self.V, self.D, self.B, self.O = S['vocals'] if backing is None else S['vocals'] - backing, S['drums'], S['bass'], S['other']
         self.n = self.V.shape[1]
         self.driver = driver
         self.Vm, (self.Vl, self.Vr) = mid(self.V), side(self.V)
@@ -200,6 +294,9 @@ class Mix:
         self.P = S['piano']
         self.Pl, self.Pr = side(self.P)
         self.plain = False
+        if backing is not None:
+            self.wide = self.Vl, self.Vr
+            self.Vl, self.Vr = 0.6 * self.Vl, 0.6 * self.Vr         # less of the lead's width goes round the back
 
     def swell(self):
         wide = np.sqrt((self.Ol + self.Pl) ** 2 + (self.Or + self.Pr) ** 2 + 0.5 * (self.Vl ** 2 + self.Vr ** 2))    # the piano counts with the band for the timing
@@ -226,6 +323,19 @@ class Mix:
                 last = t
         return ev
 
+    def clear_words(self):
+        """Moments where the lead is CLEARLY emphasised: a peak well above the singing around it and among its loudest tenth, at least 3 s apart."""
+        idx, e = env_db(self.Vm, 0.3)
+        e = np.maximum(e, -90)
+        med, thr = mavg(e, 40), np.percentile(e, 90)
+        out, last = [], -99.0
+        for i in range(1, len(e) - 1):
+            t = idx[i] / RATE
+            if e[i] >= e[i - 1] and e[i] > e[i + 1] and e[i] > med[i] + 5.0 and e[i] > thr and t - last >= 3.0:
+                out.append(t)
+                last = t
+        return out
+
     def build(self):
         V, D, B, O, n = self.V, self.D, self.B, self.O, self.n
         Vm, Vl, Vr, Dm, Om, Ol, Or = self.Vm, self.Vl, self.Vr, self.Dm, self.Om, self.Ol, self.Or
@@ -247,12 +357,12 @@ class Mix:
         BR = (0.8 * Vr) * (0.6 + 0.6 * r) + (0.6 + 1.2 * r) * (0.9 * Or + 0.7 * dO[1]) + 0.1 * delay(D[1], 14)
         LFE = lp(B[0] + B[1], 90) * 0.5
         if not self.plain:
-            win = np.hanning(int(RATE * 1.4)).astype(np.float32)
-            throw = delay(Vm, 90)
-            for k, t in enumerate(self.events()):                     # a brief send of the emphasised word to one rear, alternating sides
+            lead = self.K is not None                                 # with backing voices: only clearly stressed words, at half the strength
+            win = np.hanning(int(RATE * (1.2 if lead else 1.4))).astype(np.float32)
+            for k, t in enumerate(self.clear_words() if lead else self.events()):      # a brief, clean send (no delay) of the word to one rear, alternating sides
                 a = max(0, int(RATE * (t + 0.05) - len(win) / 2))
                 b = min(n, a + len(win))
-                amt = 0.9 * throw[a:b] * win[:b - a]
+                amt = (0.45 if lead else 0.9) * Vm[a:b] * win[:b - a]
                 if k % 2 == 0:
                     BR[a:b] += amt
                     SR[a:b] += 0.5 * amt
@@ -263,6 +373,11 @@ class Mix:
         FL, FR = FL + 0.35 * P[0], FR + 0.35 * P[1]
         SL, SR = SL + 1.2 * P[0], SR + 1.2 * P[1]
         BL, BR = BL + 0.3 * P[0], BR + 0.3 * P[1]
+        if self.K is not None:                                        # the backing voices: mostly behind and at the sides, a little in front
+            K, (wl, wr) = self.K, self.wide
+            FL, FR = FL + 0.25 * K[0] + 0.4 * wl, FR + 0.25 * K[1] + 0.4 * wr
+            BL, BR = BL + 1.2 * K[0], BR + 1.2 * K[1]
+            SL, SR = SL + 1.0 * K[0], SR + 1.0 * K[1]
         return np.stack([FL, FR, FC, LFE, BL, BR, SL, SR]).astype(np.float32)
 
     def final(self):
@@ -317,12 +432,29 @@ def make(src, out, mode, progress=None, cancel=None):
             raise Cancelled('Cancelled.')
         say('analysing', 0.06)
         di, dx, front = upmix_driver(wav, os.path.join(tmp, 'up.wav'))
-        say('separating', 0.1)
-        S = separate(wav, say, cancel)
+        mix = read_wav(wav)
+        lead_step = bool(kara_file()) and mix.shape[1] <= BACKING_MAX
+        part = (lambda step, f: say(step, 0.08 + (f - 0.1) / 0.8 * 0.22)) if lead_step else say      # separating is then only the first third of the wait
+        say('separating', 0.08 if lead_step else 0.1)
+        S = separate(wav, part, cancel)
         if stop():
             raise Cancelled('Cancelled.')
-        say('placing', 0.9)
+        backing = None
+        if lead_step:
+            say('backing', 0.30)
+            try:
+                backing = backing_voices(mix, S['vocals'], say, cancel)
+            except MemoryError:
+                backing = None                                        # placed without it rather than not at all
+            if stop():
+                raise Cancelled('Cancelled.')
+        say('placing', 0.93 if lead_step else 0.9)
         ch = Mix(S, (di, dx)).final()
+        if backing is not None:                                       # where there are clear backing voices, fade over to the placement that puts them behind
+            idx, there = backing_presence(S['vocals'], backing)
+            if there.max() > 0.01:
+                w = curve(idx, there, ch.shape[1])
+                ch = ch * (1 - w)[None, :] + Mix(S, (di, dx), backing).final() * w[None, :]
         if mode == '5.1':                                             # fold the sides into the backs, then set the back pair to the same level as the 7.1 rears
             ch = np.stack([ch[0], ch[1], ch[2], ch[3], ch[4] + 0.8 * ch[6], ch[5] + 0.8 * ch[7]]).astype(np.float32)
             f = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
@@ -334,7 +466,7 @@ def make(src, out, mode, progress=None, cancel=None):
         pk = float(np.abs(ch).max())
         if pk > PEAK:
             ch = ch * (PEAK / pk)
-        say('writing', 0.95)
+        say('writing', 0.97 if lead_step else 0.95)
         raw = os.path.join(tmp, 'mix.f32')
         ch.T.astype('<f4').tofile(raw)
         r = _run(['-y', '-f', 'f32le', '-ar', str(RATE), '-ac', str(ch.shape[0]), '-channel_layout', mode, '-i', raw, '-c:a', 'pcm_s16le', '-f', 'wav', out])

@@ -55,6 +55,7 @@ bottle 0.13.4              MIT                               LICENSES\python\bot
 proxy_tools 0.1.0          MIT (the package ships no licence text)   https://pypi.org/project/proxy_tools/
 onnxruntime 1.32.0         MIT                               LICENSES\python\onnxruntime.txt   (Smart surround: runs the separation model; its own third-party notices ship inside the package folder)
 Spleeter 5stems model      MIT (Deezer SA)                   LICENSES\python\spleeter.txt   (Smart surround: Deezer's pre-trained separation model, converted to ONNX for this program; the file in the program's models folder)
+UVR Karaoke 2 model       MIT, credit required (Ultimate Vocal Remover: Anjok07, aufr33 and the UVR developers)   LICENSES\python\uvr-karaoke.txt   (Smart surround: separates the lead and backing vocals; the unchanged model file UVR_MDXNET_KARA_2.onnx, in the program's models folder)
 protobuf 7.36.2, flatbuffers 25.12.19   BSD-3-Clause, Apache-2.0 (parts of ONNX Runtime)   LICENSES\python\protobuf.txt
 numpy 2.5.3                BSD-3-Clause (and the licences of some bundled parts)   LICENSES\python\numpy.txt
 typing_extensions 4.16.0   PSF-2.0                           LICENSES\python\typing_extensions.txt

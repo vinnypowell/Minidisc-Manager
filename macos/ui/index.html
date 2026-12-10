@@ -1276,7 +1276,7 @@ function liveProgress(first, stallMins, writing, unsaid) {
 }
 // ---- The step-by-step progress window of a long job (adding tracks with spatial versions) ----
 // Seconds of work for each second of music, to start with (measured on an NUC10 with an MZ-NH700); every finished step is remembered, so the next estimate is this computer's own.
-const JOB_RATE = { 'prep.smart': 0.3, 'prep.standard': 0.05, 'prep.real': 0.08, 'write.pcm': 0.4, 'write.mp3': 0.1, 'write.lp2': 0.12, 'write.lp4': 0.1, 'write.md.sp': 0.55, 'write.md.lp2': 0.2, 'write.md.lp4': 0.13, 'read.cd': 0.2, 'read.disc': 0.4, 'extract.disc': 0.06, 'write.hisp': 0.3, 'write.hilp': 0.22, 'write.hi48': 0.15, 'write.at3p': 0.33,
+const JOB_RATE = { 'prep.smart2': 0.65, 'prep.standard': 0.05, 'prep.real': 0.08, 'write.pcm': 0.4, 'write.mp3': 0.1, 'write.lp2': 0.12, 'write.lp4': 0.1, 'write.md.sp': 0.55, 'write.md.lp2': 0.2, 'write.md.lp4': 0.13, 'read.cd': 0.2, 'read.disc': 0.4, 'extract.disc': 0.06, 'write.hisp': 0.3, 'write.hilp': 0.22, 'write.hi48': 0.15, 'write.at3p': 0.33,
   'store.opus.low': 0.2, 'store.opus.medium': 0.28, 'store.opus.high': 0.4, 'store.lossless': 1.2 };
 const jobKept = key => { try { return Number(localStorage.getItem('mdm.jobRate.' + key)) || 0; } catch (e) { return 0; } };
 const jobRate = key => jobKept(key) || JOB_RATE[key] || 0.2;
@@ -1298,7 +1298,7 @@ const JB_SCENES = {
   spdisc: '<div class="jb-disc jb-sp"></div>' + jbOrbit,                  // writing the spatial audio
   read: jbSvg('<g class="eq">' + jbRects(9, 5, 4, 2, 'a', [18, 30, 22, 40, 28, 44, 24, 34, 16]) + '</g>'),
   listen: jbSvg('<circle class="ripple" cx="32" cy="32" r="24"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-.6s"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-1.2s"/><ellipse class="a" cx="27" cy="40" rx="7" ry="5.5"/><rect class="a" x="31" y="18" width="3.5" height="23"/><path class="a" d="M34 18c8 2 10 7 8 13-1-5-4-6-8-7z"/>'),
-  split: jbSvg(['a', 'b', 'c', 'd'].map((c, i) => '<g class="part" style="--dy:' + [-21, -7, 7, 21][i] + 'px">' + '<path class="line" style="stroke:var(' + ['--accent', '--accent-2', '--ok', '--warn'][i] + ')" d="M8 32q4-8 8 0t8 0t8 0t8 0t8 0t8 0"/></g>').join('')),
+  split: jbSvg(['--accent', '--accent-2', '--ok', '--warn', '--bad'].map((c, i) => '<g class="part" style="--dy:' + [-23, -11.5, 0, 11.5, 23][i] + 'px">' + '<path class="line" style="stroke:var(' + c + ')" d="M8 32q4-8 8 0t8 0t8 0t8 0t8 0t8 0"/></g>').join('')),
   place: jbSvg('<circle class="m" cx="32" cy="34" r="8"/><circle class="m" cx="23" cy="34" r="2.5"/><circle class="m" cx="41" cy="34" r="2.5"/>' + jbSpeakers.map(([x, y], i) => '<rect class="spk ' + (i % 2 ? 'b' : 'a') + '" x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.2).toFixed(1) + 's"/>').join('')),
   encode: jbSvg([18, 32, 46].map((y, i) => '<rect class="fly ' + ['a', 'b', 'c'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5) + 's"/><rect class="fly ' + ['b', 'c', 'a'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5 + 0.75) + 's"/>').join('') + '<rect x="40" y="14" width="19" height="36" rx="4" class="line"/>' + [22, 30, 38].map(y => '<rect class="m" x="45" y="' + y + '" width="9" height="3" rx="1"/>').join('')),
   done: jbSvg('<circle class="c" cx="32" cy="32" r="26"/><path d="M19 33l9 9 17-19" fill="none" stroke="var(--panel)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'),
@@ -1430,13 +1430,13 @@ function jbWriting(board, n, nameOf, head) {                       // the write:
     board.track('write', m.file, f, 'Track ' + (m.file + 1) + ' of ' + n + ': ' + nameOf(m) + ' (' + doing + ')', busy ? 'encode' : 'disc');
   };
 }
-const JB_SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', placing: 'placing the parts', writing: 'writing the surround file' };
+const JB_SMART_STEPS = { reading: 'reading the track', analysing: 'listening to the track', separating: 'splitting the audio components', backing: 'separating lead and backing vocals', placing: 'placing the parts', writing: 'writing the surround file' };
 function jbSurround(board, rowOf, nameOf, made) {            // making the spatial versions, one track after another
   const smartRows = new Set(), upped = new Set();
   return m => {
     const g = Math.max(0, Math.min(1, m.frac || 0)), r = rowOf(m.file);
     if (m.step === 'smart') smartRows.add(m.file);
-    const picture = m.step === 'stereo' ? 'read' : m.step === 'smart' ? ({ reading: 'read', analysing: 'listen', separating: 'split', placing: 'place', writing: 'encode' })[m.detail] || 'split'
+    const picture = m.step === 'stereo' ? 'read' : m.step === 'smart' ? ({ reading: 'read', analysing: 'listen', separating: 'split', backing: 'split', placing: 'place', writing: 'encode' })[m.detail] || 'split'
       : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
     if (m.step === 'spatial') upped.add(m.file);
     board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
@@ -1664,13 +1664,13 @@ function voiceLyricTracks() {
 const VOICE_STAGES = { reading: 'Reading the CD.', surround: 'Now creating the surround versions.', writing: 'Now writing to the disc.', spatial: 'Now writing the spatial audio.' };
 const VOICE_STEPS = {                                                        // what is being done to one track while its spatial version is made (spoken at the "Every track" level)
   stereo: 'Track {n}: making the stereo version.', spatial: 'Track {n}: creating the spatial version.',
-  'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into vocals, drums, bass and the other instruments.',
+  'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into lead vocals, backing vocals, drums, bass and the other instruments.', 'smart-backing': 'Track {n}: separating the backing vocals from the lead.',
   'smart-placing': 'Track {n}: placing the parts around the room.', 'smart-writing': 'Track {n}: building the surround file.', 'encode-spatial': 'Track {n}: encoding the spatial version.' };
 const VOICE_TRACKS = { reading: 'Read {n} of {m}.', surround: 'Surround {n} of {m} done.', encode: 'Encoded {n} of {m}.', writing: 'Written {n} of {m}.', spatial: 'Spatial {n} of {m} written.' };
 // With the track's title (the usual case); the numbered wording above is used when a track has none.
 const VOICE_STEPS_NAMED = {
   stereo: '“{title}”: making the stereo version.', spatial: '“{title}”: creating the spatial version.',
-  'smart-analysing': '“{title}”: analysing the music.', 'smart-separating': '“{title}”: splitting it into vocals, drums, bass and the other instruments.',
+  'smart-analysing': '“{title}”: analysing the music.', 'smart-separating': '“{title}”: splitting it into lead vocals, backing vocals, drums, bass and the other instruments.', 'smart-backing': '“{title}”: separating the backing vocals from the lead.',
   'smart-placing': '“{title}”: placing the parts around the room.', 'smart-writing': '“{title}”: building the surround file.', 'encode-spatial': '“{title}”: encoding the spatial version.' };
 const VOICE_TRACKS_NAMED = { reading: '“{title}” read. {n} of {m}.', surround: '“{title}”: surround done. {n} of {m}.', encode: '“{title}” encoded. {n} of {m}.', writing: '“{title}” written. {n} of {m}.', spatial: '“{title}”: spatial audio written. {n} of {m}.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
@@ -5062,7 +5062,7 @@ const helpText = () => ({
       "• Put the CD in the drive and press “Rip CD…”.",
       "• The app looks up the album and track titles online.",
       "• Tick the tracks you want and add them to the disc.",
-      "• Hi-MD discs: under “Make a surround version” choose Spatial 5.1 or Spatial 7.1 to give every ripped track a pseudo surround version as well. The app rips the CD, creates the surround versions and then writes both to the disc. The Smart method takes about a minute a track.",
+      "• Hi-MD discs: under “Make a surround version” choose Spatial 5.1 or Spatial 7.1 to give every ripped track a pseudo surround version as well. The app rips the CD, creates the surround versions and then writes both to the disc. The Smart method takes about two or three minutes a track.",
     ]],
     ['Bandcamp and SoundCloud', 'Records what plays in a window of that site, in real time: the music is captured as it plays, so a four-minute track takes four minutes to record. You sign in to your own account in the window that opens, and each track is recorded one at a time from that window’s sound only. Without a SoundCloud Go+ subscription some tracks play only a 30-second preview, and that is all that is recorded.'],
     ['Internet Radio', [
@@ -5490,7 +5490,7 @@ const helpText = () => ({
     ['Pseudo surround from a stereo file', [
       'The program can make a PSEUDO surround version of a stereo file when you add it. It is an estimate made from the stereo sound, not a real surround recording, and it is only for the surround playback of this program.',
       '• Press “Add tracks from PC and create a Spatial 5.1 / 7.1 version…” and pick stereo files. Choose Spatial 5.1 or Spatial 7.1 next to “Create”. Only the stereo files you leave ticked get one. The ordinary “Add tracks from PC…” adds files as they are: a real surround file keeps its own spatial version, and a stereo file stays stereo.',
-      '• Smart (the default) first splits each track into its audio components, then places them: the lead vocal in the centre, the voice’s width and the band behind you, the piano mostly at the sides, rear speakers that take over as the music builds, short echoes of emphasised words in one rear speaker, a light bass channel and loudness that follows the original. It takes about a minute a track and runs on this computer. Standard is fast: a surround upmix with the rear level set for each track (or a fixed 0 to +12 dB under Rear channels).',
+      '• Smart (the default) first splits each track into its audio components, then places them: the lead vocal in the centre, backing vocals behind you and at the sides where there are any, the voice’s width and the band behind you, the piano mostly at the sides, rear speakers that take over as the music builds, an emphasised word now and then in one rear speaker (clean, with no echo), a light bass channel and loudness that follows the original. It takes about two or three minutes a track and runs on this computer. Standard is fast: a surround upmix with the rear level set for each track (or a fixed 0 to +12 dB under Rear channels).', '• Lead and backing vocals are separated with the Karaoke 2 model of Ultimate Vocal Remover, by Anjok07, aufr33 and the UVR developers.',
       '• Rip a CD has the same choice: “Make a surround version” gives every ripped track a pseudo 5.1 or 7.1 version.',
       '• The recorder keeps playing the original stereo, exactly as before. The surround version is stored like any other spatial copy and is listened to, cast and saved the same way. It needs room on the disc (the window shows how much).',
     ]],
@@ -8084,7 +8084,7 @@ async function startAdd(paths, meta, opts) {                                  //
       el('div', { className: 'sub', textContent: 'Stereo files can be given a PSEUDO surround version before writing: it is made from the files you tick. It is an estimate made from the stereo sound (not a real surround recording): the middle of the mix goes to the centre, the ambience to the rear, the lows to the bass channel. The recorder still plays the original stereo.' }),
       ...(smartOK ? [el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, el('span', { textContent: 'Method' }),
         el('select', { onchange: ev => { upMethod = ev.target.value; try { localStorage.setItem('mdm.upmixMethod', upMethod); } catch (e) { /* no storage */ } rearBox.style.display = upMethod === 'smart' ? 'none' : ''; } },
-          el('option', { value: 'smart', textContent: 'Smart (splits the audio components first; about a minute a track)', selected: upMethod === 'smart' }),
+          el('option', { value: 'smart', textContent: 'Smart (splits the audio components first; about two or three minutes a track)', selected: upMethod === 'smart' }),
           el('option', { value: 'standard', textContent: 'Standard (fast)', selected: upMethod === 'standard' })))] : []),
       el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' },
         el('span', { textContent: 'Create' }),
@@ -8150,7 +8150,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
     const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
-      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? 'Surround' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? spatial.up.method : 'real'), stall: 6 },
+      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? 'Surround' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
       { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
       { key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
       { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
@@ -8395,7 +8395,7 @@ async function showRip(letter, drives) {
     const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
     const pick = (value, options, onPick) => el('select', { onchange: e => { onPick(e.target.value); paint(); update(); } }, ...options.map(([v, t]) => el('option', { value: v, textContent: t, selected: v === value })));
     const line = (...c) => el('div', { className: 'meta', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, ...c);
-    const methodRow = smartOK ? line(el('span', { textContent: 'Method' }), pick(sur.method, [['smart', 'Smart (splits the audio components first; about a minute a track)'], ['standard', 'Standard (fast)']], v => { sur.method = v; keep('mdm.upmixMethod', v); })) : '';
+    const methodRow = smartOK ? line(el('span', { textContent: 'Method' }), pick(sur.method, [['smart', 'Smart (splits the audio components first; about two or three minutes a track)'], ['standard', 'Standard (fast)']], v => { sur.method = v; keep('mdm.upmixMethod', v); })) : '';
     const rearRow = line(el('span', { textContent: 'Rear channels' }), pick(String(sur.rear), [['auto', 'Automatic (adapts to each track)'], ...[0, 3, 6, 9, 12].map(v => [String(v), (v ? '+' + v : '0') + ' dB'])], v => { sur.rear = v === 'auto' ? 'auto' : Number(v); keep('mdm.upmixRear', v); }));
     const qRow = line(el('span', { textContent: 'Stored as' }), pick(sur.codec === 'lossless' ? 'lossless' : sur.quality,
       [['low', 'Compact (Opus), Low'], ['medium', 'Compact (Opus), Medium'], ['high', 'Compact (Opus), High'], ['lossless', 'Lossless (WavPack): much larger']], v => {
@@ -8453,7 +8453,7 @@ async function runRip(p) {
   const writeAs = netmd ? 'md.' + (p.fmt || 'sp') : p.fmt === 'auto' ? 'pcm' : p.fmt;
   const board = jobBoard(tracks.map((t, i) => nameAt(i)), picked.map(r => r.seconds || 0), [
     { key: 'read', title: 'Read the CD', col: 'Read', rows: all, rate: 'read.cd', stall: 6 },
-    ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: 'Surround', rows: all, rate: 'prep.' + sur.method, stall: 6 }] : []),
+    ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: 'Surround', rows: all, rate: 'prep.' + (sur.method === 'smart' ? 'smart2' : sur.method), stall: 6 }] : []),
     { key: 'write', title: 'Write the ' + (sur ? 'stereo ' : '') + (n === 1 ? 'track' : 'tracks') + ' to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
     ...(sur ? [{ key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: all, rate: 'store.' + (sur.codec === 'lossless' ? 'lossless' : 'opus.' + (sur.quality || 'medium')), stall: 10, writing: true }] : []),
     { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
@@ -9160,7 +9160,7 @@ function castCopiesSheet(r, atStart) {                                    // atS
   const forDisc = !atStart && r.disc > 0;
   const text = atStart
     ? 'To make the next play of a disc start quickly, the program keeps what it read from your discs for casting on this PC. ' + castSizeText(r) + ' You can delete them now; they are read from the disc again the next time you cast.'
-    : 'To make the next play of this disc start quickly, the program keeps what it read for casting (' + fmtSize(r.disc) + '). ' + castSizeText(r) + (r.over ? ' That is more than ' + fmtSize(r.limit) + ', so this question comes back even if you chose to always keep.' : '');
+    : 'To make the next play of this disc start quickly, the program keeps what it read for casting (' + fmtSize(r.disc) + '). ' + castSizeText(r) + (r.over ? ' That is more than ' + fmtSize(r.limit) + '.' : '');
   const done = async (fn) => { try { if (dont.checked) await appSettingSet(atStart ? 'castCopiesStartup' : 'castCopiesAsk', atStart ? false : (fn === 'delete' ? 'delete' : 'keep')); } catch (e) { /* the choice is just not remembered */ } closeSheet(); };
   const del = async (scope) => { try { const c = await api().cast_copies_clear(scope); toast('Deleted the saved copies (' + fmtSize(scope === 'all' ? r.total : r.disc) + ' freed).'); } catch (e) { toast('The saved copies could not be deleted.'); } };
   openFloat(el('h2', { textContent: atStart ? 'Saved copies on this PC' : 'Saved copy of this disc' }),
@@ -9177,7 +9177,10 @@ async function castCopiesPrompt() {                                       // a c
   let r; try { r = await api().cast_copies_info(); } catch (e) { return; }
   if (!r || !r.on || (r.disc <= 0 && !r.over)) return;
   if (r.ask === 'delete' && r.disc > 0) { await api().cast_copies_clear('disc'); toast('Deleted the saved copy of this disc (' + fmtSize(r.disc) + ' freed).'); return; }
-  if (r.ask === 'keep' && !r.over) return;
+  if (r.ask === 'keep') {                                              // the choice is respected however big they get; a big pile is mentioned once, without a question
+    if (r.over && !castCopiesPrompt.told) { castCopiesPrompt.told = true; toast('Saved copies use ' + fmtSize(r.total) + ' on this PC. You can delete them in PC Cleanup.', false, 7000); }
+    return;
+  }
   castCopiesSheet(r, false);
 }
 async function castCopiesAtStart() {                                      // the program was just opened: what is saved, and a chance to remove it

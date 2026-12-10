@@ -39,6 +39,7 @@ Set-Content "$work\version_info.txt" $vi -Encoding utf8
 # feature works at once after installing. The model is kept outside the source tree (it is large): see smart_engine.py for where a development copy lives.
 $smartModel = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\smart\spleeter'
 if (-not (Get-ChildItem $smartModel -Recurse -Filter 'spleeter5*.onnx' -ErrorAction SilentlyContinue)) { throw "The Smart surround model was not found in $smartModel (see smart_engine.py)." }
+if (-not (Get-ChildItem $smartModel -Recurse -Filter 'UVR_MDXNET_KARA_2.onnx' -ErrorAction SilentlyContinue)) { throw "The lead / backing vocal model (UVR_MDXNET_KARA_2.onnx) was not found in $smartModel (see smart_engine.py)." }
 # Natural voices for the spoken prompts (natural_voice.py): the Piper speech engine and the eleven voices go into the program, kept outside the source tree (about 730 MB):
 # %LOCALAPPDATA%\MiniDiscManager\tts-bundle\piper\piper.exe and ...\voices\*.onnx(+.json). Size is not a concern for this program.
 $ttsBundle = Join-Path $env:LOCALAPPDATA 'MiniDiscManager\tts-bundle'

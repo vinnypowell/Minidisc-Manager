@@ -1,3 +1,10 @@
+MiniDisc Manager for Mac - version 0.66.0
+====================================================================
+
+* BACKING VOCALS BEHIND YOU: the Smart surround method now separates the lead vocal from the backing vocals (Karaoke 2 model of Ultimate Vocal Remover, by Anjok07, aufr33 and the UVR developers, built in, runs on your computer). Where there are clear backing vocals they come from the rear and side speakers; elsewhere the surround is as before. The lead vocal now reaches a rear speaker only as a clean copy of an emphasised word, with no echo. The splitting prompt and picture show the lead and backing vocals. It takes longer: about two or three minutes a track. Tracks already on a disc do not change; add them again for the new surround.
+* FIXED: "Do not ask again" on the saved-copy question after a cast is now respected, even when the saved copies take more than 5 GB (a short note says so once, and PC Cleanup deletes them).
+
+
 MiniDisc Manager for Mac - version 0.65.0
 ====================================================================
 
