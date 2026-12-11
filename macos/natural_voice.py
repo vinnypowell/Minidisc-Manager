@@ -28,6 +28,8 @@ else:
     NV_DIR = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'MiniDiscManager', 'tts')
 NV_DIR = os.environ.get('MDM_TTS_DIR') or NV_DIR
 BUNDLE = os.path.join(HERE, 'tts')                                # inside the program
+if sys.platform == 'darwin' and not os.path.isdir(BUNDLE):        # the packaged Mac app keeps its code in Contents/Frameworks and the voices in Contents/Resources
+    BUNDLE = os.path.join(os.path.dirname(HERE), 'Resources', 'tts')
 CACHE = os.path.join(os.path.dirname(NV_DIR), 'tts-cache')        # always writable: prompts already made
 MAX_TEXT = 500
 DEFAULT = {'en': 'en_GB-jenny_dioco-medium', 'fr': 'fr_FR-siwis-medium', 'de': 'de_DE-thorsten-medium', 'nl': 'nl_NL-pim-medium', 'es': 'es_ES-davefx-medium'}

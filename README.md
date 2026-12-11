@@ -2,7 +2,14 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.64.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.66.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.66.1: hear which track is being worked on
+
+- The spoken prompts **name the track** being read, written, split, copied or looked up, and say "Track 2 of 5" when there are several.
+- A new animated picture while the lead and backing vocals are separated.
+- The progress window's columns are headed **5.1 Build** or **7.1 Build**, and **Stereo**.
+- **Fixed on the Mac:** the natural voices are now used. Versions 0.63.0 to 0.66.0 spoke with the Mac's own voice by mistake.
 
 ## New in 0.66.0: backing vocals behind you
 

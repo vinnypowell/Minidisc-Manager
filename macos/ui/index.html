@@ -564,6 +564,7 @@
   .ds-badge { position: absolute; right: -9px; bottom: -9px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #06150e; font-size: 18px; font-weight: 800; border: 3px solid var(--panel); animation: dspop .5s cubic-bezier(.2,1.6,.4,1) both .15s; }
   .ds-pic.warn .ds-badge { background: var(--warn); }
   .ds-head h2 { margin: 0 0 4px; }
+  #modal.float .sheet .ds-head { cursor: move; user-select: none; }
   .ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .ds-tile { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px; text-align: center; }
   .ds-tile b { display: block; font-size: 26px; line-height: 1.2; } .ds-tile span { font-size: 12px; color: var(--muted); }
@@ -586,6 +587,9 @@
   .jb-art .eq rect { transform-box: fill-box; transform-origin: center; animation: jbeq .9s ease-in-out infinite alternate; }
   .jb-art .ripple { fill: none; stroke: var(--accent-2); stroke-width: 2; transform-origin: 32px 32px; animation: jbripple 1.8s ease-out infinite; }
   .jb-art .part { transform: translateY(calc(var(--dy) * .8)); animation: jbpart 2.2s ease-in-out infinite alternate; }
+  .jb-art .bk { transform: translate(var(--dx), -4px); animation: jbback 2.2s ease-in-out infinite alternate; }
+  .jb-art .lead { transform-origin: 32px 57px; animation: jblead 1.1s ease-in-out infinite alternate; }
+  .jb-art .edge { stroke: var(--panel); stroke-width: 2; } .jb-art .mic { fill: var(--text); }
   .jb-art .spk { animation: jbspk 1.4s ease-in-out infinite; }
   .jb-art .fly { animation: jbfly 1.5s linear infinite; }
   .jb-art .glass { position: absolute; inset: 0; margin: auto; animation: jbglass 3s ease-in-out infinite; }
@@ -596,6 +600,8 @@
   @keyframes jbeq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
   @keyframes jbripple { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
   @keyframes jbpart { 0% { transform: translateY(calc(var(--dy) * .3)); } 70%, 100% { transform: translateY(var(--dy)); } }
+  @keyframes jbback { 0%, 10% { transform: translate(0, 0); opacity: .3; } 75%, 100% { transform: translate(var(--dx), -4px); opacity: 1; } }
+  @keyframes jblead { from { transform: scale(.95); } to { transform: scale(1.03); } }
   @keyframes jbspk { 0%, 100% { opacity: .25; } 30% { opacity: 1; } }
   @keyframes jbfly { from { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateX(26px); opacity: 0; } }
   @keyframes jbglass { 0%, 100% { transform: translate(-9px, -7px); } 33% { transform: translate(11px, -2px); } 66% { transform: translate(0, 11px); } }
@@ -1272,7 +1278,7 @@ function liveProgress(first, stallMins, writing, unsaid) {
   }, 1000);
   const watch = voiceWatch(unsaid);
   return { what, bar, stallBox, stop: () => clearInterval(timer),
-    set(t, frac, whole) { watch(t); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
+    set(t, frac, whole, about) { watch(t, about); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
 }
 // ---- The step-by-step progress window of a long job (adding tracks with spatial versions) ----
 // Seconds of work for each second of music, to start with (measured on an NUC10 with an MZ-NH700); every finished step is remembered, so the next estimate is this computer's own.
@@ -1299,6 +1305,9 @@ const JB_SCENES = {
   read: jbSvg('<g class="eq">' + jbRects(9, 5, 4, 2, 'a', [18, 30, 22, 40, 28, 44, 24, 34, 16]) + '</g>'),
   listen: jbSvg('<circle class="ripple" cx="32" cy="32" r="24"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-.6s"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-1.2s"/><ellipse class="a" cx="27" cy="40" rx="7" ry="5.5"/><rect class="a" x="31" y="18" width="3.5" height="23"/><path class="a" d="M34 18c8 2 10 7 8 13-1-5-4-6-8-7z"/>'),
   split: jbSvg(['--accent', '--accent-2', '--ok', '--warn', '--bad'].map((c, i) => '<g class="part" style="--dy:' + [-23, -11.5, 0, 11.5, 23][i] + 'px">' + '<path class="line" style="stroke:var(' + c + ')" d="M8 32q4-8 8 0t8 0t8 0t8 0t8 0t8 0"/></g>').join('')),
+  // lead and backing vocals: the lead stays in front while the backing singers step out from behind, to the sides
+  backing: jbSvg([-20, 20].map(dx => '<g class="bk" style="--dx:' + dx + 'px"><circle class="b" cx="32" cy="24" r="6"/><path class="b" d="M22 43c0-8 4-11.500 10-11.500s10 3.500 10 11.500z"/></g>').join('') +
+    '<g class="lead"><circle class="a edge" cx="32" cy="29" r="9"/><path class="a edge" d="M17 57c0-12 6-17 15-17s15 5 15 17z"/><rect class="mic" x="28.500" y="39" width="7" height="11" rx="3.500"/><path class="mic" d="M31 49h2v8h-2z"/></g>'),
   place: jbSvg('<circle class="m" cx="32" cy="34" r="8"/><circle class="m" cx="23" cy="34" r="2.5"/><circle class="m" cx="41" cy="34" r="2.5"/>' + jbSpeakers.map(([x, y], i) => '<rect class="spk ' + (i % 2 ? 'b' : 'a') + '" x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.2).toFixed(1) + 's"/>').join('')),
   encode: jbSvg([18, 32, 46].map((y, i) => '<rect class="fly ' + ['a', 'b', 'c'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5) + 's"/><rect class="fly ' + ['b', 'c', 'a'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5 + 0.75) + 's"/>').join('') + '<rect x="40" y="14" width="19" height="36" rx="4" class="line"/>' + [22, 30, 38].map(y => '<rect class="m" x="45" y="' + y + '" width="9" height="3" rx="1"/>').join('')),
   done: jbSvg('<circle class="c" cx="32" cy="32" r="26"/><path d="M19 33l9 9 17-19" fill="none" stroke="var(--panel)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'),
@@ -1436,7 +1445,7 @@ function jbSurround(board, rowOf, nameOf, made) {            // making the spati
   return m => {
     const g = Math.max(0, Math.min(1, m.frac || 0)), r = rowOf(m.file);
     if (m.step === 'smart') smartRows.add(m.file);
-    const picture = m.step === 'stereo' ? 'read' : m.step === 'smart' ? ({ reading: 'read', analysing: 'listen', separating: 'split', backing: 'split', placing: 'place', writing: 'encode' })[m.detail] || 'split'
+    const picture = m.step === 'stereo' ? 'read' : m.step === 'smart' ? ({ reading: 'read', analysing: 'listen', separating: 'split', backing: 'backing', placing: 'place', writing: 'encode' })[m.detail] || 'split'
       : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
     if (m.step === 'spatial') upped.add(m.file);
     board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
@@ -1622,12 +1631,41 @@ function voiceHeading(nodes) {                                               // 
 function voiceToast(text, isError) { if (!voiceQuiet()) voiceOnce(text, { min: 'results', problem: !!isError }); }
 function voiceProblem(title) { if (!voiceQuiet()) { voiceAfterProgress = false; voiceOnce(title, { problem: true }); say('Please check the screen.', null, { force: voiceLevel() !== 'off' }); } }
 function voiceQuestion(text) { if (!voiceQuiet()) voiceOnce(String(text || '').split('\n')[0], { min: 'results' }); }
+// A job that is working on one track says its name (and which of how many, when there are several).
+const VOICE_ABOUT = {
+  read: 'Reading “{title}”.',
+  write: 'Writing “{title}” to the disc.',
+  check: 'Checking “{title}”.',
+  delete: 'Deleting “{title}” from the disc.',
+  prepare: 'Preparing “{title}”.',
+  cut: 'Cutting “{title}”.',
+  spread: 'Reading the spatial audio of “{title}”.',
+  spcut: 'Cutting the spatial audio of “{title}”.',
+  spstore: 'Storing the spatial audio of “{title}”.',
+  copycheck: 'Checking the saved copy of “{title}”.',
+  copy: 'Copying “{title}” to this PC.',
+  save: 'Saving “{title}”.',
+  convert: 'Converting “{title}”.',
+  encode: 'Encoding “{title}”.',
+  download: 'Downloading “{title}”.',
+  upload: 'Uploading “{title}”.',
+  add: 'Adding “{title}”.',
+  unpack: 'Unpacking “{title}”.',
+  listen: 'Listening to “{title}”.',
+  lyrics: 'Finding lyrics for “{title}”.',
+  video: 'Finding a video for “{title}”.',
+  links: 'Looking up links for “{title}”.',
+};
+let voiceCdWatch = null;                                                    // reading the tracks for an audio CD
+const voiceCd = { track: (...a) => { (voiceCdWatch = voiceCdWatch || voiceWatch()).track(...a); } };
+const VOICE_EDIT = { reading: 'read', writing: 'write', verifying: 'check', preparing: 'prepare', deleting: 'delete', spatialread: 'spread', spatialcut: 'spcut', finishing: 'spstore', copycheck: 'copycheck' };      // the phases of Split / Combine / Fade / LP to SP
 function voiceWatch(unsaid) {                                                    // one per progress bar: each new step once, and (every track) each number finished
   const said = new Set(), card = voiceCard, begun = Date.now();
-  let count = 0, lastTold = 0, lastCounted = -1;
-  const watch = text => {
+  let count = 0, lastTold = 0, lastCounted = -1, lastAbout = '';
+  const watch = (text, about) => {
     voiceAfterProgress = true;
     if (voiceNow) return;
+    if (about && watch.track(...about)) return;                                 // the track is named: no bare "Reading" as well
     const plain = String(text || '').replace(/^Stage \d+ of \d+: /, ''), m = /(\d+) of (\d+)\b(?! ?[KMG]B)/.exec(plain);
     const cm = /^(.*?)\b(track|file|part)\s+(\d+) of (\d+)$/i.exec(plain.split(/ — |: | \(|, |\s{2,}| · /)[0].replace(/\s*\d+(\.\d+)?\s*%.*$/, '').replace(/[“"].*$/, '').trim());
     if (cm) {                                                                    // "Reading track 3 of 12": said in full as each one starts, instead of a bare "Reading"
@@ -1641,6 +1679,17 @@ function voiceWatch(unsaid) {                                                   
     const step = plain.split(/ — |: | \(|, |\s{2,}| · /)[0].replace(/\s*\d+(\.\d+)?\s*%.*$/, '').replace(/\s*(\b(track|file|part)\b)?\s*\d+ of \d+.*$/i, '').replace(/[“"].*$/, '').trim();
     if (step && !/^starting/i.test(step) && !(unsaid && unsaid.test(step)) && !said.has(step)) { said.add(step); voiceOnce(step, { min: 'stages', card }); }
     if (m) { const n = Number(m[1]); if (count && n > count) say('Done {n} of {m}.', { n: count, m: m[2] }, { min: 'track', kind: 'track', card }); count = n; }
+  };
+  watch.track = (kind, title, i, of) => {                                        // false when there is no name to say
+    if (voiceNow || !VOICE_ABOUT[kind]) return false;
+    if (!title || title === '(untitled)') {                                    // no name: say which of how many
+      if (!(of > 1)) return false;
+      if (i !== lastCounted) { lastCounted = i; say('Track {n} of {m}.', { n: (i || 0) + 1, m: of }, { min: 'track', kind: 'track', card }); }
+      return true;
+    }
+    const key = kind + '|' + i + '|' + title;
+    if (key !== lastAbout) { lastAbout = key; say(VOICE_ABOUT[kind] + (of > 1 ? ' Track {n} of {m}.' : ''), { title, n: (i || 0) + 1, m: of }, { min: 'track', kind: 'track', card }); }
+    return true;
   };
   watch.time = (secs, whole) => {                                                // the time left, said once there is a steady estimate and then every 2 minutes (adding / ripping say their own)
     const now = Date.now();
@@ -1810,10 +1859,11 @@ function writeProgress(prog, n, labelOf, prefix, base, span) {
   return m => {
     const label = labelOf(m), head = (prefix || '') + 'track ' + (m.file + 1) + ' of ' + n + ': ';
     const whole = f => base + span * (m.file + f) / n;
-    if (m.event === 'encodeProgress') { prog.set(head + (m.step === 'checking' ? 'checking the level of ' : 'encoding ') + label + (m.pass ? ' again, a little quieter, so it does not clip' : '') + '  ' + Math.round(100 * m.frac) + '%', m.frac, whole(0.5 * m.frac)); return; }
-    if (m.event === 'encoding') { prog.set(head + (m.format === 'pcm' || m.format === 'decode' ? 'converting ' : 'encoding ') + label + '…', 0, whole(0)); return; }
+    const about = kind => [kind, label, m.file, n];
+    if (m.event === 'encodeProgress') { prog.set(head + (m.step === 'checking' ? 'checking the level of ' : 'encoding ') + label + (m.pass ? ' again, a little quieter, so it does not clip' : '') + '  ' + Math.round(100 * m.frac) + '%', m.frac, whole(0.5 * m.frac), about('encode')); return; }
+    if (m.event === 'encoding') { prog.set(head + (m.format === 'pcm' || m.format === 'decode' ? 'converting ' : 'encoding ') + label + '…', 0, whole(0), about(m.format === 'pcm' || m.format === 'decode' ? 'convert' : 'encode')); return; }
     prog.set(head + (m.phase === 'encrypting' ? 'preparing the audio for the disc: ' : 'writing to the disc: ') + label + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : ''),
-      m.total ? m.done / m.total : 0, whole(m.total ? (m.phase === 'encrypting' ? 0.5 * m.done / m.total : 0.5 + 0.5 * m.done / m.total) : 0.5));
+      m.total ? m.done / m.total : 0, whole(m.total ? (m.phase === 'encrypting' ? 0.5 * m.done / m.total : 0.5 + 0.5 * m.done / m.total) : 0.5), about('write'));
   };
 }
 // Double-click a cell to edit it. `save(value)` talks to the recorder and returns {ok}/{error}/{unchanged}.
@@ -2105,7 +2155,9 @@ async function spatialOptions(t) {                                              
     if (!info) return;
     if (!await askOk((has ? 'Replace' : 'Add') + ' the spatial version of “' + t.title + '” on the disc? The new file is written first and the old one is removed only when the new one is safely there. The stereo track is not touched. This can take several minutes on a Hi-MD recorder; do not unplug it.')) return;
     uploading = true; stopPlayer();
+    const vrep = voiceWatch();
     window.onSpatialProgress = m => {
+      vrep.track(m.phase === 'prepare' ? 'prepare' : m.step === 'verify' ? 'check' : 'spstore', t.title, 0, 1);
       if (m.phase === 'prepare') progress.textContent = 'Preparing the spatial audio from the file…';
       else if (m.phase === 'store') progress.textContent = (m.step === 'verify' ? 'Reading it back to check it' : 'Writing it to the disc') + (m.total ? ': ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%' : '…');
     };
@@ -2679,8 +2731,10 @@ async function openVideoAll(nums) {
   run.onclick = async () => {
     run.disabled = true; close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().video_cancel(); };
     uploading = true; bar.style.display = 'block';
+    const vvid = voiceWatch();
     window.onVideoProgress = e => {
       const l = lines.get(e.number); if (!l) return;
+      if (e.state === 'searching') vvid.track('video', l.title, e.i, e.total);
       prog.textContent = 'Track ' + (e.i + 1) + ' of ' + e.total + '…';
       bar.value = (e.i + (e.state === 'searching' ? 0 : 1)) / e.total;
       if (e.state === 'searching') { l.chip.textContent = ''; l.chip.append(el('i', { className: 'spin-s' })); }
@@ -3662,9 +3716,11 @@ function openWikiLinks(said) {
     if (uploading) return;
     uploading = true; findAll.disabled = true; bar.style.display = 'block'; note.textContent = 'Looking up Wikipedia…';
     close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().wiki_cancel(); };
+    const vwiki = voiceWatch();
     window.onWikiProgress = e => {
       if (e.saving) { bar.value = 1; close.disabled = true; note.textContent = 'Saving the links to the disc… Do not unplug the recorder.'; return; }
       bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': ' + (e.field === 'song' ? 'song' : 'album') + ' “' + e.name + '”';
+      if (e.field === 'song') vwiki.track('links', e.name, e.i, e.total);
     };
     let r; try { r = await api().wiki_find_all(current, wikiLang()); } catch (e) { r = { error: 'That did not work.' }; }
     window.onWikiProgress = null; uploading = false;
@@ -3766,9 +3822,11 @@ function openDiscogsLinks(said, field = 'album') {
     if (song && !numbers.length) { note.textContent = 'Tick the tracks to look up first.'; return; }
     uploading = true; findAll.disabled = true; bar.style.display = 'block'; note.textContent = 'Looking up Discogs…';
     close.textContent = 'Stop'; close.onclick = () => { close.disabled = true; api().wiki_cancel(); };
+    const vdisc = voiceWatch();
     window.onWikiProgress = e => {
       if (e.saving) { bar.value = 1; close.disabled = true; note.textContent = 'Saving the links to the disc… Do not unplug the recorder.'; return; }
       bar.value = e.i / e.total; note.textContent = (e.i + 1) + ' of ' + e.total + ': ' + (song ? 'track' : 'album') + ' “' + e.name + '”';
+      if (song) vdisc.track('links', e.name, e.i, e.total);
     };
     let r; try { r = song ? await api().discogs_songs_find_all(current, numbers) : await api().discogs_find_all(current); } catch (e) { r = { error: 'That did not work.' }; }
     window.onWikiProgress = null; uploading = false;
@@ -3846,7 +3904,7 @@ function openTrackInfo(num) {
     const prog = liveProgress('Reading the track…', 4);
     const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().edit_cancel(); } });
     holder.replaceChildren(prog.what, prog.bar, prog.stallBox, cancel);
-    window.onEditProgress = m => prog.set('Reading “' + (m.name || '') + '”…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0);
+    window.onEditProgress = m => prog.set('Reading “' + (m.name || '') + '”…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0, undefined, ['read', m.name, 0, 1]);
     let r; try { r = await api().track_wave(current, num, allowedPatch()); } catch (e) { r = { error: 'The track could not be read.' }; }
     prog.stop(); window.onEditProgress = null; uploading = false;
     if (r.peaks) { trackWaves.set(key, r.peaks); show(r.peaks); note.textContent = r.exploitUsed ? 'Unplug the recorder and plug it back in: it was patched in memory to read the track.' : ''; return; }
@@ -4950,9 +5008,11 @@ async function runSave(numbers, folder, fmt, keep, mp3q, useExploit, dest, cover
   const bar = el('div'), status = el('div', { className: 'sub', textContent: 'Starting…' });
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; status.textContent = 'Stopping…'; api().save_cancel(); } });
   openSheet(el('h2', { textContent: dest ? 'Copying to the ' + dest : 'Saving to your PC' }), status, el('div', { className: 'progress' }, bar), el('div', { className: 'row' }, cancel));
+  const vsave = voiceWatch();
   window.onSaveProgress = m => {
     const what = m.phase === 'writing' ? 'writing the file' : 'reading from the recorder';
     status.textContent = 'Track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + ' — ' + what + '…';
+    vsave.track(m.phase === 'writing' ? 'save' : 'read', m.name, m.n, m.count);
     const frac = m.phase === 'writing' ? 1 : (m.total ? m.done / m.total : 0);
     bar.style.width = Math.min(100, 100 * (m.n + frac) / m.count).toFixed(1) + '%';
   };
@@ -5008,6 +5068,7 @@ async function runSpatialSave(numbers, folder, fmt) {
   const bar = el('div'), status = el('div', { className: 'sub', textContent: 'Starting…' });
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; status.textContent = 'Stopping…'; api().save_cancel(); api().spatial_cancel(); } });
   openSheet(el('h2', { textContent: 'Saving the spatial versions' }), status, el('div', { className: 'progress' }, bar), el('div', { className: 'row' }, cancel));
+  const vsp = voiceWatch();
   window.onSpatialProgress = m => {
     if (m.phase === 'read') {                                                  // copying the spatial file off the disc
       const f = m.total ? Math.min(1, (m.done || 0) / m.total) : 0;
@@ -5015,6 +5076,7 @@ async function runSpatialSave(numbers, folder, fmt) {
       bar.style.width = (100 * f * 0.7 / Math.max(1, numbers.length)).toFixed(1) + '%';
     } else if (m.phase === 'save') {
       status.textContent = 'Track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + ' — ' + (m.step === 'writing' ? 'writing the file' : 'reading from the disc') + '…';
+      vsp.track(m.step === 'writing' ? 'save' : 'read', m.name, m.n, m.count);
       bar.style.width = Math.min(100, 100 * (m.n + (m.step === 'writing' ? 0.85 : 0)) / m.count).toFixed(1) + '%';
     }
   };
@@ -5925,6 +5987,7 @@ async function runBurn(numbers, letter) {
   openSheet(el('h2', { textContent: 'Burning a CD' }), status, el('div', { className: 'progress' }, bar), el('div', { className: 'row' }, cancel));
   window.onSaveProgress = m => {
     status.textContent = 'Reading track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name + '…';
+    voiceCd.track('read', m.name, m.n, m.count);
     const frac = m.phase === 'writing' ? 1 : (m.total ? m.done / m.total : 0);
     bar.style.width = Math.min(100, 50 * (m.n + frac) / m.count).toFixed(1) + '%';       // the first half of the bar is reading
   };
@@ -6026,7 +6089,7 @@ async function startSplit(auto) {
   openSheet(el('h2', { textContent: 'Reading the track…' }),
     el('div', { className: 'sub', textContent: 'The track is copied from the disc to this PC once, so you can move around in it freely. Nothing is written to the disc.' }), prog.what, prog.bar, prog.stallBox,
     el('div', { className: 'row' }, cancel));
-  window.onEditProgress = m => prog.set('Reading “' + (m.name || '') + '”…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0);
+  window.onEditProgress = m => prog.set('Reading “' + (m.name || '') + '”…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0, undefined, ['read', m.name, 0, 1]);
   const r = await api().edit_prepare(current, num, allowedPatch(), freshRead());
   prog.stop(); window.onEditProgress = null; uploading = false;
   if (r.kept) { const kt = trackMap.get(num); if (kt) { kt.hasCopy = true; updateDel(); } }          // the read was kept as a saved copy: Combine can use it now
@@ -6584,7 +6647,7 @@ async function runStagedWrite(deleteOriginals) {
   window.onEditProgress = m => {
     const step = m.count > 1 && m.name ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
     prog.set((EDIT_VERBS[m.phase] || '') + (m.name ? ' “' + m.name + '”' : '') + step + '…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0,
-      m.count > 1 && m.phase === 'writing' && m.total ? (m.n + m.done / m.total) / m.count : undefined);       // several tracks: the share of the whole write done (tracks counted as equal)
+      m.count > 1 && m.phase === 'writing' && m.total ? (m.n + m.done / m.total) / m.count : undefined, [VOICE_EDIT[m.phase], m.name, m.n, m.count]);       // several tracks: the share of the whole write done (tracks counted as equal)
   };
   const r = await api().edit_staged_write(current, !!deleteOriginals);
   prog.stop(); window.onEditProgress = null; uploading = false;
@@ -6636,7 +6699,7 @@ async function runEdit(op, nums, params) {
   window.onEditProgress = m => {
     const step = m.count > 1 && m.name ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
     prog.set((verbs[m.phase] || '') + (m.name && m.phase !== 'copycheck' ? ' “' + m.name + '”' : '') + step + '…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0,
-      m.count > 1 && m.phase === 'writing' && m.total ? (m.n + m.done / m.total) / m.count : undefined);       // several tracks: the share of the whole write done (tracks counted as equal)
+      m.count > 1 && m.phase === 'writing' && m.total ? (m.n + m.done / m.total) / m.count : undefined, [VOICE_EDIT[m.phase], m.name, m.n, m.count]);       // several tracks: the share of the whole write done (tracks counted as equal)
     if (m.phase === 'deleting' || m.phase === 'writing' || m.phase === 'checking' || m.phase === 'verifying') { cancel.disabled = true; cancel.textContent = 'Can’t cancel now'; }
   };
   const r = await api().edit_run(current, op, nums, params);
@@ -6993,7 +7056,7 @@ async function runLpSp(keep, spill, exploit) {
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; cancel.textContent = 'Stopping…'; api().save_cancel(); } });
   openSheet(el('h2', { textContent: 'Copying the tracks to this PC…' }), prog.what, prog.bar, prog.stallBox,
     el('div', { className: 'notice', textContent: 'Step 1 of 2. The disc is not changed yet.' }), el('div', { className: 'row' }, cancel));
-  window.onSaveProgress = m => prog.set('Copying track ' + (m.n + 1) + ' of ' + m.count + ' to this PC: ' + m.name + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : '…'), m.total ? m.done / m.total : 0, (m.n + (m.total ? m.done / m.total : 0)) / m.count);
+  window.onSaveProgress = m => prog.set('Copying track ' + (m.n + 1) + ' of ' + m.count + ' to this PC: ' + m.name + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : '…'), m.total ? m.done / m.total : 0, (m.n + (m.total ? m.done / m.total : 0)) / m.count, ['copy', m.name, m.n, m.count]);
   const rd = await api().lpsp_read(current, keep, spill, !!exploit);
   window.onSaveProgress = null; prog.stop();
   const end = () => { uploading = false; lpSpRunning = false; };
@@ -7013,7 +7076,7 @@ async function runLpSp(keep, spill, exploit) {
   window.onEditProgress = m => {
     const step = m.count > 1 && m.name && m.phase !== 'deleting' ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
     prog.set((EDIT_VERBS[m.phase] || '') + (m.name ? ' “' + m.name + '”' : '') + step + '…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : ''), m.total ? m.done / m.total : 0,
-      m.count > 1 && m.total ? (m.n + m.done / m.total) / m.count : undefined);
+      m.count > 1 && m.total ? (m.n + m.done / m.total) / m.count : undefined, [VOICE_EDIT[m.phase], m.name, m.n, m.phase === 'deleting' ? 1 : m.count]);
   };
   const r = await api().lpsp_run(current);
   prog.stop(); window.onEditProgress = null; end();
@@ -7147,7 +7210,7 @@ async function runConvert(codec, exploit) {
   let prog = convProg(true);
   window.onSaveProgress = m => {                                                        // stage 1 (the first 40% of the job): copying the tracks to the PC
     const frac = m.phase === 'writing' ? 1 : (m.total ? Math.min(1, m.done / m.total) : 0);
-    prog.set('Stage 1 of 3: copying track ' + (m.n + 1) + ' of ' + m.count + ' to this PC: ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac, 0.4 * (m.n + frac) / m.count);
+    prog.set('Stage 1 of 3: copying track ' + (m.n + 1) + ' of ' + m.count + ' to this PC: ' + m.name + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac, 0.4 * (m.n + frac) / m.count, ['copy', m.name, m.n, m.count]);
   };
   const r = await api().convert_read(current, exploit);
   window.onSaveProgress = null; prog.stop();
@@ -7311,7 +7374,7 @@ async function runDiscCopy(dest, destName, numbers, useExploit) {
     if (m.phase !== 'reading') cancel.style.display = 'none';                    // once writing starts it runs to the end
     const verb = { reading: 'Reading', writing: 'Writing', checking: 'Checking the other disc', verifying: 'Checking' }[m.phase] || 'Working on';
     const frac = m.total ? Math.min(1, m.done / m.total) : 0;
-    prog.set(verb + (m.name ? ' “' + m.name + '” (' + (m.n + 1) + ' of ' + m.count + ')' : '') + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac);
+    prog.set(verb + (m.name ? ' “' + m.name + '” (' + (m.n + 1) + ' of ' + m.count + ')' : '') + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac, undefined, [{ reading: 'read', writing: 'write', verifying: 'check' }[m.phase], m.name, m.n, m.count]);
   };
   let r;
   try { r = await api().disc_copy_run(current, dest, numbers, useExploit); } catch (e) { r = { error: String(e), wrote: true }; }
@@ -7415,8 +7478,10 @@ async function cloneRead(useExploit, numbers) {
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; api().clone_cancel(); } });
   openSheet(el('h2', { textContent: pkgMode ? 'Reading the disc for the package…' : 'Copying the disc to this PC…' }), what, bar,
     el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window. The disc is only being read.' }), el('div', { className: 'row' }, cancel));
+  const vread = voiceWatch();
   window.onCloneProgress = m => {
     what.textContent = 'Reading “' + (m.name || '') + '” (' + (m.n + 1) + ' of ' + m.count + ')…';
+    vread.track('read', m.name, m.n, m.count);
     fill.style.width = (m.total ? Math.min(100, 100 * m.done / m.total) : 0) + '%';
   };
   const r = await api().clone_read(current, !!useExploit, numbers || null);
@@ -7555,7 +7620,7 @@ async function cloneWrite() {
     if (k === 'writing' && m.name !== 'spatial audio') now.textContent = 'Writing track ' + ((m.n || 0) + 1) + ' of ' + m.count + ': “' + (m.name || '') + '”' + (m.total ? ' (' + mb(m.done) + ' of ' + mb(m.total) + ')' : '');
     else if (k === 'verifying') now.textContent = 'Checking track ' + ((m.n || 0) + 1) + ' of ' + m.count + ': “' + (m.name || '') + '”';
     else now.textContent = steps.find(x => x[0] === k)[1] + '…';
-    if (k === 'writing' || k === 'verifying') vwatch(now.textContent);                       // “Done n of m” as each track finishes
+    if (k === 'writing' || k === 'verifying') vwatch(now.textContent, m.name === 'spatial audio' ? null : [k === 'writing' ? 'write' : 'check', m.name, m.n || 0, m.count]);                       // “Done n of m” as each track finishes
   };
   const r = await api().clone_write(current);
   window.onCloneProgress = null; uploading = false; if (cloneWriteStop) { cloneWriteStop(); cloneWriteStop = null; }
@@ -7588,8 +7653,10 @@ $('pkgImport').addEventListener('click', pkgImport);
 function pkgProgress(verbs) {
   const what = el('div', { className: 'sub', textContent: 'Starting…' });
   const fill = el('div'); const bar = el('div', { className: 'bar' }, fill);
+  const vpkg = voiceWatch();
   window.onCloneProgress = m => {
     const v = verbs[m.phase];
+    vpkg.track({ packing: 'add', unpacking: 'unpack' }[m.phase], m.name, m.n, m.count);
     what.textContent = typeof v === 'function' ? v(m) : (v || '');
     fill.style.width = (m.total ? Math.min(100, 100 * m.done / m.total) : 0) + '%';
   };
@@ -7698,13 +7765,14 @@ function floatSheet(remember, auto) {                         // auto: openSheet
     sheet.style.left = Math.max(0, Math.min(sheetPos.x, innerWidth - Math.min(sheet.offsetWidth, innerWidth))) + 'px';
     sheet.style.top = Math.max(0, Math.min(sheetPos.y, innerHeight - Math.min(sheet.offsetHeight, innerHeight))) + 'px';
   }
-  h.title = 'Drag to move this window';
+  const grip = h.closest('.ds-head') || h;                       // the summary: its picture and the space beside the heading drag it too
+  grip.title = 'Drag to move this window';
   sheet.prepend(el('button', { className: 'sheet-x', textContent: '✕', title: 'Close', 'aria-label': 'Close', onclick: closeSheet }));      // always in reach, however long the sheet is
-  h.onpointerdown = e => {
+  grip.onpointerdown = e => {
     const b = sheet.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top;
-    h.setPointerCapture(e.pointerId);
-    h.onpointermove = ev => { sheet.style.left = Math.min(Math.max(0, ev.clientX - dx), innerWidth - 80) + 'px'; sheet.style.top = Math.min(Math.max(0, ev.clientY - dy), innerHeight - 40) + 'px'; if (sheet.dataset.auto) sheet.style.maxHeight = Math.max(160, Math.round(innerHeight - sheet.offsetTop - 8)) + 'px'; };
-    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; if (remember) sheetPos = { x: sheet.offsetLeft, y: sheet.offsetTop }; };
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    grip.onpointermove = ev => { sheet.style.left = Math.min(Math.max(0, ev.clientX - dx), innerWidth - 80) + 'px'; sheet.style.top = Math.min(Math.max(0, ev.clientY - dy), innerHeight - 40) + 'px'; if (sheet.dataset.auto) sheet.style.maxHeight = Math.max(160, Math.round(innerHeight - sheet.offsetTop - 8)) + 'px'; };
+    grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; if (remember) sheetPos = { x: sheet.offsetLeft, y: sheet.offsetTop }; };
   };
 }
 function openFloat(...nodes) { openSheet(...nodes); floatSheet(true); }          // a sheet you can drag by its title; the next one opens where you left it
@@ -7778,7 +7846,7 @@ function splitFirstRow(path, info, meta, opts) {              // meta, opts: wha
     let cancelled = false;
     openFloat(el('h2', { textContent: 'Splitting the file' }), prog.what, prog.bar,
       el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: () => { cancelled = true; api().presplit_cancel(); } })));
-    window.onPresplitProgress = m => prog.set(m.phase === 'find' ? 'Finding the quiet moment for cut ' + (m.n + 1) + ' of ' + m.count + '…' : 'Cutting track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name, m.count ? (m.n + 0.5) / m.count : 0);
+    window.onPresplitProgress = m => prog.set(m.phase === 'find' ? 'Finding the quiet moment for cut ' + (m.n + 1) + ' of ' + m.count + '…' : 'Cutting track ' + (m.n + 1) + ' of ' + m.count + ': ' + m.name, m.count ? (m.n + 0.5) / m.count : 0, undefined, m.phase === 'find' ? null : ['cut', m.name, m.n, m.count]);
     let r;
     try { r = await api().presplit_run(path, parsed.tracks, modeSel.value, snapBox.checked); } catch (e) { r = { error: String(e) }; }
     prog.stop(); window.onPresplitProgress = null;
@@ -8150,8 +8218,8 @@ async function startAdd(paths, meta, opts) {                                  //
     const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
     const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
-      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? 'Surround' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
-      { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
+      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? spatial.up.mode + ' Build' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
+      { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Stereo', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
       { key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
       { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
     // Until the writing starts the job can be paused or cancelled: nothing has touched the disc yet.
@@ -8453,8 +8521,8 @@ async function runRip(p) {
   const writeAs = netmd ? 'md.' + (p.fmt || 'sp') : p.fmt === 'auto' ? 'pcm' : p.fmt;
   const board = jobBoard(tracks.map((t, i) => nameAt(i)), picked.map(r => r.seconds || 0), [
     { key: 'read', title: 'Read the CD', col: 'Read', rows: all, rate: 'read.cd', stall: 6 },
-    ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: 'Surround', rows: all, rate: 'prep.' + (sur.method === 'smart' ? 'smart2' : sur.method), stall: 6 }] : []),
-    { key: 'write', title: 'Write the ' + (sur ? 'stereo ' : '') + (n === 1 ? 'track' : 'tracks') + ' to the disc', col: 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
+    ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: sur.mode + ' Build', rows: all, rate: 'prep.' + (sur.method === 'smart' ? 'smart2' : sur.method), stall: 6 }] : []),
+    { key: 'write', title: 'Write the ' + (sur ? 'stereo ' : '') + (n === 1 ? 'track' : 'tracks') + ' to the disc', col: sur ? 'Stereo' : 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
     ...(sur ? [{ key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: all, rate: 'store.' + (sur.codec === 'lossless' ? 'lossless' : 'opus.' + (sur.quality || 'medium')), stall: 10, writing: true }] : []),
     { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
   const head = el('h2', { textContent: 'Ripping the CD' });
@@ -8641,8 +8709,10 @@ async function openPodcasts(kind = 'podcast') {                     // also the 
     const sel = ticked(); if (!sel.length || busy) return;
     busy = true; upd();
     const paths = [], meta = {};
+    const vpod = voiceWatch();
     for (let i = 0; i < sel.length; i++) {
       const e = sel[i].e;
+      vpod.track('download', e.title, i, sel.length);
       status.textContent = 'Downloading ' + (i + 1) + ' of ' + sel.length + ': ' + e.title + '…';
       const r = await api().podcast_download(e.url, e.title, e.ext, feed.show);
       if (r.error) { toast(r.error, true); continue; }
@@ -10091,7 +10161,7 @@ function openNaming(mode, autoStart) {                     // mode: album, paste
     window.onEditProgress = m => {
       if (m.phase === 'result') { applyResult(m.res); return; }                // a track just finished: show its names now
       prog.set((m.phase === 'reading' ? 'Reading' : 'Listening to') + (m.name ? ' “' + m.name + '”' : '') + (m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + '…' + (m.total ? ' ' + Math.round(100 * m.done / m.total) + '%' : '') + timeLeft(m),
-        m.count && m.total ? (m.n + m.done / m.total) / m.count : 0);
+        m.count && m.total ? (m.n + m.done / m.total) / m.count : 0, undefined, [m.phase === 'reading' ? 'read' : 'listen', m.name, m.n, m.count]);
     };
     const r = await api().identify_tracks(current, nums, !!(needPatch && patchBox.checked), !!(netmd && freshBox.checked));
     prog.stop(); status.replaceChildren(); window.onEditProgress = null; uploading = false; listenBtn.disabled = false; searchBtn.disabled = false; go.disabled = false;
@@ -11186,12 +11256,12 @@ async function lyrFindAllRun(nums, silent, auto) {
     const who = '#' + m.number + ' ' + m.title + (m.artist ? ' — ' + m.artist : '');
     if (m.stage === 'disc') { prog.set(m.what, 0); return; }
     if (m.stage === 'searching' || m.stage === 'retry') {
-      prog.set('Track ' + (m.index + 1) + ' of ' + m.total + ': ' + who + (m.stage === 'retry' ? ' — a service is busy, trying again…' : ' — searching…'), m.index / m.total);
+      prog.set('Track ' + (m.index + 1) + ' of ' + m.total + ': ' + who + (m.stage === 'retry' ? ' — a service is busy, trying again…' : ' — searching…'), m.index / m.total, undefined, ['lyrics', m.title, m.index, m.total]);
     } else {
       const [mark, what] = marks[m.stage] || ['•', m.stage];
       log.append(el('div', { className: 'file' + (m.stage === 'busy' ? ' bad' : '') }, el('span', { className: 'chip', textContent: mark }), el('span', { textContent: who + ' — ' + what })));
       log.scrollTop = log.scrollHeight;
-      prog.set('Track ' + (m.index + 1) + ' of ' + m.total + ' done', (m.index + 1) / m.total);
+      prog.set('Track ' + (m.index + 1) + ' of ' + m.total + ' done', (m.index + 1) / m.total, undefined, ['lyrics', m.title, m.index, m.total]);
     }
     tally.textContent = 'Found ' + m.found + '  ·  No match ' + m.missed + (m.skipped ? '  ·  Skipped (busy) ' + m.skipped : '');
   };
@@ -11306,7 +11376,7 @@ async function lyrListen(nums) {
       sayTrack(m);
       const f = m.total ? m.done / m.total : 0, name = m.name ? ' “' + m.name + '”' : '', of = m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
       if (m.phase === 'asr_download') prog.set('Downloading ' + m.name + (m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + '… ' + Math.round(100 * f) + '%', f);
-      else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count);
+      else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count, ['read', m.name, m.n, m.count]);
       else prog.set('Listening to' + name + of + '… ' + Math.round(100 * f) + '%', f, (m.n + 0.3 + 0.7 * f) / m.count);
     };
     let r = { ok: true };
@@ -11344,7 +11414,7 @@ async function lyrAlign(nums, opts) {
       sayTrack(m);
       const f = m.total ? m.done / m.total : 0, name = m.name ? ' “' + m.name + '”' : '', of = m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '';
       if (m.phase === 'asr_download') prog.set('Downloading ' + m.name + (m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + '… ' + Math.round(100 * f) + '%', f);
-      else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count);
+      else if (m.phase === 'reading') prog.set('Reading' + name + ' from the disc' + of + '…' + (f ? ' ' + Math.round(100 * f) + '%' : ''), f, (m.n + 0.3 * f) / m.count, ['read', m.name, m.n, m.count]);
       else prog.set('Listening to the start of' + name + of + '… ' + Math.round(100 * f) + '%', f, (m.n + 0.3 + 0.7 * f) / m.count);
     };
     let r = { ok: true };

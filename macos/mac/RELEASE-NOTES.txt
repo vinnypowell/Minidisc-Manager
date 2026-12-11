@@ -1,3 +1,12 @@
+MiniDisc Manager for Mac - version 0.66.1
+====================================================================
+
+* FIXED: THE NATURAL VOICES NOW WORK ON THE MAC. Versions 0.63.0 to 0.66.0 did not find the voices that are inside the app and spoke with the Mac's own robotic voice instead.
+* The spoken prompts name the track being worked on, and say "Track 2 of 5" when there are several.
+* A new picture in the progress window while the lead and backing vocals are separated.
+* The track columns are headed 5.1 Build or 7.1 Build (whichever you chose) and Stereo; the "All done" window can be dragged by its whole header.
+
+
 MiniDisc Manager for Mac - version 0.66.0
 ====================================================================
 
