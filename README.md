@@ -10,6 +10,7 @@ Work on the Smart surround method, tuned by ear:
 
 - Instruments in the rear speakers **no longer overpower the lead vocal**. They are turned down gently, and only when they would cover the voice.
 - **Cleaner backing vocals:** they are split from the lead in a different way, with much less of a robotic, echoing sound.
+- The full story, including what was tried and dropped: **[how the surround sound was tuned](SURROUND-FROM-STEREO.md)**.
 
 Also:
 
