@@ -2,7 +2,15 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.66.2 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.67.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.67.0: Supernova
+
+A new way to *see* surround sound, for tracks with a spatial version. Choose **Supernova** in the Visualiser list:
+
+- You sit at the heart of a star. A beam of light and sparks bursts out to **every speaker**, as far as that speaker is loud.
+- Each speaker stands as a pillar of light, the bass sends rings across the floor, and the height speakers of a 7.1.4 mix are raised above the stage.
+- **Pop Out** gives it a window of its own. (A Google TV keeps its own drawn displays.)
 
 ## New in 0.66.2: surround from stereo sounds more balanced
 

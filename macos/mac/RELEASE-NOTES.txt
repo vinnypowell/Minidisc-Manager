@@ -1,3 +1,9 @@
+MiniDisc Manager for Mac - version 0.67.0
+====================================================================
+
+* Supernova: a new Visualiser style for tracks with a spatial version. A beam of light and sparks bursts out to each speaker as far as it is loud, with a pillar
+  of light for every speaker and bass rings across the floor. Choose it in the Visualiser list (Pop Out gives it a window of its own).
+
 MiniDisc Manager for Mac - version 0.66.2
 ====================================================================
 

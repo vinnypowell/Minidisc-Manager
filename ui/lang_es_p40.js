@@ -211,5 +211,6 @@ I18N.add([
   ["A TV passes each volume step on to its soundbar one at a time, so a big change takes seconds. Choose the Sonos room that is the soundbar behind your TV (for example “TV”) and the slider changes that soundbar directly, which answers at once. The TV’s own volume is then left alone (use this when the sound comes from the soundbar, not the TV speakers). If the soundbar does not answer, the TV’s volume is used.", "Un televisor pasa cada paso de volumen a su barra de sonido de uno en uno, por lo que un cambio grande tarda segundos. Elija la sala Sonos que es la barra de sonido de su televisor (por ejemplo, «TV») y el control cambiará esa barra directamente, que responde al instante. El volumen del televisor no se toca (úselo cuando el sonido sale de la barra). Si la barra no responde, se usa el volumen del televisor."],
   ["The lyrics were found but could not be written to the disc: ", "Se encontraron las letras, pero no se pudieron escribir en el disco: "],
   ["Not certain, so not kept: {n}. Choose them with “Find YouTube videos…”.", "No seguros, por eso no se guardan: {n}. Elíjalos con «Buscar vídeos de YouTube…»."],
-  ["The YouTube links could not be written to the disc: ", "No se pudieron escribir los enlaces de YouTube en el disco: "]
+  ["The YouTube links could not be written to the disc: ", "No se pudieron escribir los enlaces de YouTube en el disco: "],
+  ["Supernova (spatial tracks)", "Supernova (pistas espaciales)"]
 ], 'es');

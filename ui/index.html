@@ -719,6 +719,7 @@
 <script src="lang_p39.js"></script>
 <script src="lang_es_p39.js"></script>
 <script src="lang_p40.js"></script>
+<script src="nova.js"></script>
 <script src="lang_es_p40.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
@@ -2868,7 +2869,7 @@ function castChain(t) {                                                         
 async function remoteRequest(action, index, seconds) {
   // A Sonos room only ever plays the track we sent it, so every command after 'play' names that track (the status checks pass 0).
   if (castTarget && action === 'play') {                               // the TV's lyric video draws the visualizer chosen here, as it is when this track starts
-    try { await api().cast_viz(/^surround/.test(vizSet.style) ? 'bars' : vizSet.style, vizSet.color, vizSet.gain, false, vizSet.peaks, vizAccentNow()); } catch (e) { /* the TV just gets no display */ }
+    try { await api().cast_viz(/^(surround|nova)/.test(vizSet.style) ? 'bars' : vizSet.style, vizSet.color, vizSet.gain, false, vizSet.peaks, vizAccentNow()); } catch (e) { /* the TV just gets no display */ }
   }
   return castTarget ? api().cast(action, current, action === 'play' ? index : nowNum - 1, seconds, castTarget.ip, action === 'play' ? castChain(trackMap.get(index + 1)) : []) : api().remote(action, index, seconds);
 }
@@ -10672,7 +10673,7 @@ $('idf').addEventListener('click', () => openNaming('listen'));
 audio.crossOrigin = 'anonymous';
 const VIZ_STYLES = [['bars', 'Spectrum bars'], ['mirror', 'Mirror bars'], ['scope', 'Oscilloscope (stereo)'], ['radial', 'Circular spectrum'], ['fall', 'Waterfall'],
   ['vcream', 'Vintage VU – cream'], ['vamber', 'Vintage VU – amber'], ['rcream', 'Round VU – cream'], ['ramber', 'Round VU – amber'],['needle', 'Stereo VU – needles'], ['led', 'Stereo VU – LED columns'], ['hbars', 'Stereo VU – bars'],
-  ['rh1meter', 'MZ-RH1 – level meter'], ['rh1std', 'MZ-RH1 – spectrum (standard)'], ['rh1circle', 'MZ-RH1 – spectrum (circle)'], ['surround', 'Surround channels (spatial tracks)'], ['surround2', 'Surround channels, vertical bars (spatial tracks)'], ['surround3', 'Surround channels, horizontal bars (spatial tracks)'],['off', 'Off']];
+  ['rh1meter', 'MZ-RH1 – level meter'], ['rh1std', 'MZ-RH1 – spectrum (standard)'], ['rh1circle', 'MZ-RH1 – spectrum (circle)'], ['nova', 'Supernova (spatial tracks)'], ['surround', 'Surround channels (spatial tracks)'], ['surround2', 'Surround channels, vertical bars (spatial tracks)'], ['surround3', 'Surround channels, horizontal bars (spatial tracks)'],['off', 'Off']];
 const VIZ_COLORS = [['accent', 'Accent'], ['oled', 'MZ-RH1 OLED blue'], ['rainbow', 'Rainbow'], ['fire', 'Fire'], ['ice', 'Ice'], ['classic', 'Green – red'], ['white', 'White']];
 const vizSet = { style: localStorage.getItem('vizStyle') || 'bars', color: localStorage.getItem('vizColor') || 'accent',
   gain: Number(localStorage.getItem('vizGain')) || 1, peaks: localStorage.getItem('vizPeaks') !== '0' };
@@ -10704,7 +10705,7 @@ function vizCastApply() {
     if (!(playingRemote && castTarget) || remote.busy) { if (playingRemote && castTarget) vizCastApply(); return; }      // busy with another command: try again shortly
     remote.busy = true; setStatus('Updating the TV display…');
     try {
-      const r = await api().cast_viz(/^surround/.test(vizSet.style) ? 'bars' : vizSet.style, vizSet.color, vizSet.gain, true, vizSet.peaks, vizAccentNow());
+      const r = await api().cast_viz(/^(surround|nova)/.test(vizSet.style) ? 'bars' : vizSet.style, vizSet.color, vizSet.gain, true, vizSet.peaks, vizAccentNow());
       if (r && r.error) toast(r.error, true);
     } catch (e) { dbg('TV display update failed: ' + e); }
     finally { remote.busy = false; setStatus(''); }
@@ -11096,7 +11097,9 @@ function vizDraw() {
   if (vizCv.width !== W || vizCv.height !== H) { vizCv.width = W; vizCv.height = H; viz.clear = true; }
   const g = vizG, style = vizSet.style;
   viz.accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7aa2ff';
-  if (style !== 'fall' || viz.clear) { g.clearRect(0, 0, W, H); viz.clear = false; }
+  const novaFresh = viz.clear;
+  if (style === 'nova') viz.clear = false;
+  else if (style !== 'fall' || viz.clear) { g.clearRect(0, 0, W, H); viz.clear = false; }
   g.lineCap = 'round'; g.lineJoin = 'round';
   viz.aM.getByteFrequencyData(viz.freq);
   if (style === 'bars' || style === 'mirror') {
@@ -11109,6 +11112,8 @@ function vizDraw() {
       if (mid) { g.fillRect(x, H / 2 - hh, w, hh * 2 || 1); } else g.fillRect(x, H - hh, w, hh || 1);
       if (vizSet.peaks) { const ph = viz.peak[i] * (mid ? H / 2 - 4 : H - 6); g.fillStyle = 'rgba(255,255,255,.85)'; if (mid) { g.fillRect(x, H / 2 - ph - 2 * dpr, w, 2 * dpr); g.fillRect(x, H / 2 + ph, w, 2 * dpr); } else g.fillRect(x, H - ph - 3 * dpr, w, 2 * dpr); }
     }
+  } else if (style === 'nova') {
+    drawNova(g, W, H, dpr, novaFresh);
   } else if (style === 'surround' || style === 'surround2' || style === 'surround3') {
     drawSurround(g, W, H, dpr, style === 'surround3' ? 'h' : style === 'surround2');
   } else if (style === 'scope') {
@@ -11198,7 +11203,7 @@ function vizSync() {
   const show = live && !popOut.on;                                   // the card is hidden while the Visualiser is in its own window
   $('viz').classList.toggle('hidden', !show);
   const off = vizSet.style === 'off';
-  vizCv.classList.toggle('tall', /^(r(cream|amber)|surround[23]?)$/.test(vizSet.style)); vizCv.classList.toggle('xtall', /^surround[23]?$/.test(vizSet.style));
+  vizCv.classList.toggle('tall', /^(r(cream|amber)|nova|surround[23]?)$/.test(vizSet.style)); vizCv.classList.toggle('xtall', /^(nova|surround[23]?)$/.test(vizSet.style));
   vizCv.style.display = off ? 'none' : ''; $('vizMore').style.display = off ? 'none' : 'contents';
   $('vizColor').parentElement.style.display = $('vizGain').parentElement.style.display = $('vizPeaks').parentElement.style.display = off ? 'none' : '';
   if (!live || off || !viz.ok) return;
