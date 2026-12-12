@@ -97,13 +97,13 @@ class SpatialMixin:
             for i, it in enumerate(items):
                 if gate.is_set():
                     raise spatial.SpatialError('Cancelled.')
-                self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='stereo')
                 down, hms = os.path.join(folder, '%02d-stereo.wav' % i), os.path.join(folder, '%02d.hms' % i)
                 info = spatial.probe(it['path'])
                 if 'error' in info:
                     raise spatial.SpatialError(info['error'])
                 fake = it.get('upmix') if it.get('upmix') in spatial.UPMIX_MODES and info.get('channels') == 2 else ''
                 src, layout, upinfo = it['path'], it.get('layout') or info['layout'], None
+                self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='stereo', build=fake)
                 if fake:                                                  # pseudo surround: the recorder keeps the original stereo, the spatial copy is the upmix
                     spatial.stereo_copy(it['path'], down)
                     src, layout = os.path.join(folder, '%02d-up.wav' % i), fake
@@ -730,6 +730,57 @@ class SpatialMixin:
         if not paths:
             return {'cancelled': True}
         return self.spatial_probe([list(paths)[0]])
+
+    def spatial_pick_stereo(self):
+        """Asks for an ordinary stereo audio file (to be made into the track's surround version) and returns spatial_probe's answer, or {'cancelled': True}."""
+        import webview
+        kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG
+        paths = self._window.create_file_dialog(kind, allow_multiple=False, file_types=('Audio files (*.wav;*.flac;*.mp3;*.m4a;*.ogg;*.opus;*.aac;*.wma)', 'All files (*.*)'))
+        if not paths:
+            return {'cancelled': True}
+        return self.spatial_probe([list(paths)[0]])
+
+    def spatial_make_replace(self, index, number, path, mode='7.1', codec='opus', quality='high'):
+        """WRITES TO THE DISC. Makes the Smart surround version (mode '5.1' or '7.1') of the stereo file `path` (the same recording as the track) with the current
+        encoder, then gives the track that as its spatial version in place of the old one, exactly as spatial_replace does (the new file is written next to
+        the old one first; the stereo track is not touched). Returns what spatial_replace returns."""
+        self._sp_state()
+        self._sp_cancel.clear()
+        self._sp_wait.clear()
+        if self._is_netmd(index):
+            return {'error': 'Only Hi-MD discs hold spatial files.'}
+        if mode not in spatial.UPMIX_MODES:
+            return {'error': 'Choose 5.1 or 7.1.'}
+        track = next((t for t in (self._tracks or []) if t['number'] == int(number)), None)
+        if not track:
+            return {'error': 'That track is no longer on the disc. Reload it.'}
+        info = spatial.probe(path)
+        if 'error' in info:
+            return {'error': info['error']}
+        if info.get('channels') != 2:
+            return {'error': 'This file has %s channels. Choose the ordinary stereo file of the track.' % info.get('channels')}
+        if abs(info['seconds'] - track['seconds']) > 4:
+            return {'error': 'That file is %d:%02d long but the track on the disc is %d:%02d. It has to be the same recording as the track.' % (
+                info['seconds'] // 60, info['seconds'] % 60, track['seconds'] // 60, track['seconds'] % 60)}
+        folder = os.path.join(SPATIAL_DIR, 'make-' + uuid.uuid4().hex[:8])
+        os.makedirs(folder, exist_ok=True)
+        gate = _Gate(self._sp_cancel, self._sp_wait, self._sp_say)
+        try:
+            up = os.path.join(folder, 'up.wav')
+            nm = track['title']
+            self._sp_say(phase='prepare', file=0, count=1, name=nm, step='stereo', build=mode)
+            try:
+                self._smart_run(path, up, mode, lambda st, fr: (self._sp_say(phase='prepare', file=0, count=1, name=nm, step='smart', detail=st, frac=fr), gate.is_set()), gate)
+            except Exception as exc:
+                if gate.is_set():
+                    return {'error': 'Cancelled. Nothing was changed on the disc.'}
+                return {'error': 'The surround version could not be made: %s' % exc}
+            if gate.is_set():
+                return {'error': 'Cancelled. Nothing was changed on the disc.'}
+            self._sp_log('smart %s (replace): %s' % (mode, os.path.basename(path)))
+            return self.spatial_replace(index, number, up, '', codec, quality)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
     def spatial_replace(self, index, number, path, layout='', codec='opus', quality='high'):
         """WRITES TO THE DISC. Gives one track a new spatial version made from `path` (a surround file of the same recording): replaces the track's old one, or adds

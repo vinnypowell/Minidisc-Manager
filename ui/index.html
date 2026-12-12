@@ -621,11 +621,11 @@
   .jb-time { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: right; }
   .jb-step[data-s="on"] .jb-time { color: var(--text); font-weight: 600; }
   .jb-step .bar { grid-column: 2 / 4; margin: 7px 0 3px; height: 8px; }
-  .jb-step .sub { grid-column: 2 / 4; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-step .sub { grid-column: 2 / 4; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }       /* a long track name wraps to a second line, so the % and the sizes at the end are never cut off */
   .jb-step:not([data-s="on"]) .bar, .jb-step:not([data-s="on"]) .sub { display: none; }
   .jb-tracks { max-height: 24vh; overflow: auto; border-top: 1px solid var(--line); margin-bottom: 10px; }
   .jb-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 84px); gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
-  .jb-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jb-row > span:first-child { overflow-wrap: anywhere; }                                  /* a long track name wraps instead of being cut with … */
   .jb-row.jb-cols { position: sticky; top: 0; z-index: 5; background: var(--panel); color: var(--muted); font-size: 12px; }
   .jb-row.jb-cols span + span { text-align: center; }
   .jb-cell { position: relative; height: 15px; border-radius: 5px; background: var(--chip); overflow: hidden; text-align: center; font-size: 11px; line-height: 15px; font-weight: 700; }
@@ -1431,6 +1431,9 @@ function jobBoard(names, secs, steps) {
   };
 }
 // ---- What the program's messages mean for the step-by-step window (the add and the CD rip share these) ----
+// The last step of a write: putting the tracks in order, then (each switched on in Settings) the album art, the Wikipedia and Discogs links, the lyrics and the YouTube videos. Its estimate and bar follow what will really be done.
+const finishEst = () => 12 + (appSettings.autoWiki !== false ? 25 : 0) + (appSettings.autoLyrics !== false ? 20 : 0) + (appSettings.autoVideo !== false ? 20 : 0);
+const FIN_LOOKUPS = 0.4;                                                // how much of the bar is done when the lyrics and videos begin (the order, the art and the links come first)
 function jbWriting(board, n, nameOf, head) {                       // the write: converting / encoding on this PC, then onto the disc
   const encoded = {};                                        // which tracks the PC had to encode (that is then part of their writing step)
   return m => {
@@ -1452,13 +1455,13 @@ function jbSurround(board, rowOf, nameOf, made) {            // making the spati
       : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
     if (m.step === 'spatial') upped.add(m.file);
     board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
-      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? 'the stereo version' : 'the spatial version') + ')', picture);
+      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? (m.build ? 'starting the ' + m.build + ' build' : 'the stereo version') : 'the spatial version') + ')', picture);
   };
 }
 function jbStoring(board, rowOf) {                           // the spatial files onto the disc, each read back and checked
   return m => {
     const f = m.total ? Math.min(1, m.done / m.total) : 0, w = m.step === 'verify';
-    board.track('store', rowOf(m.n), w ? 0.75 + 0.25 * f : 0.75 * f,         // writing is about three quarters of a file's time, the check the rest
+    board.track('store', rowOf(m.n), appSettings.skipWriteCheck ? f : w ? 0.75 + 0.25 * f : 0.75 * f,         // writing is about three quarters of a file's time, the check the rest
       'Spatial file ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: ' + (w ? 'reading back to check it' : 'writing to the disc') + (m.total ? '  ' + Math.round(100 * f) + '%  (' + fmtSize(m.done) + ' of ' + fmtSize(m.total) + ')' : '…'), w ? 'check' : 'spdisc');
   };
 }
@@ -1529,7 +1532,7 @@ const voiceLast = new Map();                                                 // 
   if (voiceNow && typeof uploading !== 'undefined' && !uploading) voiceNow = null;
 }, true));
 
-// Many outputs (Bluetooth, HDMI, soundbars) sleep when silent and lose the start of what comes next. So a very faint hiss, about 55 dB down, wakes
+// Many outputs (Bluetooth, HDMI, soundbars) sleep when silent and lose the start of what comes next. So a very faint hiss, about 62 dB down, wakes
 // the output a moment before the voice, runs while it speaks and stops shortly after.
 const VOICE_LEAD = 700;                                                      // ms between waking the output and the first word
 let voiceAir = null, voiceHiss = null, voiceRest = null;
@@ -1540,7 +1543,7 @@ function voiceWake() {                                                       // 
     voiceAir = voiceAir || new (window.AudioContext || window.webkitAudioContext)();
     if (voiceAir.state === 'suspended') voiceAir.resume();
     const buf = voiceAir.createBuffer(1, voiceAir.sampleRate, voiceAir.sampleRate), data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.0018;
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.0008;
     voiceHiss = voiceAir.createBufferSource(); voiceHiss.buffer = buf; voiceHiss.loop = true;
     voiceHiss.connect(voiceAir.destination); voiceHiss.start();
   } catch (e) { voiceHiss = null; return 0; }
@@ -1548,7 +1551,7 @@ function voiceWake() {                                                       // 
 }
 function voiceSleep() {
   clearTimeout(voiceRest);
-  voiceRest = setTimeout(() => { if (voiceHiss && !voiceBusy && !voiceQueue.length) { try { voiceHiss.stop(); } catch (e) { /* stopped already */ } voiceHiss = null; } }, 4000);
+  voiceRest = setTimeout(() => { if (voiceHiss && !voiceBusy && !voiceQueue.length) { try { voiceHiss.stop(); } catch (e) { /* stopped already */ } voiceHiss = null; } }, 2000);
 }
 // The natural voice (natural_voice.py: Piper, offline, English): used instead of the Windows voice when it is installed and chosen in Settings; if it fails the Windows voice speaks.
 let nvStatus = { ready: false, voices: [] };
@@ -1715,14 +1718,14 @@ function voiceLyricTracks() {
 }
 const VOICE_STAGES = { reading: 'Reading the CD.', surround: 'Now creating the surround versions.', writing: 'Now writing to the disc.', spatial: 'Now writing the spatial audio.' };
 const VOICE_STEPS = {                                                        // what is being done to one track while its spatial version is made (spoken at the "Every track" level)
-  stereo: 'Track {n}: making the stereo version.', spatial: 'Track {n}: creating the spatial version.',
-  'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into lead vocals, backing vocals, drums, bass and the other instruments.', 'smart-backing': 'Track {n}: separating the backing vocals from the lead.',
+  build: 'Track {n}: starting the {mode} build.', stereo: 'Track {n}: making the stereo version.', spatial: 'Track {n}: creating the spatial version.',
+  'smart-analysing': 'Track {n}: analysing the music.', 'smart-separating': 'Track {n}: splitting it into vocals, drums, bass and the other instruments.', 'smart-backing': 'Track {n}: separating the backing vocals from the lead.',
   'smart-placing': 'Track {n}: placing the parts around the room.', 'smart-writing': 'Track {n}: building the surround file.', 'encode-spatial': 'Track {n}: encoding the spatial version.' };
 const VOICE_TRACKS = { reading: 'Read {n} of {m}.', surround: 'Surround {n} of {m} done.', encode: 'Encoded {n} of {m}.', writing: 'Written {n} of {m}.', spatial: 'Spatial {n} of {m} written.' };
 // With the track's title (the usual case); the numbered wording above is used when a track has none.
 const VOICE_STEPS_NAMED = {
-  stereo: '“{title}”: making the stereo version.', spatial: '“{title}”: creating the spatial version.',
-  'smart-analysing': '“{title}”: analysing the music.', 'smart-separating': '“{title}”: splitting it into lead vocals, backing vocals, drums, bass and the other instruments.', 'smart-backing': '“{title}”: separating the backing vocals from the lead.',
+  build: '“{title}”: starting the {mode} build.', stereo: '“{title}”: making the stereo version.', spatial: '“{title}”: creating the spatial version.',
+  'smart-analysing': '“{title}”: analysing the music.', 'smart-separating': '“{title}”: splitting it into vocals, drums, bass and the other instruments.', 'smart-backing': '“{title}”: separating the backing vocals from the lead.',
   'smart-placing': '“{title}”: placing the parts around the room.', 'smart-writing': '“{title}”: building the surround file.', 'encode-spatial': '“{title}”: encoding the spatial version.' };
 const VOICE_TRACKS_NAMED = { reading: '“{title}” read. {n} of {m}.', surround: '“{title}”: surround done. {n} of {m}.', encode: '“{title}” encoded. {n} of {m}.', writing: '“{title}” written. {n} of {m}.', spatial: '“{title}”: spatial audio written. {n} of {m}.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
@@ -1769,10 +1772,11 @@ function voiceJob() {                                                        // 
       if (m.step === 'smart') st.smart = true;
       else if (m.step === 'spatial' && st.smart) key = 'encode-spatial';       // the spatial file is made after the parts are placed
       else if (m.step === 'spatial' && smart) return;                          // Smart: the steps below say it better
+      if (key === 'stereo' && m.build) key = 'build';                          // a 5.1 / 7.1 build is starting: no new stereo version is made
       if (st.said[key] || !VOICE_STEPS[key]) return;
       st.said[key] = true;
       const title = titleOf('surround', m.file);
-      say((title ? VOICE_STEPS_NAMED : VOICE_STEPS)[key], { title, n: m.file + 1 }, { min: 'track', kind: 'track', card });
+      say((title ? VOICE_STEPS_NAMED : VOICE_STEPS)[key], { title, n: m.file + 1, mode: m.build }, { min: 'track', kind: 'track', card });
     },
     progress(f) {                                                            // how far the stage has got (0 to 1): the time left is said once the stage is known to be long, then again every 2 minutes
       const now = Date.now(), spent = now - since;
@@ -1788,6 +1792,7 @@ function voiceJob() {                                                        // 
       if (on) held = Date.now(); else { since += Date.now() - held; held = 0; }
       say(on ? 'Paused.' : 'Carrying on.', null, { min: 'stages', card });
     },
+    about(kind, title, i, of) { if (!over && title) say(VOICE_ABOUT[kind] + (of > 1 ? ' Track {n} of {m}.' : ''), { title, n: i + 1, m: of }, { min: 'track', kind: 'track', card }); },
     note(text) { if (over) return; if (stage) complete(stage); say(text, null, { min: 'stages', card }); },     // a step after the writing: the look-ups online (the last track is announced first)
     finish(text) { if (over) return; end(); say(text, null, { min: 'results', card }); },     // a job that ends without adding anything to a disc
     done(added, check) {
@@ -2109,13 +2114,13 @@ async function tidySpatial() {
 async function spatialOptions(t) {                                                // the blue HMSA label, or the Spatial audio… button: replace, add or remove this track's spatial version
   if (netmd || !t) return;
   const has = !!t.spatial;
-  let info = null, codec = 'opus', quality = 'high', layout = '';
+  let info = null, codec = 'opus', quality = 'high', layout = '', fromStereo = false, mode = '7.1';
   const fileLine = el('div', { className: 'sub', textContent: 'No file chosen yet.' }), setup = el('div', { style: 'display:none;gap:8px;margin-top:8px' }), progress = el('div', { className: 'sub' });
   const go = el('button', { className: 'primary', textContent: has ? 'Replace the spatial version' : 'Add the spatial version', disabled: true });
   const sizeLine = el('div', { className: 'sub' }), lenLine = el('div', { className: 'notice warn', style: 'display:none' });
   const refresh = () => {
     if (!info) return;
-    const est = codec === 'lossless' ? info.est.lossless : info.est[quality];
+    const src = fromStereo ? info.upmix[mode] : info.est, est = codec === 'lossless' ? src.lossless : src[quality];
     sizeLine.textContent = 'The new spatial file will take about ' + fmtSize(est) + (has ? ' (the old one takes ' + fmtSize(t.spatial.bytes) + ', and stays until the new one is safely written).' : '.');
     const off = Math.abs(info.seconds - t.seconds) > 4;
     lenLine.style.display = off ? '' : 'none';
@@ -2127,13 +2132,24 @@ async function spatialOptions(t) {                                              
     if (!r || r.cancelled) return;
     const x = r.files && r.files[0];
     if (!x || x.error || !x.spatial) { toast((x && x.error) || 'That file has no surround channels (it needs 6 to 16).', true, 6000); return; }
-    info = x; layout = x.layout;
+    info = x; layout = x.layout; fromStereo = false;
     fileLine.textContent = x.path.split(/[\\/]/).pop() + ': ' + x.channels + ' channels, ' + len(Math.round(x.seconds)) + ' long';
     setup.style.display = 'grid'; layoutBox.textContent = '';
     layoutBox.append(el('span', { textContent: 'Layout: ' }), x.choices.length > 1 ? el('select', { onchange: e => { layout = e.target.value; } }, ...x.choices.map(c => el('option', { value: c, textContent: c, selected: c === x.layout }))) : el('b', { textContent: x.layout }));
     refresh();
   } });
   const layoutBox = el('div', { className: 'meta', style: 'display:flex;gap:8px;align-items:center' });
+  const chooseSt = el('button', { textContent: 'Make it from a stereo file…', onclick: async () => {
+    const r = await api().spatial_pick_stereo();
+    if (!r || r.cancelled) return;
+    const x = r.files && r.files[0];
+    if (!x || x.error || x.channels !== 2 || !x.upmix) { toast((x && x.error) || 'That is not a stereo file. Choose the ordinary stereo file of this track.', true, 6000); return; }
+    info = x; fromStereo = true; layout = '';
+    fileLine.textContent = x.path.split(/[\\/]/).pop() + ': stereo, ' + len(Math.round(x.seconds)) + ' long. The surround version is made from it now, with the current encoder (a few minutes).';
+    setup.style.display = 'grid'; layoutBox.textContent = '';
+    layoutBox.append(el('span', { textContent: 'Make a ' }), el('select', { onchange: e => { mode = e.target.value; refresh(); } }, ...['7.1', '5.1'].map(m => el('option', { value: m, textContent: m + ' build', selected: m === mode }))));
+    refresh();
+  } });
   const qSel = el('select', { onchange: e => { quality = e.target.value; refresh(); } }, ...[['low', 'Low (about 21 kbps a channel)'], ['medium', 'Medium (about 43 kbps a channel)'], ['high', 'High (about 64 kbps a channel)']].map(([k, n]) => el('option', { value: k, textContent: n, selected: k === quality })));
   const radio = (k, text) => el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer;flex-wrap:wrap' }, el('input', { type: 'radio', name: 'sprcodec', checked: codec === k, onchange: () => { codec = k; refresh(); } }), el('span', { textContent: text }), k === 'opus' ? qSel : '');
   setup.append(layoutBox, radio('opus', 'Compact (Opus):'), radio('lossless', 'Lossless (WavPack): the exact channels, large and slow to write'), sizeLine, lenLine);
@@ -2142,15 +2158,24 @@ async function spatialOptions(t) {                                              
     if (!await askOk((has ? 'Replace' : 'Add') + ' the spatial version of “' + t.title + '” on the disc? The new file is written first and the old one is removed only when the new one is safely there. The stereo track is not touched. This can take several minutes on a Hi-MD recorder; do not unplug it.')) return;
     uploading = true; stopPlayer();
     const vrep = voiceWatch();
+    const sec = [t.seconds || 0];
+    const board = jobBoard([t.title], sec, [      // the same step-by-step window as a new write (one track, so one row)
+      { key: 'prep', title: fromStereo ? 'Make the ' + mode + ' build' : 'Prepare the spatial audio', col: fromStereo ? mode + ' Build' : 'Prepared', rows: [0], rate: 'prep.' + (fromStereo ? 'smart2' : 'real'), stall: 6 },
+      { key: 'store', title: appSettings.skipWriteCheck ? 'Storing the spatial audio' : 'Store and check the spatial audio', col: 'Spatial', rows: [0], rate: 'store.' + (codec === 'lossless' ? 'lossless' : 'opus.' + quality), stall: 10, writing: true }]);
+    const hold = jbHold(board, vrep, null, () => api().spatial_cancel());                     // can be stopped until the disc is touched
+    const surround = jbSurround(board, () => 0, m => m.name || t.title, fromStereo), storing = jbStoring(board, () => 0);
     window.onSpatialProgress = m => {
+      if (hold.cancelled) return;
       vrep.track(m.phase === 'prepare' ? 'prepare' : m.step === 'verify' ? 'check' : 'spstore', t.title, 0, 1);
-      if (m.phase === 'prepare') progress.textContent = 'Preparing the spatial audio from the file…';
-      else if (m.phase === 'store') progress.textContent = (m.step === 'verify' ? 'Reading it back to check it' : 'Writing it to the disc') + (m.total ? ': ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%' : '…');
+      if (m.phase === 'prepare') surround(m);
+      else if (m.phase === 'store') { hold.over(); storing(m); }
     };
-    openSheet(el('h2', { textContent: 'Spatial audio of ' + t.title }), el('div', { className: 'notice warn', textContent: 'Working. Do not unplug the recorder or close this window until it finishes.' }), progress);
-    const r = await api().spatial_replace(current, t.number, info.path, layout, codec, quality);
-    window.onSpatialProgress = null; uploading = false;
-    if (r.error) { openSheet(el('h2', { textContent: 'The spatial version was not changed' }), el('div', { className: 'notice warn', textContent: r.error }), el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet }))); return; }
+    board.begin('prep', 'Starting…');
+    openFloat(el('h2', { textContent: 'Spatial audio of ' + t.title }), board.el, board.stallBox, el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder or close this window until it finishes.' }), hold.actions);
+    const r = fromStereo ? await api().spatial_make_replace(current, t.number, info.path, mode, codec, quality) : await api().spatial_replace(current, t.number, info.path, layout, codec, quality);
+    window.onSpatialProgress = null; uploading = false; hold.over();
+    if (r.error) { board.stop(); openSheet(el('h2', { textContent: 'The spatial version was not changed' }), el('div', { className: 'notice warn', textContent: r.error }), el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet }))); return; }
+    board.done('store'); board.stop();
     closeSheet(); toast((has ? 'The spatial version was replaced' : 'The spatial version was added') + ' (' + fmtSize(r.bytes) + ').' + (r.oldLeft ? ' The old file could not be removed; press TIDY to remove it.' : ''), false, 7000); scan();
   };
   const rm = has ? el('button', { className: 'danger', textContent: 'Remove the spatial version…', onclick: async () => {
@@ -2161,8 +2186,8 @@ async function spatialOptions(t) {                                              
   } }) : '';
   openSheet(el('h2', { textContent: 'Spatial audio of ' + t.title }),
     el('div', { className: 'sub', textContent: has ? 'This track has a spatial version (' + (t.spatial.codec === 'opus' ? 'Opus' : 'Lossless') + (t.spatial.layout ? ' ' + t.spatial.layout : '') + ', ' + fmtSize(t.spatial.bytes) + ').' : 'This track has no spatial version.' }),
-    el('div', { className: 'sub', textContent: 'To ' + (has ? 'replace it, for example with a higher quality,' : 'add one,') + ' choose the surround file of this same recording. The recorder plays the stereo track as before.' }),
-    choose, fileLine, setup, el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }), rm, go));
+    el('div', { className: 'sub', textContent: 'To ' + (has ? 'replace it, for example with a higher quality,' : 'add one,') + ' choose the surround file of this same recording, or make a new one from its stereo file. The recorder plays the stereo track as before.' }),
+    el('div', { className: 'row', style: 'gap:8px' }, choose, chooseSt), fileLine, setup, el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }), rm, go));
   floatSheet(true);
 }
 // ---- Older NetMD recorders: the opt-in patch (MZ-N710 / MZ-NF810) and the read-only "Check this recorder" ------------------------------------
@@ -2239,6 +2264,8 @@ async function recorderCheck() {
 function openSettings() {
   const rows = [
     ['autoWiki', 'Look up albums on Wikipedia and Discogs automatically', 'After tracks are added or named, the program finds the Wikipedia article and the Discogs page for each album that has no link yet, which sends the album and artist names to Wikipedia and MusicBrainz. Switched off: use “Find on Wikipedia”, “Find on Discogs” or “Find all missing links” yourself.'],
+    ['autoLyrics', 'Look up lyrics automatically after writing to a disc', 'After tracks are added, the program looks up the lyrics of the new tracks online (LRCLIB, NetEase, lyrics.ovh) and, on a Hi-MD disc, stores them on the disc. Only the artist, title, album and length of each track are sent. Switched off: use “Find lyrics” yourself.'],
+    ['autoVideo', 'Look up YouTube videos automatically after writing to a disc', 'After tracks are added, the program looks for a YouTube video of each new track and keeps the link when the match is certain (on a Hi-MD disc it is stored in the disc’s track list). Only the artist and title are sent to YouTube. Switched off: use “Find YouTube videos…” yourself.'],
     ['autoLookupCommercial', 'Look up pre-recorded discs automatically', 'When a pre-recorded (commercial) standard disc is inserted, the program searches online (MusicBrainz, Discogs) for the artist, album and album art, then looks for lyrics. Only track names and lengths are sent. Switched off: use "Look up online" or "Search by hand" on the disc yourself.'],
     ['askLpToSp', 'Suggest converting LP tracks to SP', 'When a standard disc with LP2 / LP4 tracks is inserted, a note under the Recorder card says that players without LP support play them as silence and offers to rewrite them as SP. Switched off: no note; Convert LP2/4 Disc to SP stays in the Disc Conversion card.'],
     ['autoAlign', 'Fine-tune lyric timing automatically when lyrics are found', 'After lyrics are found, a speech recogniser listens to the start of each track and sets the lyric timing to match (a minute or more per track, and it needs the free speech helper). Off: lyrics are only found; use “Fine-tune timing…” on a track when you want it.'],
@@ -2272,6 +2299,16 @@ function openSettings() {
   const fontRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, fontSel,
     el('span', {}, el('b', { textContent: 'Font on the TV lyric screens' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'The typeface of the title, artist and lyrics on a Google TV, for the stereo lyric video and for the 5.1 / 7.1 surround screen. It applies from the next track you start; the TV font list in the pop-out window applies it at once to a 5.1 / 7.1 track that is playing. (Fonts that are not on this computer are replaced by a similar one.)' })));
 
+  const barSel = el('select', { onchange: async () => { if (!(await appSettingSet('tvSoundbar', barSel.value))) barSel.value = appSettings.tvSoundbar || ''; } },
+    el('option', { value: '', textContent: 'The TV’s own volume' }));
+  Promise.resolve(api().cast_rooms(false)).then(r => {
+    const have = new Set(['']);
+    for (const room of ((r && r.rooms) || [])) if (room.kind !== 'cast' && !have.has(room.name)) { have.add(room.name); barSel.append(el('option', { value: room.name, textContent: room.name })); }
+    if (appSettings.tvSoundbar && !have.has(appSettings.tvSoundbar)) barSel.append(el('option', { value: appSettings.tvSoundbar, textContent: appSettings.tvSoundbar }));
+    barSel.value = appSettings.tvSoundbar || '';
+  }).catch(() => {});
+  const barRow = el('label', { className: 'file', style: 'grid-template-columns:auto 1fr;gap:10px;align-items:start' }, barSel,
+    el('span', {}, el('b', { textContent: 'Volume slider while casting to a TV' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'A TV passes each volume step on to its soundbar one at a time, so a big change takes seconds. Choose the Sonos room that is the soundbar behind your TV (for example “TV”) and the slider changes that soundbar directly, which answers at once. The TV’s own volume is then left alone (use this when the sound comes from the soundbar, not the TV speakers). If the soundbar does not answer, the TV’s volume is used.' })));
   const castSel = el('select', { onchange: async () => { if (!(await appSettingSet('castCopiesAsk', castSel.value))) castSel.value = appSettings.castCopiesAsk || 'ask'; } },
     ...[['ask', 'Ask me'], ['keep', 'Always keep it'], ['delete', 'Always delete it']].map(([v, n]) => el('option', { value: v, textContent: n, selected: v === (appSettings.castCopiesAsk || 'ask') })));
   const castInfo = el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Checking the saved copies…' });
@@ -2286,7 +2323,7 @@ function openSettings() {
     el('span', {}, el('b', { textContent: 'Delay for the lyrics on a Google TV' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Some TVs and soundbars play the sound a moment after the picture, so the lyrics on the TV run early. Set how much later the lyrics should come, once, for all discs; the Lyrics timing in the Pop Out window then only has to cover the small differences between discs. It applies from the next track or album you start on the TV.' })));
   openFloat(el('h2', { textContent: 'Settings' }),
     el('div', { className: 'sub', textContent: 'Changes apply straight away and are kept on this PC (and in a backup).' }),
-    el('div', { className: 'filelist' }, voiceSettingsRow(), ...rows, fontRow, delayRow, castRow),
+    el('div', { className: 'filelist' }, voiceSettingsRow(), ...rows, fontRow, delayRow, barRow, castRow),
     el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Close', onclick: closeSheet })));
 }
 $('settingsBtn').addEventListener('click', openSettings);
@@ -3541,13 +3578,111 @@ function drawWave(canvas, peaks, colour) {
 // The Wikipedia link of a track's album, in the track window. Links are found from the album and artist names, kept on this PC and,
 // on a Hi-MD disc, stored on the disc too (WIKI.JSN).
 const wikiLang = () => document.documentElement.getAttribute('lang') || 'en';
-async function wikiAuto() {                                     // after tracks were added or named: look up the albums that have no link yet
+// After a disc write: the lyrics and YouTube links of the NEW tracks (each switched off in Settings). `told` speaks, `show(done 0..1, text)` is the window.
+// Returns the lines for the summary: how many of the new tracks now have them, including those this PC already knew.
+async function autoExtras(before, told, show) {
+  const lines = [];
+  const both = appSettings.autoLyrics !== false && appSettings.autoVideo !== false;      // the bar: the lyrics take the first 60 % of this part, the videos the rest
+  const showL = (f, text) => show(both ? 0.6 * f : f, text), showV = (f, text) => show(both ? 0.6 + 0.4 * f : f, text);
+  if (appSettings.autoLyrics === false && appSettings.autoVideo === false) return lines;
+  try { await load(true); } catch (e) { return lines; }
+  const fresh = () => ((curDisc && curDisc.tracks) || []).filter(t => t.number > before && t.title && t.title !== '(untitled)');
+  const of = (text, n, m) => text.replace('{n}', n).replace('{m}', m);
+  const all = fresh().length;
+  if (!all) return lines;
+  if (appSettings.autoLyrics !== false) {
+    try {
+      const todo = fresh().filter(t => !t.lyrics).map(t => t.number);
+      let r = { found: [] };
+      if (todo.length) {
+        told.note('Looking up the lyrics.'); showL(0, 'Looking up the lyrics…');
+        window.onLyricsProgress = m => {
+          if (m.stage === 'disc') { showL(0, m.what); return; }
+          if (m.stage !== 'searching') return;
+          showL(m.index / m.total, 'Finding lyrics: “' + m.title + '” (' + (m.index + 1) + ' of ' + m.total + ')');
+          told.about('lyrics', m.title, m.index, m.total);
+        };
+        r = await api().lyrics_find_all(todo, current);
+        if (r.discChanged || (r.artistsFilled || []).length) await load(true);
+        lyrApply(r);
+      }
+      const have = all - todo.length + r.found.length;
+      if (r.failed) lines.push({ text: r.failed, kind: 'warn' });
+      if (!have) { if (!r.failed) lines.push({ text: 'No lyrics were found with a confident match.', kind: 'info' }); }
+      else if (netmd) lines.push({ text: of('Lyrics kept on this PC: {n} of {m}.', have, all) });
+      else {
+        showL(1, 'Writing the lyrics to the disc…');
+        const s = await api().lyrics_save_disc(current);
+        if (s.error) lines.push({ text: 'The lyrics were found but could not be written to the disc: ' + s.error, kind: 'warn' });
+        else { lyrApply(s); lines.push({ text: of('Lyrics stored on the disc: {n} of {m}.', have, all) }); }
+      }
+    } catch (e) { lines.push({ text: 'The lyrics could not be looked up.', kind: 'warn' }); }
+    finally { window.onLyricsProgress = null; }
+  }
+  if (appSettings.autoVideo !== false) {
+    try {
+      const todo = fresh().filter(t => !t.video).map(t => t.number);
+      let r = { saved: [], unsure: [] };
+      if (todo.length) {
+        told.note('Looking for YouTube videos.'); showV(0, 'Looking for YouTube videos…');
+        window.onVideoProgress = e => {
+          const t = trackMap.get(e.number);
+          if (e.state !== 'searching' || !t) return;
+          showV(e.i / e.total, 'Finding a video: “' + t.title + '” (' + (e.i + 1) + ' of ' + e.total + ')');
+          told.about('video', t.title, e.i, e.total);
+        };
+        r = await api().video_find_all(todo);
+      }
+      const have = all - todo.length + r.saved.length;
+      const unsure = (r.unsure || []).length ? ' ' + 'Not certain, so not kept: {n}. Choose them with “Find YouTube videos…”.'.replace('{n}', r.unsure.length) : '';
+      if (r.failed) lines.push({ text: r.failed, kind: 'warn' });
+      if (!have) { if (!r.failed) lines.push({ text: 'No YouTube video was found with a confident match.' + unsure, kind: 'info' }); }
+      else if (netmd) lines.push({ text: of('YouTube links kept on this PC: {n} of {m}.', have, all) + unsure });
+      else {
+        showV(1, 'Writing the video links to the disc…');
+        const w = await api().tracklist_sync(current);
+        lines.push(w && w.error ? { text: 'The YouTube links could not be written to the disc: ' + w.error, kind: 'warn' } : { text: of('YouTube links stored on the disc: {n} of {m}.', have, all) + unsure });
+      }
+    } catch (e) { lines.push({ text: 'The YouTube videos could not be looked up.', kind: 'warn' }); }
+    finally { window.onVideoProgress = null; }
+  }
+  return lines;
+}
+// The summary's lines about the Wikipedia and Discogs links of the new tracks' albums: what is there now, found just now or before.
+async function linkLines(before) {
+  if (appSettings.autoWiki === false) return [];
+  const albums = [...new Set(((curDisc && curDisc.tracks) || []).filter(t => t.number > before).map(t => (t.album || '').toLowerCase().trim()).filter(Boolean))];
+  if (!albums.length) return [{ text: 'No album name, so Wikipedia and Discogs were not searched.', kind: 'info' }];
+  const lines = wikiTrouble ? [{ text: wikiTrouble, kind: 'warn' }] : [];
+  const where = netmd ? 'kept on this PC' : 'stored on the disc';
+  for (const [service, ask, none] of [['Wikipedia', () => api().wiki_albums(current, wikiLang()), 'No Wikipedia article was found.'], ['Discogs', () => api().discogs_albums(current), 'No Discogs page was found.']]) {
+    let list = []; try { list = await ask() || []; } catch (e) { continue; }
+    const have = albums.filter(a => list.some(x => x.name.toLowerCase().trim() === a)).length;
+    if (!have) lines.push({ text: none, kind: 'info' });
+    else if (albums.length === 1) lines.push({ text: service + ' link ' + where + '.' });
+    else lines.push({ text: (service + ' links ' + where + ': {n} of {m} albums.').replace('{n}', have).replace('{m}', albums.length) });
+  }
+  return lines;
+}
+// The same for the windows that have no step-by-step progress (recordings): its own small window.
+async function autoExtrasSheet(before) {
+  if (appSettings.autoLyrics === false && appSettings.autoVideo === false) return '';
+  const prog = liveProgress('Looking up the lyrics…', 0), watch = voiceWatch();
+  openFloat(el('h2', { textContent: 'Looking up lyrics and videos…' }), prog.what, prog.bar, el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
+  uploading = true;
+  try { return (await autoExtras(before, { note: () => {}, about: (...a) => watch.track(...a) }, (f, text) => prog.set(text, f))).map(x => x.text).join(' '); }
+  finally { uploading = false; prog.stop(); }
+}
+let wikiTrouble = '';                                          // why the last automatic link lookup did not finish
+async function wikiAuto() {
+  wikiTrouble = '';                                     // after tracks were added or named: look up the albums that have no link yet
   if (appSettings.autoWiki === false || !curDisc || !curDisc.tracks.some(t => t.album)) return '';
   try {
     const r = await api().wiki_find(current, wikiLang());
     if (r.error) api().log('wiki: ' + r.error);
     let d = {}; try { d = await api().discogs_find(current); } catch (e) { /* the Wikipedia link is kept */ }
     if (d.error) api().log('discogs: ' + d.error);
+    wikiTrouble = r.error || d.error || '';
     if (r.found || d.found) wikiCover(true);
     const disc = r.saved || d.saved;
     if (r.found && d.found) return disc ? ' The Wikipedia and Discogs links are stored on the disc.' : ' The Wikipedia and Discogs links are kept on this PC.';
@@ -8258,7 +8393,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const writeAs = netmd ? 'md.' + (format || 'sp') : format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
       { key: 'write', title: rows.length === 1 ? 'Write the track to the disc' : 'Write the tracks to the disc', col: 'Written', rows: rows.map((x, i) => i), rate: 'write.' + writeAs, stall: 6, writing: true },
-      { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+      { key: 'finish', title: 'Finish off the disc', est: finishEst(), stall: 2 }]);
     openFloat(head, board.el, board.stallBox, headNote);
   }
   if (spatial) {
@@ -8271,8 +8406,8 @@ async function startAdd(paths, meta, opts) {                                  //
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
       { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? spatial.up.mode + ' Build' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
       { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Stereo', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
-      { key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
-      { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+      { key: 'store', title: appSettings.skipWriteCheck ? 'Storing the spatial audio' : 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
+      { key: 'finish', title: 'Finish off the disc', est: finishEst(), stall: 2 }]);
     // Until the writing starts the job can be paused or cancelled: nothing has touched the disc yet.
     const hold = jbHold(board, voice, on => api().spatial_pause(on), () => api().spatial_cancel());
     openFloat(head, board.el, board.stallBox, headNote, hold.actions);
@@ -8315,7 +8450,7 @@ async function startAdd(paths, meta, opts) {                                  //
   if (spToken) {                                                                  // the tracks are on the disc: now the hidden spatial files, linked to them
     uploading = true;
     head.textContent = 'Storing the spatial audio…'; headNote.className = 'notice';
-    headNote.textContent = 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
+    headNote.textContent = appSettings.skipWriteCheck ? 'Each spatial copy is written to the disc. Please leave the recorder connected.' : 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
     board.begin('store', 'Starting…', 'spdisc');
     const storing = jbStoring(board, i => spPos[i]);
     window.onSpatialProgress = m => {
@@ -8341,7 +8476,7 @@ async function startAdd(paths, meta, opts) {                                  //
       }
       if (wantArt) {                                                            // the album art, found online like the "missing details" window does (MusicBrainz, then Discogs)
         voice.note('The disc is written. Looking for the album art.');
-        if (board) board.begin('finish', 'Looking for the album art…');
+        if (board) board.frac('finish', 0.08, 'Looking for the album art…');
         else openFloat(el('h2', { textContent: 'Looking for the album art…' }), el('div', { className: 'notice', textContent: 'Searching MusicBrainz and Discogs for this album. Do not unplug the recorder.' }));
         try {
           await load();                                                         // the app needs the new track list to match the album
@@ -8365,11 +8500,16 @@ async function startAdd(paths, meta, opts) {                                  //
     uploading = true;
     try {
       voice.note(wantArt ? 'Looking up the Wikipedia and Discogs links.' : 'The disc is written. Looking up the Wikipedia and Discogs links.');
-      if (board) board.begin('finish', 'Looking up the Wikipedia and Discogs links…');
+      if (board) board.frac('finish', 0.16, 'Looking up the Wikipedia and Discogs links…');
       else openFloat(el('h2', { textContent: 'Looking up Wikipedia and Discogs…' }), el('div', { className: 'notice', textContent: 'Do not unplug the recorder.' }));
       await load(); wiki = await wikiAuto();
     } catch (e) { /* the tracks are on the disc; the link can be found later */ } finally { uploading = false; }
   }
+  let links = [];                                                               // what the summary says about Wikipedia and Discogs
+  try { links = await linkLines(before); } catch (e) { links = wiki ? [{ text: wiki }] : []; }
+  let extras = [];                                                              // lyrics and YouTube videos of the new tracks
+  uploading = true;
+  try { extras = await autoExtras(before, voice, (f, text) => { if (board) board.frac('finish', FIN_LOOKUPS + (1 - FIN_LOOKUPS) * f, text); }); } catch (e) { /* they can be found later */ } finally { uploading = false; }
   if (board) { board.done('finish'); board.stop(); }
   voice.done(r.result.added, !!(gn && gn.warn) || nameWarn || /Spatial audio:|could not/.test(spNote));
   try { await load(); } catch (e) { /* the summary does without the new picture */ }
@@ -8384,7 +8524,7 @@ async function startAdd(paths, meta, opts) {                                  //
       gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
       { text: named, kind: nameWarn ? 'warn' : 'ok' },
       { text: art, kind: /No matching album/.test(art) ? 'info' : /Album art:|Album picture:|failed|could not/.test(art) ? 'warn' : 'ok' },
-      { text: wiki }],
+      ...links, ...extras],
     tracks: rows.map(x => nameOf(x)), onClose: () => { closeSheet(); scan(); } });
 }
 
@@ -8574,8 +8714,8 @@ async function runRip(p) {
     { key: 'read', title: 'Read the CD', col: 'Read', rows: all, rate: 'read.cd', stall: 6 },
     ...(sur ? [{ key: 'prep', title: 'Make the surround versions', col: sur.mode + ' Build', rows: all, rate: 'prep.' + (sur.method === 'smart' ? 'smart2' : sur.method), stall: 6 }] : []),
     { key: 'write', title: 'Write the ' + (sur ? 'stereo ' : '') + (n === 1 ? 'track' : 'tracks') + ' to the disc', col: sur ? 'Stereo' : 'Written', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
-    ...(sur ? [{ key: 'store', title: 'Store and check the spatial audio', col: 'Spatial', rows: all, rate: 'store.' + (sur.codec === 'lossless' ? 'lossless' : 'opus.' + (sur.quality || 'medium')), stall: 10, writing: true }] : []),
-    { key: 'finish', title: 'Finish off the disc', est: 30, stall: 2 }]);
+    ...(sur ? [{ key: 'store', title: appSettings.skipWriteCheck ? 'Storing the spatial audio' : 'Store and check the spatial audio', col: 'Spatial', rows: all, rate: 'store.' + (sur.codec === 'lossless' ? 'lossless' : 'opus.' + (sur.quality || 'medium')), stall: 10, writing: true }] : []),
+    { key: 'finish', title: 'Finish off the disc', est: finishEst(), stall: 2 }]);
   const head = el('h2', { textContent: 'Ripping the CD' });
   const note = el('div', { className: 'notice warn', textContent: 'Do not unplug the recorder, eject the CD or close this window until it finishes.' });
   const hold = jbHold(board, voice, on => api().cd_pause(on), () => api().cd_cancel());          // until the writing starts
@@ -8621,7 +8761,7 @@ async function runRip(p) {
   if (r.spatialToken) {                                           // the tracks are on the disc: now the hidden spatial files, linked to them
     uploading = true;
     head.textContent = 'Storing the spatial audio…'; note.className = 'notice';
-    note.textContent = 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
+    note.textContent = appSettings.skipWriteCheck ? 'Each spatial copy is written to the disc. Please leave the recorder connected.' : 'Each spatial copy is written to the disc, then read back and checked. Please leave the recorder connected.';
     board.begin('store', 'Starting…', 'spdisc');
     const storing = jbStoring(board, same);
     window.onSpatialProgress = m => {
@@ -8648,10 +8788,15 @@ async function runRip(p) {
     uploading = true;
     try {
       voice.note('The disc is written. Looking up the Wikipedia and Discogs links.');
-      board.begin('finish', 'Looking up the Wikipedia and Discogs links…');
+      board.frac('finish', 0.16, 'Looking up the Wikipedia and Discogs links…');
       await load(true); wikiNote = (await wikiAuto()).trim();
     } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
   }
+  let links = [];                                                 // what the summary says about Wikipedia and Discogs
+  try { await load(true); links = await linkLines(before); } catch (e) { links = wikiNote ? [{ text: wikiNote }] : []; }
+  let extras = [];                                                // lyrics and YouTube videos of the new tracks
+  uploading = true;
+  try { extras = await autoExtras(before, voice, (f, text) => board.frac('finish', FIN_LOOKUPS + (1 - FIN_LOOKUPS) * f, text)); } catch (e) { /* they can be found later */ } finally { uploading = false; }
   board.done('finish'); board.stop();
   const rip = r.rip || {};
   voice.done(r.added, !!((surNote && surNote.warn) || rip.bad || rip.suspect || (r.notes || []).length));
@@ -8663,7 +8808,7 @@ async function runRip(p) {
       surNote ? { text: surNote.text, kind: surNote.warn ? 'warn' : 'ok' } : null,
       gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
       ga ? { text: ga.error ? 'The CD cover could not be set as the group’s picture: ' + ga.error : 'The CD cover is now the picture of the group “' + gn.name + '”. It is kept on this PC; “Save group pictures to the disc…” (Groups tab) copies it onto the disc.', kind: ga.error ? 'warn' : 'ok' } : null,
-      { text: wikiNote },
+      ...links, ...extras,
       rip.bad || rip.suspect ? { text: (rip.bad ? rip.bad + ' sector(s) could not be read and are silent. ' : '') + (rip.suspect ? rip.suspect + ' sector(s) read differently each time and may click. ' : '') + 'The CD may be dirty or scratched; wipe it and rip it again if it matters.', kind: 'warn' }
         : rip.retries ? { text: 'The drive had to re-read ' + rip.retries + ' time(s), but every sector was confirmed.' } : null,
       ...(r.notes || []).map(n => ({ text: n, kind: 'warn' }))],
@@ -8809,6 +8954,7 @@ async function runYoto(p) {
       await load(true); wikiNote = (await wikiAuto()).trim();
     } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
   }
+  { const more = await autoExtrasSheet(before); if (more) wikiNote += (wikiNote ? ' ' : '') + more; }
   const parts = [el('h2', { textContent: 'Yoto tracks added' }), el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' copied from Yoto and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
     ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
   for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
@@ -9439,6 +9585,7 @@ async function openBandcamp(site = 'bandcamp') {
         await load(true); wikiNote = (await wikiAuto()).trim();
       } catch (e) { /* the tracks are on the disc; the links can be found later */ } finally { uploading = false; }
     }
+    if (!isRadio) { const more = await autoExtrasSheet(before); if (more) wikiNote += (wikiNote ? ' ' : '') + more; }
     const parts = [el('h2', { textContent: 'Tracks added' }), el('div', { className: 'notice', textContent: r.added + (r.added === 1 ? ' track' : ' tracks') + ' recorded from ' + NM + ' and added to the disc.' + (wikiNote ? ' ' + wikiNote : '') }),
       ...(gn ? [el('div', { className: 'notice' + (gn.warn ? ' warn' : ''), textContent: gn.text })] : [])];
     for (const n of r.notes || []) parts.push(el('div', { className: 'notice warn', textContent: n }));
@@ -11896,9 +12043,22 @@ $('copiesBtn').addEventListener('click', async () => {
   let r = await api().saved_list();
   const out = el('div', {}), total = el('div', { className: 'sub' }), ticked = new Set(), open = new Set();
   const remove = el('button', { className: 'primary', textContent: 'Remove ticked' });
-  const count = () => { remove.disabled = !ticked.size; };
+  // everything at once, except copies that may be the only one there is (and an unfinished clone): those are ticked by hand
+  const everything = () => r.sections.flatMap(s => s.items).filter(i => i.removable && !i.keep && !i.warn && !i.id.startsWith('clone:'));
+  const tickAll = el('button', { onclick: () => { const all = everything().every(i => ticked.has(i.id)); everything().forEach(i => all ? ticked.delete(i.id) : ticked.add(i.id)); render(); } });
+  const leftOut = el('div', { className: 'meta', textContent: 'Tick all leaves out copies that may still be needed (an unfinished clone, conversion or split). Tick those yourself.' });
+  let folderBoxes = [];                                          // one on each folder line: ticks the whole folder without opening it
+  const count = () => {
+    folderBoxes.forEach(f => f());
+    remove.disabled = !ticked.size;
+    const some = everything();
+    tickAll.textContent = some.length && some.every(i => ticked.has(i.id)) ? 'Untick all' : 'Tick all';
+    tickAll.style.display = some.length ? '' : 'none';
+    leftOut.style.display = r.sections.some(s => s.items.some(i => i.removable && !i.keep && (i.warn || i.id.startsWith('clone:')))) ? '' : 'none';
+  };
   const render = () => {
     out.textContent = '';
+    folderBoxes = [];
     total.textContent = r.sections.length ? 'In all: ' + fmtSize(r.bytes) : 'Nothing is saved on this computer.';
     for (const s of r.sections) {
       const body = el('div', { style: 'padding:4px 0 8px' }), free = s.items.filter(i => i.removable && !i.keep);
@@ -11916,7 +12076,10 @@ $('copiesBtn').addEventListener('click', async () => {
           el('div', {}, el('div', { textContent: i.name }), el('div', { className: 'meta', textContent: [i.detail, i.date].filter(Boolean).join(' · ') })),
           el('span', { className: 'meta', textContent: fmtSize(i.size) }), keep));
       }
-      const d = el('details', { open: open.has(s.title) }, el('summary', { style: 'cursor:pointer;padding:6px 0' }, el('b', { textContent: s.title }),
+      const whole = el('input', { type: 'checkbox', disabled: !free.length, title: 'Tick everything in this folder', style: 'width:auto;margin:0 8px 0 4px;vertical-align:middle',
+        onclick: e => e.stopPropagation(), onchange: () => { free.forEach(i => whole.checked ? ticked.add(i.id) : ticked.delete(i.id)); render(); } });
+      folderBoxes.push(() => { const n = free.filter(i => ticked.has(i.id)).length; whole.checked = !!n && n === free.length; whole.indeterminate = !!n && n < free.length; });
+      const d = el('details', { open: open.has(s.title) }, el('summary', { style: 'cursor:pointer;padding:6px 0' }, whole, el('b', { textContent: s.title }),
         el('span', { className: 'meta', textContent: '  ' + fmtSize(s.size) })), body);
       d.addEventListener('toggle', () => { d.open ? open.add(s.title) : open.delete(s.title); });
       out.append(d);
@@ -11935,7 +12098,7 @@ $('copiesBtn').addEventListener('click', async () => {
   render();
   openSheet(el('h2', { textContent: 'PC Cleanup' }),
     el('div', { className: 'sub', textContent: 'What this program keeps on this computer. Tick items to remove them, or tick Keep so that automatic clean-ups leave them alone.' }),
-    helpLink('saved'), total, out, el('div', { className: 'row' }, remove, el('button', { textContent: 'Close', onclick: closeSheet })));
+    helpLink('saved'), total, el('div', { className: 'row', style: 'justify-content:flex-start;gap:8px;margin:6px 0' }, tickAll), leftOut, out, el('div', { className: 'row' }, remove, el('button', { textContent: 'Close', onclick: closeSheet })));
   floatSheet(true);
 });
 

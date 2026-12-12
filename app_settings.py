@@ -10,6 +10,8 @@ from mdm_paths import USER_DIR
 SETTINGS_FILE = os.path.join(USER_DIR, 'app-settings.json')
 DEFAULTS = {
     'autoWiki': True,                    # after tracks are added or named, the albums that have no Wikipedia link yet are looked up (album and artist names are sent)
+    'autoLyrics': True,                  # after tracks are written to a disc, the lyrics of the new tracks are looked up (artist, title, album and length are sent)
+    'autoVideo': True,                   # after tracks are written to a disc, a YouTube video of each new track is looked up (artist and title are sent); only certain matches are kept
     'autoLookupCommercial': True,        # a pre-recorded (commercial) standard disc is looked up online by itself when it is inserted
     'askConvert': True,                  # a standard disc with audio in a Hi-MD-capable recorder shows the "can be converted to Hi-MD" note under the Recorder card
     'askLpToSp': True,                   # a standard disc with LP2 / LP4 tracks shows the "convert to SP" note under the Recorder card
@@ -33,6 +35,7 @@ DEFAULTS = {
     'keepCastCopies': True,              # what is read from the disc for casting (spatial files, the album video for a Google TV) is kept on this PC between runs so the next play starts quickly; off: deleted on exit
     'castCopiesStartup': True,           # when the program starts and copies are saved, a reminder shows how much space they use and offers to delete them (this switches it off)
     'castCopiesAsk': 'ask',              # when a cast is stopped: 'ask' whether to keep this disc's saved copy, or always 'keep' / 'delete' it
+    'tvSoundbar': '',                    # the name of a Sonos room (the soundbar behind a Google TV): while casting to a TV the volume slider drives that room directly, which answers at once; empty: the TV's own volume (it passes every step on to the soundbar, slowly)
     'askMissing': True,                  # a disc with details missing (artist, album, picture, lyrics) shows the "missing some details" prompt
 }
 
@@ -57,7 +60,10 @@ class AppSettingsMixin:
                 saved = json.load(f)
             if isinstance(saved, dict):
                 for k in DEFAULTS:
-                    if isinstance(DEFAULTS[k], str):
+                    if k == 'tvSoundbar':
+                        if isinstance(saved.get(k), str) and len(saved[k]) <= 80:
+                            out[k] = saved[k]
+                    elif isinstance(DEFAULTS[k], str):
                         if saved.get(k) in _choices(k):
                             out[k] = saved[k]
                     elif isinstance(saved.get(k), bool):
@@ -76,7 +82,11 @@ class AppSettingsMixin:
         if key not in DEFAULTS:
             return {'error': 'Unknown setting.'}
         cur = self._app_settings_read()
-        if isinstance(DEFAULTS[key], str):
+        if key == 'tvSoundbar':
+            if not isinstance(value, str) or len(value) > 80:
+                return {'error': 'That is not a room name.'}
+            cur[key] = value
+        elif isinstance(DEFAULTS[key], str):
             if value not in _choices(key):
                 return {'error': 'That is not one of the choices.'}
             cur[key] = value

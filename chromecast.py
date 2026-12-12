@@ -164,6 +164,35 @@ _vol_lock = threading.Lock()          # one volume change at a time
 _vol_conns = {}                       # ip -> (connection, time last used): kept briefly for the volume slider
 
 
+_vol_keeper = [None]
+
+
+def _start_vol_keeper():
+    """Keeps the volume connections alive: the TV pings every few seconds and drops a connection that does not answer, which made the first step after a
+    short pause (and the first step after every new track) open a fresh connection and arrive late. Each connection is answered every second and let go after a minute unused."""
+    if _vol_keeper[0] is not None:
+        return
+    def run():
+        while True:
+            time.sleep(1.0)
+            with _vol_lock:
+                for ip, (c, used) in list(_vol_conns.items()):
+                    try:
+                        if time.time() - used > 60:
+                            raise OSError('unused')
+                        while select.select([c.sock], [], [], 0)[0] or c.sock.pending():
+                            c.recv()
+                    except (CastError, OSError, ValueError):
+                        _vol_conns.pop(ip, None)
+                        try:
+                            c.close()
+                        except OSError:
+                            pass
+    _vol_keeper[0] = threading.Thread(target=run, daemon=True)
+    _vol_keeper[0].start()
+
+
+
 # ---- one device ------------------------------------------------------------------------------------------------------------------------------
 class Device:
     def __init__(self, ip):
@@ -295,6 +324,15 @@ class Device:
         finally:
             c.close()
 
+    def volume_status(self):
+        """(level 0-100, muted) as the device reports it."""
+        c = self._open()
+        try:
+            vol = (c.ask(NS_RECV, 'receiver-0', {'type': 'GET_STATUS'}).get('status') or {}).get('volume') or {}
+            return int(round(float(vol.get('level', 0)) * 100)), bool(vol.get('muted'))
+        finally:
+            c.close()
+
     def set_volume(self, value):
         """Sets the volume (0-100). The TV applies it within about 50 ms but only acknowledges it after about a second, so the command is sent
         without waiting for that reply, and the connection is kept for a few seconds and reused: dragging a slider then follows at once instead
@@ -303,7 +341,8 @@ class Device:
         with _vol_lock:
             for attempt in (0, 1):
                 entry = _vol_conns.pop(self.ip, None)
-                c = entry[0] if entry and time.time() - entry[1] < 4 else None      # an older one may have been dropped by the TV
+                c = entry[0] if entry and time.time() - entry[1] < 60 else None      # the keeper below answers the TV's pings, so the connection stays alive between steps
+                _start_vol_keeper()
                 if entry and c is None:
                     entry[0].close()
                 try:
@@ -312,7 +351,8 @@ class Device:
                     else:
                         while select.select([c.sock], [], [], 0)[0] or c.sock.pending():    # read what the TV sent meanwhile (acknowledgements, heartbeat pings)
                             c.recv()
-                    c.send(NS_RECV, 'receiver-0', {'type': 'SET_VOLUME', 'volume': {'level': level}, 'requestId': 0})
+                    vol = {'level': level, 'muted': False} if level > 0 else {'level': level}      # a TV that was turned to 0 can stay muted when the level comes back up
+                    c.send(NS_RECV, 'receiver-0', {'type': 'SET_VOLUME', 'volume': vol, 'requestId': 0})
                     _vol_conns[self.ip] = (c, time.time())
                     return
                 except (CastError, OSError):

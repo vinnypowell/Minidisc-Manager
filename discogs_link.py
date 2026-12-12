@@ -25,6 +25,14 @@ LINK = re.compile(r'https://(www\.)?discogs\.com/(master|release|search|[a-z\-]+
 GOOD_TYPES = ('album', 'ep', 'single')
 
 
+def _mb_trouble(exc):
+    """What to tell the user when the MusicBrainz look-up (which knows the Discogs pages) fails: a busy server is not a broken connection."""
+    code = getattr(exc, 'code', 0) or 0
+    if code in (429, 502, 503, 504):
+        return 'MusicBrainz (which knows the Discogs pages) is busy or not answering right now (error %d). That is on their side; try again in a few minutes.' % code
+    return 'MusicBrainz (which knows the Discogs pages) could not be reached. Check the internet connection and try again.'
+
+
 def link_ok(url):
     """A link that may be opened: a Discogs page. Links also come from files on discs, which may be anyone's."""
     url = str(url or '').strip()
@@ -296,7 +304,7 @@ class DiscogsMixin:
                 url, is_search = find(artist, name)
             except OSError as exc:
                 self.log('discogs search failed: %s' % exc)
-                trouble = 'MusicBrainz (which knows the Discogs pages) could not be reached. Check the internet connection and try again.'
+                trouble = _mb_trouble(exc)
                 break
             self._dg_remember(artist, name, url, search=is_search)
             found += 1
@@ -468,7 +476,7 @@ class DiscogsMixin:
                 url, is_search = find_song(artist, name)
             except OSError as exc:
                 self.log('discogs track search failed: %s' % exc)
-                trouble = 'MusicBrainz (which knows the Discogs pages) could not be reached. Check the internet connection and try again.'
+                trouble = _mb_trouble(exc)
                 break
             self._dgs_remember(artist, name, url, search=is_search)
             found += 1

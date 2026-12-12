@@ -804,7 +804,52 @@ class CastMixin:
             self._cast_last = None
         return False
 
+    def _volcheck(self, ip, sent):
+        """Diagnostic for the TV volume: 2 s after the last step, writes to the log what was sent and what the TV says its volume and mute are."""
+        t = getattr(self, '_volchk', None)
+        if t is not None:
+            t.cancel()
+        def look():
+            try:
+                got = chromecast.Device(ip).volume_status()
+                self.log('volume: sent %d, the TV reports %s (%s)' % (round(float(sent)), got[0], 'muted' if got[1] else 'not muted'))
+            except Exception as exc:
+                self.log('volume: read-back failed (%s)' % exc)
+        self._volchk = threading.Timer(2.0, look)
+        self._volchk.daemon = True
+        self._volchk.start()
+
+    def _soundbar_ip(self):
+        """The IP of the Sonos room chosen in Settings as the soundbar behind the TV (None when none is chosen or it is not found)."""
+        name = (self._app_setting('tvSoundbar') or '').strip().lower()
+        if not name:
+            return None
+        cache = getattr(self, '_bar_cache', None)
+        if cache and cache[0] == name:
+            return cache[1]
+        try:
+            rooms = sonos.rooms(self._remembered_speakers() or sonos.discover())
+        except (sonos.SonosError, OSError):
+            return None
+        for r in rooms:
+            if r['name'].strip().lower() == name:
+                self._bar_cache = (name, r['ip'])
+                return r['ip']
+        return None
+
     def cast_volume(self, ip, value=None):
+        if self._is_cast_device(ip):                                  # a TV with a soundbar chosen in Settings: the soundbar takes the volume directly (the TV passes each step on slowly)
+            bar = self._soundbar_ip()
+            if bar:
+                try:
+                    sp = sonos.Speaker(bar)
+                    if value is None:
+                        return {'volume': sp.volume()}
+                    sp.set_volume(value)
+                    return {'volume': max(0, min(100, int(round(float(value)))))}
+                except (sonos.SonosError, OSError) as exc:
+                    self.log('volume: the soundbar did not answer (%s); using the TV volume' % exc)
+                    self._bar_cache = None
         try:
             sp = chromecast.Device(ip) if self._is_cast_device(ip) else sonos.Speaker(ip)
             if value is not None:
@@ -812,6 +857,8 @@ class CastMixin:
                 sp.set_volume(value)
                 if time.time() - t0 > 0.25:
                     self.log('volume: one step took %.2fs (%s)' % (time.time() - t0, ip))      # a new connection to the TV; steps on a kept connection take milliseconds
+                if chromecast.Device is type(sp):
+                    self._volcheck(ip, value)
                 return {'volume': max(0, min(100, int(round(float(value)))))}      # no read-back: it cost a second round trip per step
             return {'volume': sp.volume()}
         except (sonos.SonosError, chromecast.CastError, OSError) as exc:

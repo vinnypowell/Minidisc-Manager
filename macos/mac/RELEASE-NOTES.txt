@@ -1,3 +1,12 @@
+MiniDisc Manager for Mac - version 0.66.2
+====================================================================
+
+* Surround from stereo sounds more balanced: instruments in the rear speakers no longer overpower the lead vocal, and the backing vocals are split more cleanly.
+* Re-make a track's surround version from its stereo file (Spatial audio window).
+* Casting to a TV with a Sonos soundbar: the volume slider can drive the soundbar directly (Settings).
+* Lyrics and YouTube videos are looked up after writing (can be switched off), and shown in the "All done" window.
+* PC Cleanup has Tick all. Long track names no longer cut off the progress figures. Quieter background under the spoken prompts.
+
 MiniDisc Manager for Mac - version 0.66.1
 ====================================================================
 

@@ -206,6 +206,10 @@ K_CHUNK = K_HOP * (K_T - 1)
 BACKING_MAX = RATE * 60 * 12                                          # a longer file is placed without this step (it needs a lot of memory)
 
 
+BACKING_SPLIT = 'subtract'                                            # 'subtract' (cleaner, tried by ear against 'mask') or 'mask'
+SWELL_ATTACK, SWELL_RELEASE = 0.6, 1.8                                # seconds: how fast the rear speakers open in an instrumental passage and close when the voice comes back
+
+
 def _stft(x, nfft):                                                   # (2, n) -> (2, bins, frames), hop 1024, centred
     win = np.hanning(nfft + 1)[:-1].astype(np.float32)
     x = np.pad(x.astype(np.float32), ((0, 0), (nfft // 2, nfft // 2)), mode='reflect')
@@ -270,7 +274,10 @@ def backing_voices(mix, vocals, progress, cancel):
         rest[:, start:start + gen] = _istft(full, K_FFT, K_CHUNK)[:, trim:-trim]
         if progress:
             progress('backing', 0.30 + 0.62 * (i + 1) / len(starts))
-    return _share(vocals, mix - rest[:, :n] * 1.065)
+    lead = mix - rest[:, :n] * 1.065                                  # the model's estimate of the lead voice
+    if BACKING_SPLIT == 'mask':
+        return _share(vocals, lead)                                   # the older way: a soft mask in long windows (it smears: the backing voices sound robotic and echoey)
+    return (vocals - lead).astype(np.float32)                         # the backing voices are what is left of the vocals when the lead is taken away: no mask, so nothing is smeared
 
 
 def backing_presence(vocals, backing):
@@ -280,6 +287,19 @@ def backing_presence(vocals, backing):
     x = np.clip((ks - v + 10.0) / 5.0, 0, 1) * np.clip((ks + 42.0) / 6.0, 0, 1)
     x = mavg(x, 30)                                                   # a lone blip does not count
     return idx, smoothstep(np.clip(smooth_ar(x, 0.5, 1.5), 0, 1))
+
+
+GUARD_FINE, GUARD_BAD, GUARD_GAP_LO, GUARD_GAP_HI = 3.0, -6.0, -1.0, 3.0      # how far (dB) the rear instruments may be over the lead voice: well balanced track ... badly balanced track
+GUARD_CEILING, GUARD_KNEE, GUARD_MOST = 3.5, 4.0, 12.0                         # instruments in the surround speakers vs the front pair as heard (dB); softness of the start; most that is ever taken off
+GUARD_ATTACK, GUARD_RELEASE = 0.6, 2.5                                         # seconds: how fast the instruments are taken down / let back up (slow enough that notes are not pumped)
+CEIL_ATTACK, CEIL_RELEASE = 0.6, 2.5
+def _knee(x, w):                                                   # 0 well under the threshold, a smooth start around it, then 1:1
+    return np.where(x <= -w / 2, 0.0, np.where(x >= w / 2, x, (x + w / 2) ** 2 / (2 * w)))
+def _weigh(x):                                                     # A-weighting: how loud it SOUNDS rather than how much energy it has (the front is bass heavy, the rears bright)
+    f = np.fft.rfftfreq(len(x), 1 / RATE); f[0] = 1; f2 = f ** 2
+    a = (12194 ** 2 * f2 ** 2) / ((f2 + 20.6 ** 2) * np.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2)) * 10 ** (2.0 / 20)
+    return np.fft.irfft(np.fft.rfft(x.astype(np.float64)) * a, len(x)).astype(np.float32)
+
 
 
 class Mix:
@@ -344,7 +364,7 @@ class Mix:
         x = np.maximum(s, 0.8 * np.interp(i1, i2, g))
         di, dx = self.driver
         x = 0.75 * np.interp(i1, di, dx) + 0.25 * x
-        r = curve(i1, smoothstep(smooth_ar(x, 0.6, 1.8)), n)
+        r = curve(i1, smoothstep(smooth_ar(x, SWELL_ATTACK, SWELL_RELEASE)), n)
         if self.plain:
             r = r * 0
         dO = delay(O[0], 23), delay(O[1], 29)                         # a decorrelated copy of the band for the rears
@@ -373,29 +393,66 @@ class Mix:
         FL, FR = FL + 0.35 * P[0], FR + 0.35 * P[1]
         SL, SR = SL + 1.2 * P[0], SR + 1.2 * P[1]
         BL, BR = BL + 0.3 * P[0], BR + 0.3 * P[1]
+        kp = np.zeros((8, n), np.float32)                             # the part of the rear channels that is the backing voices (never turned down later)
         if self.K is not None:                                        # the backing voices: mostly behind and at the sides, a little in front
             K, (wl, wr) = self.K, self.wide
             FL, FR = FL + 0.25 * K[0] + 0.4 * wl, FR + 0.25 * K[1] + 0.4 * wr
-            BL, BR = BL + 1.2 * K[0], BR + 1.2 * K[1]
-            SL, SR = SL + 1.0 * K[0], SR + 1.0 * K[1]
-        return np.stack([FL, FR, FC, LFE, BL, BR, SL, SR]).astype(np.float32)
+            kp[4], kp[5], kp[6], kp[7] = 1.2 * K[0], 1.2 * K[1], 1.0 * K[0], 1.0 * K[1]
+            BL, BR = BL + kp[4], BR + kp[5]
+            SL, SR = SL + kp[6], SR + kp[7]
+        return np.stack([FL, FR, FC, LFE, BL, BR, SL, SR]).astype(np.float32), kp
 
     def final(self):
-        ch = self.build()
+        """The eight channels, levelled like a real 5.1 mix, then kept from overpowering the lead vocal (see the notes at GUARD_* below)."""
+        ch, kp = self.build()
+        raw = ch.copy()
         front = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
         self.plain = True
         try:
-            ref = self.build()
+            ref, _ = self.build()
         finally:
             self.plain = False
         for i, tgt in ((4, -6.0), (5, -6.0), (6, -9.0), (7, -9.0), (3, -12.0)):   # levels from a real 5.1 mix: rears about 6 dB, sides 9 dB, bass channel 12 dB under the front pair
             g = 10 ** ((front + tgt - rmsdb(ch[i])) / 20)
             ch[i] *= g
             ref[i] *= g
+            kp[i] *= g
         idx, pc = env_db(np.sqrt((ch ** 2).sum(0)), 1.0)
         _, pr = env_db(np.sqrt((ref ** 2).sum(0)), 1.0)
         d = smooth_ar(np.clip(pc - pr, -12, 12), 0.4, 1.5)             # steady loudness: undo the level changes the takeover itself causes
-        return ch * (10 ** (curve(idx, -np.clip(d, -8, 8), ch.shape[1]) / 20))[None, :]
+        dc = (10 ** (curve(idx, -np.clip(d, -8, 8), ch.shape[1]) / 20))[None, :]
+        ch = ch * dc
+        kp = kp * dc
+        return self._guard(ch, kp, raw)
+
+    def _guard(self, ch, kp, raw):
+        """Lowers only the INSTRUMENTS in the rear speakers (never the backing voices, never the front): (1) while the lead sings, the instruments behind
+        may not exceed the lead voice by more than G dB, and G tightens with how badly THIS track's rears overpower its voice (+3 dB for a well balanced
+        track down to -6 dB for a bad one); (2) as heard (A-weighted) the instruments in the four surround speakers never sound more than GUARD_CEILING dB louder than the
+        front pair. The backing voices are a separate group: never lowered, and their level never changes what is done to the instruments. Both have a soft knee, so a well balanced track changes by only about 1 dB and a harsh one a good deal more."""
+        n = ch.shape[1]
+        non = ch[4:8] - kp[4:8]
+        keep = kp[4:8]
+        gi, centre_now = env_db(ch[2], 0.4)
+        _, centre_raw = env_db(raw[2], 0.4)
+        _, voice = env_db(1.1 * self.Vm, 0.4)
+        voice = voice + (centre_now - centre_raw)
+        _, rear = env_db(np.sqrt((non ** 2).sum(0)), 0.4)
+        singing = smoothstep(np.clip((voice - (np.percentile(voice, 70) - 14.0)) / 6.0, 0, 1))
+        sing = singing > 0.5
+        gap0 = float(np.median((rear - voice)[sing])) if sing.any() else -99.0
+        G = GUARD_FINE - (GUARD_FINE - GUARD_BAD) * float(np.clip((gap0 - GUARD_GAP_LO) / (GUARD_GAP_HI - GUARD_GAP_LO), 0, 1))
+        cut = smooth_ar(np.minimum(_knee(rear - (voice + G), GUARD_KNEE), GUARD_MOST) * singing, GUARD_ATTACK, GUARD_RELEASE)
+        non = non * (10 ** (-curve(gi, cut, n) / 20))[None, :]
+        wf = np.sqrt(_weigh(ch[0]) ** 2 + _weigh(ch[1]) ** 2)
+        ws = np.sqrt(sum(_weigh(non[i]) ** 2 for i in range(4)))        # the instruments on their own: the backing voices never change how loud the instruments are, nor the other way round
+        ci, fe = env_db(wf, 0.5)
+        _, sx = env_db(ws, 0.5)
+        over = smooth_ar(np.minimum(_knee(sx - (fe + GUARD_CEILING), GUARD_KNEE), GUARD_MOST), CEIL_ATTACK, CEIL_RELEASE)
+        non = non * (10 ** (-curve(ci, over, n) / 20))[None, :]
+        out = ch.copy()
+        out[4:8] = non + keep
+        return out
 
 
 def follow_dynamics(ch, src):

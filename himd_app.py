@@ -78,7 +78,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.66.1'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.66.2'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -608,6 +608,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
             self._sp_cast_procs = self._sp_cast_procs | {proc}
         result, error, other, at = None, None, [], {}
         last, stuck = [time.time()], []
+        trace, began = {}, time.time()                  # for an upload: when each kind of progress message came, to see where a write really spends its time
         if idle_timeout:
             def watchdog():
                 while proc.poll() is None:
@@ -631,6 +632,12 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                 diag_log.note('#%d %s' % (number, msg.get('text')))
                 continue
             if 'event' in msg:
+                if cmd == 'upload' and msg.get('event') in ('progress', 'encoding', 'encodeProgress'):
+                    now = time.time()
+                    k = (msg.get('file'), msg.get('phase') if msg.get('event') == 'progress' else msg.get('event'))
+                    e = trace.setdefault(k, [now, now, 0, None])
+                    e[1] = now; e[2] += 1
+                    e[3] = '%s of %s' % (msg.get('done'), msg.get('total')) if msg.get('event') == 'progress' else msg.get('frac')
                 at.update({k: msg[k] for k in ('file', 'name', 'format', 'phase') if msg.get(k) not in (None, '')})      # where a failure happened
                 if msg.get('event') == 'timing':          # per-track NetMD transfer times, for finding where adding tracks spends its time
                     self.log('NetMD timing: "%s" (%ss of audio, %s KB): PC work before %.1fs, recorder ready %.1fs, sending %.1fs, finishing (table of contents) %.1fs, total %.1fs' % (
@@ -642,6 +649,9 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
             elif 'error' in msg:
                 error = msg['error']
         proc.wait()
+        if trace:
+            self.log('Upload progress messages: ' + '; '.join('file %s %s: %d messages, first at %.0f s, last at %.0f s (%s)' % (
+                (k[0] + 1 if isinstance(k[0], int) else k[0]), k[1], v[2], v[0] - began, v[1] - began, v[3]) for k, v in sorted(trace.items(), key=lambda kv: kv[1][0])) + '; helper finished at %.0f s' % (time.time() - began))
         self._sp_cast_procs = self._sp_cast_procs - {proc}
         diag_log.end(number, 'stuck, ended by the app' if stuck and result is None else 'error: %s' % error if error else
                      'done' if result is not None else 'no result (exit %s) %s' % (proc.returncode, ' '.join(other[-5:])))
