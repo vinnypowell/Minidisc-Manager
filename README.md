@@ -2,7 +2,21 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.67.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.68.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.68.0: bass in Supernova, and better pop-out lyrics
+
+**Supernova**
+
+- **The bass has its own channel**, in orange at the back of the stage: a beam, a pillar of light and sparks, with a glow on the floor and stronger rings.
+- Speakers are named in full (Front Left, Side Right and so on), and the stage sways more slowly.
+
+**Lyrics in the Pop Out window**
+
+- Long lines are **no longer cut off** when they light up.
+- The text **grows and shrinks** with the window.
+- The lit line **follows the Visualiser's colour** (rainbow, fire, ice and the others).
+- **Drag the divider** to make the lyrics wider or narrower; double-click it for the usual width.
 
 ## New in 0.67.0: Supernova
 

@@ -17,7 +17,12 @@
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px system-ui, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
   #app { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; }
   .tools { flex: none; }
-  #cols { flex: 1 1 0; min-height: 0; display: flex; gap: 12px; }
+  #cols { flex: 1 1 0; min-height: 0; display: flex; }
+  /* the divider between the two sides: drag it left or right, double-click for the usual widths */
+  #split { flex: none; width: 12px; position: relative; cursor: col-resize; touch-action: none; }
+  #split[hidden] { display: none; }
+  #split::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 56px; margin-top: -28px; border-radius: 2px; background: var(--line); }
+  #split:hover::after, #split.drag::after { background: var(--accent); }
   #left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .deck, .np { flex: none; }
   .tools { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -37,17 +42,25 @@
   #idle[hidden] { display: none; }
 
   /* the lyrics of the track that is playing, in a column on the right (the current line is lit and kept in the middle) */
-  #lyrBox { flex: 0 0 38%; min-width: 220px; max-width: 560px; display: flex; flex-direction: column; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+  #lyrBox { flex: 0 0 38%; min-width: 220px; max-width: 560px; container-type: inline-size; display: flex; flex-direction: column; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
   #lyrBox[hidden] { display: none; }
   #lyrSrc { color: var(--muted); font-size: 11px; margin-bottom: 2px; }
   #lyrSrc:empty { display: none; }
-  #lyrLines { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; text-align: center; padding: 24px 0; scrollbar-width: none; }
+  #lyrLines { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; text-align: center; padding: 24px 0; scrollbar-width: none; }
   #lyrLines::-webkit-scrollbar { display: none; }                         /* the lyrics follow the song by themselves; the wheel still scrolls them, but no bar is drawn */
-  #lyrLines div { padding: 3px 8px; font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--muted); transition: color .2s, transform .2s, opacity .2s; }
+  #lyrLines div { padding: 3px 6.5%; overflow-wrap: anywhere; font-size: clamp(12px, min(5cqi, 4.5vh), 28px); font-weight: 600; line-height: 1.4; color: var(--muted); transition: color .2s, transform .2s, opacity .2s; }
   #lyrLines div.past { opacity: .6; }
-  #lyrLines div.cur { color: var(--accent); transform: scale(1.12); opacity: 1; }
+  #lyrLines div.cur { color: var(--accent); transform: scale(1.12); opacity: 1; margin: .35em 0; }
+  /* the lit line follows the Visualiser's Colour choice (with the accent colour it stays as above) */
+  #lyrBox[data-col="white"] #lyrLines div.cur { color: #eceff4; }
+  #lyrBox[data-col="oled"] #lyrLines div.cur { color: #3fa2ff; }
+  #lyrBox:is([data-col="rainbow"], [data-col="fire"], [data-col="ice"], [data-col="classic"]) #lyrLines div.cur { color: transparent; background: var(--lit); -webkit-background-clip: text; background-clip: text; }
+  #lyrBox[data-col="rainbow"] { --lit: linear-gradient(90deg, hsl(0,85%,62%), hsl(45,85%,58%), hsl(110,85%,55%), hsl(180,85%,55%), hsl(230,85%,68%), hsl(300,85%,66%)); }
+  #lyrBox[data-col="fire"] { --lit: linear-gradient(90deg, hsl(5,95%,56%), hsl(30,95%,56%), hsl(50,95%,58%), hsl(30,95%,56%), hsl(5,95%,56%)); }
+  #lyrBox[data-col="ice"] { --lit: linear-gradient(90deg, hsl(230,85%,68%), hsl(205,85%,62%), hsl(182,85%,62%), hsl(205,85%,62%), hsl(230,85%,68%)); }
+  #lyrBox[data-col="classic"] { --lit: linear-gradient(90deg, #3ddc84 0 50%, #ffd23f 70%, #ff4b3e); }
   #lyrLines.plain { text-align: left; padding: 6px 0; }
-  #lyrLines.plain div { font-size: 14px; font-weight: 400; color: var(--text); }
+  #lyrLines.plain div { padding: 3px 8px; font-size: clamp(12px, min(4cqi, 3.6vh), 22px); font-weight: 400; color: var(--text); }
 
   /* the Track time display: the same look as the card in the main window */
   .deck { --deck-ink: var(--accent); min-width: 0; padding: 9px 12px 10px; border-radius: 12px; background: var(--screen); border: 1px solid var(--line); box-shadow: var(--screen-edge); font-variant-numeric: tabular-nums; }
@@ -142,6 +155,7 @@
     </div>
   </div>
   </div>
+  <div id="split" hidden title="Drag to change the width of the lyrics. Double-click for the usual width."></div>
   <div id="lyrBox" hidden><div id="lyrSrc"></div><div id="lyrLines"></div></div>
   </div>
 </div>
@@ -178,7 +192,7 @@
   let lyrRows = [], haveLyr = false, lyrOn = true, lastCur = -3;
   try { lyrOn = localStorage.getItem('mdm.popLyrics') !== '0'; } catch (e) { /* not kept */ }
   $('lyrOn').checked = lyrOn;
-  function showLyr() { $('lyrBox').hidden = !(ok && haveLyr && lyrOn); $('wLyr').style.display = haveLyr ? '' : 'none'; $('wLyrT').style.display = haveLyr ? '' : 'none'; }
+  function showLyr() { $('lyrBox').hidden = $('split').hidden = !(ok && haveLyr && lyrOn); $('wLyr').style.display = haveLyr ? '' : 'none'; $('wLyrT').style.display = haveLyr ? '' : 'none'; }
   // the typeface of the lyric screen ON THE TV (not of this window): the same choice as Settings > Font on the TV lyric screens; the main window saves it
   const TV_FONTS = ['Segoe UI', 'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Comic Sans MS', 'Courier New'];
   for (const f of TV_FONTS) { const o = Object.assign(document.createElement('option'), { value: f, textContent: f }); o.style.fontFamily = '"' + f + '"'; $('tvFont').append(o); }
@@ -208,6 +222,9 @@
     if (r) box.scrollTo({ top: Math.max(0, r.offsetTop - box.clientHeight / 2 + r.offsetHeight / 2), behavior: 'smooth' });          // the lit line goes to the middle
     else box.scrollTop = 0;
   }
+
+  // a new window size changes the size of the text and where the lines wrap: bring the lit line back to the middle
+  new ResizeObserver(() => { const i = lastCur; lastCur = -3; markLyric(i); }).observe($('lyrLines'));
 
   function sizeCanvas() {                                           // the canvas has the size of the stage in device pixels; the main window is told, and draws to fit
     const st = $('stage'), dpr = window.devicePixelRatio || 1;
@@ -264,6 +281,7 @@
     set('lChan', 'chan'); if (L.chanTip) $('chTog').title = L.chanTip; set('chReset', 'chReset'); set('lLyr', 'lyrics'); set('lTvl', 'tvLyrics'); set('lTvf', 'tvFont'); set('lEl', 'elapsed');
     if (L.tvLyricsTip) $('wTvl').title = L.tvLyricsTip;
     if (L.waveTip) $('wave').title = L.waveTip;
+    if (L.splitTip) $('split').title = L.splitTip;
     if (L.tvFontTip) $('wTvf').title = L.tvFontTip;
     if (L.lyrTimingTip) $('wLyrT').title = L.lyrTimingTip; set('lRem', 'remaining'); set('lLen', 'trackLength'); set('lDEl', 'discElapsed'); set('lDRem', 'discRemaining'); set('lDTot', 'discTotal');
     if (L.volume) { $('vol').title = L.volume; $('volIcon').title = L.volume; }
@@ -319,7 +337,7 @@
     if (!seeking) $('seek').value = m.seek || 0;
     $('seek').disabled = !m.ok;
     if (m.wave !== undefined) wavePeaks = m.wave;
-    if (m.viz && m.viz.color) waveCol = m.viz.color;
+    if (m.viz && m.viz.color) { waveCol = m.viz.color; $('lyrBox').dataset.col = waveCol; }
     waveDraw(m.ok ? (Number($('seek').value) || 0) / 1000 : 0, m.ok);
     $('volBox').hidden = !m.ok || m.vol === null || m.vol === undefined;
     if (!volDrag && m.vol !== null && m.vol !== undefined) $('vol').value = m.vol;
@@ -378,6 +396,25 @@
   const viz = () => post({ t: 'viz', style: $('style').value, color: $('color').value, gain: Number($('gain').value) / 100, peaks: $('peaks').checked });
   ['style', 'color'].forEach(id => $(id).addEventListener('change', viz));
   $('gain').addEventListener('input', viz); $('peaks').addEventListener('change', viz);
+
+  // the divider: the width of the lyrics side is kept as a share of the window, so it stays in proportion when the window is resized
+  let share = 0, dragging = false;
+  try { share = Number(localStorage.getItem('mdm.popSplit')) || 0; } catch (e) { /* not kept */ }
+  function splitApply() {
+    const b = $('lyrBox').style;
+    b.flexBasis = share ? (share * 100).toFixed(2) + '%' : ''; b.maxWidth = share ? 'calc(100% - 332px)' : '';        // the left side keeps at least 320 px
+  }
+  function splitKeep() { try { localStorage.setItem('mdm.popSplit', String(share)); } catch (e) { /* not kept */ } }
+  $('split').addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); dragging = true; $('split').setPointerCapture(e.pointerId); $('split').classList.add('drag'); });
+  $('split').addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const r = $('cols').getBoundingClientRect(), w = Math.max(220, Math.min(r.width - 332, r.right - e.clientX - 6));
+    share = w / r.width; splitApply();
+  });
+  const splitDone = () => { if (!dragging) return; dragging = false; $('split').classList.remove('drag'); splitKeep(); };
+  $('split').addEventListener('pointerup', splitDone); $('split').addEventListener('lostpointercapture', splitDone);
+  $('split').addEventListener('dblclick', () => { share = 0; splitApply(); splitKeep(); });
+  splitApply();
 
   // connect, and say where the window is so that the main window can open it in the same size next time
   let geom = '';

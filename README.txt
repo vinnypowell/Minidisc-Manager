@@ -851,6 +851,10 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.68.0: SUPERNOVA shows the bass: it now has its own channel in orange (beam, pillar of light and sparks) behind you, with a glow on the floor and stronger rings.
+  The speakers are named in full (Front Left, Side Right ...) and the stage sways more slowly. POP-OUT LYRICS: long lines are no longer cut off when they light up, the
+  text grows and shrinks with the window, the lit line follows the Visualiser's Colour choice, and you can drag the divider to widen or narrow the lyrics
+  (double-click it for the usual width).
 - 0.67.0: SUPERNOVA: a new Visualiser style for tracks with a spatial version. You are at the heart of a star: a beam of light and sparks bursts out to each speaker as far
   as that speaker is loud, each speaker stands as a pillar of light and the bass sends rings across the floor (the height speakers of a 7.1.4 mix are raised above the
   stage). Choose it in the Visualiser list; Pop Out gives it a window of its own. A Google TV keeps showing its own drawn displays (spectrum bars while Supernova is chosen).
