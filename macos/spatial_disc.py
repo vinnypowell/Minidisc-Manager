@@ -196,6 +196,12 @@ class SpatialMixin:
             time.sleep(2.5)
         return res
 
+    def _sp_keep(self, tracks):
+        """The index lines to carry over when it is rewritten: those a track is using (tracks as just loaded), and those of a track with its own key."""
+        used = {(t.get('spatial') or {}).get('file') for t in tracks}
+        keys = {t['key'] for t in tracks if str(t['key']).strip('0')}
+        return [dict(e) for e in self._sp_entries if str(e.get('file', '')).upper() in used or e.get('key') in keys]
+
     def _sp_write_index(self, entries):
         folder = os.path.join(SPATIAL_DIR, 'index-' + uuid.uuid4().hex[:6])
         os.makedirs(folder, exist_ok=True)
@@ -229,7 +235,7 @@ class SpatialMixin:
         for t, it in zip(new, items):
             if abs(t['seconds'] - it['seconds']) > 4:
                 return {'error': 'The new tracks on the disc do not match the files that were added (lengths differ), so no spatial files were stored.'}
-        entries = [dict(e) for e in self._sp_entries if any(t['key'] == e.get('key') for t in tracks)]
+        entries = self._sp_keep(tracks)
         names = set(self._sp_sizes or {})
         stored = 0
         for k, (t, it) in enumerate(zip(new, items)):
@@ -261,7 +267,7 @@ class SpatialMixin:
             return {'error': res.get('error') or 'Could not read the disc to link the spatial files.', 'stored': 0}
         tracks = res['disc']['tracks']
         by_number = {t['number']: t for t in tracks}
-        entries = [dict(e) for e in self._sp_entries if any(t['key'] == e.get('key') for t in tracks)]
+        entries = self._sp_keep(tracks)
         names, stored, sizes = set(self._sp_sizes or {}), 0, {}
         for k, p in enumerate(parts):
             t = by_number.get(int(p['number']))
@@ -273,7 +279,7 @@ class SpatialMixin:
                 return {'error': 'A spatial file could not be stored: %s' % r['error'], 'stored': stored}
             names.add(name)
             sizes[t['number']] = os.path.getsize(p['hms'])
-            entries.append({'key': t['key'], 'title': t['title'], 'seconds': t['seconds'], 'file': name, 'codec': p.get('codec', ''), 'channels': p.get('channels', 0),
+            entries.append({'key': t['key'], 'number': t['number'], 'title': t['title'], 'seconds': t['seconds'], 'file': name, 'codec': p.get('codec', ''), 'channels': p.get('channels', 0),
                             'layout': p.get('layout', ''), 'quality': p.get('quality', ''), 'bytes': sizes[t['number']]})
             r = self._sp_write_index(entries)
             if 'error' in r:
@@ -327,11 +333,28 @@ class SpatialMixin:
             entries = []
         self._sp_sizes, self._sp_entries = sizes, entries
         used, linked = sum(sizes.values()), set()
-        for e in entries:
-            t = next((t for t in tracks if t['key'] == e.get('key')), None) or next((t for t in tracks if t['title'] == e.get('title') and abs(t['seconds'] - int(e.get('seconds') or -99)) <= 1 and not t['spatial']), None)
-            if t is not None:
-                t['spatial'] = {'file': e['file'].upper(), 'codec': e.get('codec', ''), 'channels': e.get('channels', 0), 'layout': e.get('layout', ''), 'quality': e.get('quality', ''), 'bytes': sizes[e['file'].upper()]}
-                linked.add(e['file'].upper())
+        # A track's own key identifies it, except that MP3 tracks all carry the same blank one: those are matched by title and length, and a renamed one
+        # by length alone when only one track and one file of that length are left over.
+        def own(x):
+            return bool(str(x.get('key') or '').strip('0'))
+        def near(t, e):
+            return abs(t['seconds'] - int(e.get('seconds') or -99)) <= 1
+        def link(t, e):
+            t['spatial'] = {'file': e['file'].upper(), 'codec': e.get('codec', ''), 'channels': e.get('channels', 0), 'layout': e.get('layout', ''), 'quality': e.get('quality', ''), 'bytes': sizes[e['file'].upper()]}
+            linked.add(e['file'].upper())
+        def waiting():
+            return [e for e in entries if e['file'].upper() not in linked]
+        for test in (lambda t, e: own(t) and t['key'] == e.get('key'),
+                     lambda t, e: t['title'] == e.get('title') and near(t, e)):
+            for e in waiting():
+                fits = [t for t in tracks if not t['spatial'] and test(t, e)]
+                t = next((t for t in fits if t.get('number') == e.get('number')), fits[0] if fits else None)
+                if t is not None:
+                    link(t, e)
+        for e in waiting():
+            same = [t for t in tracks if not t['spatial'] and not own(t) and near(t, e)]
+            if not own(e) and len(same) == 1 and sum(1 for x in waiting() if not own(x) and near(same[0], x)) == 1:
+                link(same[0], e)
         orphans = [n for n in sizes if n != INDEX_NAME and n not in linked]
         return used, len(orphans)
 
@@ -831,15 +854,16 @@ class SpatialMixin:
             t = next((x for x in tracks if x['number'] == track['number'] and x['key'] == track['key']), None)
             if t is None:
                 return {'error': 'The track on the disc has changed since the list was shown. Nothing was written.'}
-            entries = [dict(e) for e in self._sp_entries if any(x['key'] == e.get('key') for x in tracks)]
-            old = [e for e in entries if e.get('key') == t['key']]
+            entries = self._sp_keep(tracks)
+            mine = str((t.get('spatial') or {}).get('file') or '')
+            old = [e for e in entries if str(e.get('file', '')).upper() == mine]
             name = self._sp_next_name(set(self._sp_sizes or {}))
             put = self._sp_put(name, hms, t['title'], 0, 1)
             if 'error' in put:
                 msg = str(put['error'])
                 extra = ' There may not be room for the new file next to the old one: remove the old spatial version first (click its HMSA label), then add the new one.' if re.search(r'space|room|full', msg, re.I) and old else ''
                 return {'error': 'The new spatial file could not be written: %s. The old version was not changed.%s' % (msg, extra)}
-            entries = [e for e in entries if e.get('key') != t['key']]
+            entries = [e for e in entries if e not in old]
             entries.append({'key': t['key'], 'title': t['title'], 'seconds': t['seconds'], 'file': name, 'codec': codec, 'channels': r['channels'], 'layout': layout,
                             'quality': quality if codec == 'opus' else '', 'bytes': r['bytes']})
             w = self._sp_write_index(entries)

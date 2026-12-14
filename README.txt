@@ -851,6 +851,8 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.68.2: Hi-MD discs with several MP3 tracks: each track now shows its own spatial version. Before, the spatial audio could show on the wrong track, and replacing one
+  could remove another. Discs already written this way are read correctly; nothing needs writing again.
 - 0.68.1: for testing a fix for the Sony CMT-C7NT staying on "Reading the recorder" (not yet tried on that model). The Sony CMT systems are no longer asked for their
   firmware version, and if loading a disc fails, the screen now shows the error instead of staying on "Reading the recorder".
 - 0.68.0: SUPERNOVA shows the bass: it now has its own channel in orange (beam, pillar of light and sparks) behind you, with a glow on the floor and stronger rings.
