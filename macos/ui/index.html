@@ -1956,7 +1956,16 @@ $('openList').addEventListener('click', async () => {
   if (r && r.error) toast(r.error, true);
 });
 
+// Whatever goes wrong while a disc is being loaded, the "Reading the recorder" screen must give way to the error.
 async function load(noSync) {
+  try { await loadDisc(noSync); } catch (e) {
+    const why = String((e && e.message) || e);
+    try { api().log('load failed: ' + why + ' ' + ((e && e.stack) || '')); } catch (x) { /* logging only */ }
+    if ($('empty').classList.contains('hidden') || !$('empty').querySelector('.bar.busy')) throw e;      // the screen already shows something else: leave it
+    $('dot').classList.remove('on'); emptyState('Could not read the recorder', why); driverHelp();
+  }
+}
+async function loadDisc(noSync) {
   emptyState('Reading the recorder…', 'This takes a few seconds.', true);
   // On a Mac the background service first waits (up to about 45 s) for macOS to finish with the recorder, after it is plugged in or after a long break.
   // Say so, with a countdown, instead of leaving "a few seconds" on screen.

@@ -25,6 +25,9 @@ function diag(text) {
 }
 const hexOf = (b, n = 24) => { const a = new Uint8Array(b); return Array.from(a.slice(0, n)).map(x => x.toString(16).padStart(2, '0')).join('') + (a.length > n ? '..(' + a.length + ' bytes)' : ''); };
 const isDeckId = dev => !!(dev && dev.vendorId === 0x054c && dev.productId === 0x0081);
+// Sony CMT hi-fi systems (C7NT, L7HD, M333NT / M373NT, SE7, AH10). Like the decks they are not asked for their firmware.
+const HIFI_IDS = new Set([0x008e, 0x00ad, 0x00e7, 0x011a, 0x021d, 0x022c]);
+const isHifiId = dev => !!(dev && dev.vendorId === 0x054c && HIFI_IDS.has(dev.productId));
 
 // netmd-js waits for a reply with a pause that doubles every time and has no end: one reply a deck does not give (or gives late) leaves the app waiting
 // for ever. For USB 054c:0081 the reply is looked for every quarter second at most, and the wait ends with an error after a time limit.
@@ -242,9 +245,9 @@ async function listDisc(iface) {
     let rawTitle = null, rawTitleW = null;                    // the disc title as stored, with the group ranges in it ("0;Disc//1-3;Group//")
     try { rawTitle = await iface._getDiscTitle(false); rawTitleW = await iface._getDiscTitle(true); } catch (e) { /* only used when cloning */ }
     let firmware = null;                                       // e.g. Hn1.100: the firmware the recorder reports (read-only question)
-    // Not asked of the full-size decks: they never gave an answer, and it is a service-mode question left hanging on the recorder.
+    // Not asked of the full-size decks (they never gave an answer) or the CMT systems: it is a service-mode question that can be left hanging on the recorder.
     const d = iface.netMd && iface.netMd.device;
-    if (!(isDeckId(d) && !/Walkman/i.test(d.productName || ''))) try {
+    if (!isHifiId(d) && !(isDeckId(d) && !/Walkman/i.test(d.productName || ''))) try {
         const factory = await iface.factory();
         let timer; const limit = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 4000); });
         firmware = await Promise.race([netmd.getDescriptiveDeviceCode(factory), limit]); clearTimeout(timer);

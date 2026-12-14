@@ -2,7 +2,14 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.68.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.68.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## 0.68.1: for testing a Sony CMT-C7NT fix
+
+This version is for testing a fix for the Sony CMT-C7NT staying on "Reading the recorder". It has not been tried on that model yet.
+
+- The Sony CMT systems (C7NT, L7HD, M333NT / M373NT, SE7, AH10) are no longer asked for their firmware version.
+- If loading a disc fails, the screen now shows the error and the driver guide button instead of staying on "Reading the recorder".
 
 ## New in 0.68.0: bass in Supernova, and better pop-out lyrics
 
