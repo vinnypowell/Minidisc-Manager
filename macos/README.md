@@ -1,6 +1,6 @@
 # MiniDisc Manager for macOS
 
-Version 0.69.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.69.1 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 
 **New in 0.69.0:** **Add spatial audio to this disc** (a Spatial 5.1 or 7.1 version of tracks already on a Hi-MD disc, with the step-by-step window, spoken steps and a How it works page), Opus quality choices that show their bit rates, spatial buttons greyed out with a note on standard discs, Convert to Hi-MD with the step-by-step window and a Cancel that no longer hangs, a battery reminder in the replug messages, and 7", 10" and 12" spoken as inches.
 

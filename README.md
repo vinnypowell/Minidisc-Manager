@@ -2,7 +2,11 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.69.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.69.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## 0.69.1: manual update
+
+The user manual now covers **Add spatial audio to this disc**, the step-by-step window for Convert to Hi-MD, and the battery reminder when the recorder has to be restarted. No other changes.
 
 ## 0.69.0: add spatial audio to a disc that already has tracks
 
