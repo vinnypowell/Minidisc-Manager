@@ -121,6 +121,7 @@ class SavePcMixin:
             return {'error': 'There are no tracks to save.'}
         netmd = self._is_netmd(index)
         self._save_cancel = False
+        self._exploit_killed = False
         saved, failed = [], []
         used_exploit = False
         tmp = tempfile.mkdtemp(prefix='mdm-save-')
@@ -222,4 +223,4 @@ class SavePcMixin:
                 except OSError:
                     pass
             shutil.rmtree(tmp, ignore_errors=True)
-        return {'saved': saved, 'failed': failed, 'cancelled': bool(self._save_cancel), 'folder': folder, 'exploitUsed': used_exploit}
+        return {'saved': saved, 'failed': failed, 'cancelled': bool(self._save_cancel), 'folder': folder, 'exploitUsed': used_exploit, 'needReplug': bool(self._save_cancel and getattr(self, '_exploit_killed', False))}

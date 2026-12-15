@@ -231,5 +231,6 @@ I18N.add([
   ["Top Rear Centre", "Superior trasero central"],
   ["Top Rear Right", "Superior trasero derecho"],
   ["Top Centre", "Superior central"],
-  ["Drag to change the width of the lyrics. Double-click for the usual width.", "Arrastre para cambiar el ancho de la letra. Haga doble clic para el ancho habitual."]
+  ["Drag to change the width of the lyrics. Double-click for the usual width.", "Arrastre para cambiar el ancho de la letra. Haga doble clic para el ancho habitual."],
+  ["MusicBrainz is busy or slow at the moment. Try again in a few minutes, or fill the details in by hand.", "MusicBrainz está ocupado o lento en este momento. Inténtalo de nuevo dentro de unos minutos o rellena los detalles a mano."]
 ], 'es');

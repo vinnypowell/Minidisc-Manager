@@ -42,6 +42,7 @@ class SpatialMixin:
     _sp_cancel = None
     _sp_wait = None                      # set while the user has paused the making of the spatial files
     _sp_cache = None                     # (disc key, file, size) -> rendered WAV path
+    _sp_disc_job = None                  # Add spatial audio to this disc: {'folder', 'parts': [files made, waiting to be stored], 'bytes'}
 
     def _sp_state(self):
         if self._sp_staged is None:
@@ -357,6 +358,132 @@ class SpatialMixin:
                 link(same[0], e)
         orphans = [n for n in sizes if n != INDEX_NAME and n not in linked]
         return used, len(orphans)
+
+    # -- spatial versions for tracks already on the disc, made from the disc's own audio ------------
+    @staticmethod
+    def _sp_disc_source(t):
+        """Good enough to make surround from: PCM, ATRAC3plus from Hi-SP (256 kbps) up, and MP3."""
+        return t.get('codec') in ('PCM', 'MP3') or (t.get('codec') == 'A3+' and (t.get('kbps') or 0) >= 256)
+
+    def disc_spatial_list(self, index):
+        """Read-only: the tracks of the Hi-MD disc that could be given a spatial version, the room on the disc and on this PC."""
+        self._sp_state()
+        if self._is_netmd(index):
+            return {'error': 'Only Hi-MD discs hold spatial files.'}
+        res = self.load(index)
+        if 'error' in res or not res.get('disc'):
+            return {'error': res.get('error') or 'Could not read the disc.'}
+        tracks = res['disc']['tracks']
+        fit = [{'number': t['number'], 'key': t['key'], 'title': t['title'], 'seconds': t['seconds'], 'codec': t['codec'], 'kbps': t.get('kbps')}
+               for t in tracks if not t['spatial'] and self._sp_disc_source(t)]
+        os.makedirs(SPATIAL_DIR, exist_ok=True)
+        return {'tracks': fit, 'have': sum(1 for t in tracks if t['spatial']), 'low': sum(1 for t in tracks if not t['spatial'] and not self._sp_disc_source(t)),
+                'free': self._disc_free, 'pcFree': shutil.disk_usage(SPATIAL_DIR).free, 'rates': self.spatial_rates()['rates']}
+
+    def disc_spatial_begin(self):
+        self._sp_state()
+        self._sp_cancel.clear()
+        self._sp_wait.clear()
+        self.disc_spatial_discard()
+        folder = os.path.join(SPATIAL_DIR, 'discjob-' + uuid.uuid4().hex[:8])
+        os.makedirs(folder, exist_ok=True)
+        self._sp_disc_job = {'folder': folder, 'parts': [], 'bytes': 0}
+        return {'ok': True}
+
+    def disc_spatial_discard(self):
+        """Throws away the surround files made so far for the disc (nothing has been written to the disc by then)."""
+        job, self._sp_disc_job = self._sp_disc_job, None
+        if job:
+            shutil.rmtree(job['folder'], ignore_errors=True)
+        return {'ok': True}
+
+    def disc_spatial_make(self, index, number, key, mode, codec, quality, method, k=0, count=1):
+        """Reads the track from the disc to a working folder on this PC and makes its surround version there. WRITES NOTHING TO THE DISC: the finished
+        file waits in the job's folder until disc_spatial_store puts them all on the disc (the same order as an Add: make them all, then store). Returns {ok, bytes},
+        {cancelled}, {full} or {error}."""
+        self._sp_state()
+        job = self._sp_disc_job
+        if not job:
+            return {'error': 'The job was not started.'}
+        if self._is_netmd(index):
+            return {'error': 'Only Hi-MD discs hold spatial files.'}
+        if mode not in spatial.UPMIX_MODES:
+            return {'error': 'Choose 5.1 or 7.1.'}
+        codec = codec if codec in ('opus', 'lossless') else 'opus'
+        quality = quality if quality in ('low', 'medium', 'high') else 'medium'
+        track = next((t for t in (self._tracks or []) if t['number'] == int(number) and t['key'] == key), None)
+        if not track or track.get('spatial') or not self._sp_disc_source(track):
+            return {'error': 'The disc has changed since the list was shown. Nothing was written.'}
+        folder = os.path.join(job['folder'], 'work-%02d' % k)
+        os.makedirs(folder, exist_ok=True)
+        gate = _Gate(self._sp_cancel, self._sp_wait, self._sp_say)
+        name = track['title']
+
+        def reading(m):
+            if self._sp_cancel.is_set():                             # ask the helper to stop between two blocks
+                try:
+                    self._proc.stdin.write('stop\n')
+                    self._proc.stdin.flush()
+                except (OSError, ValueError, AttributeError):
+                    pass
+            if m.get('event') == 'progress':
+                self._sp_say(phase='read', file=k, count=count, name=name, done=m.get('done', 0), total=m.get('total', 0))
+        try:
+            if gate.is_set():
+                return {'cancelled': True}
+            src = os.path.join(folder, 'source.mp3' if track['codec'] == 'MP3' else 'source.wav')
+            self._sp_say(phase='read', file=k, count=count, name=name, done=0, total=0)
+            with self._lock:
+                res = self._run_helper('dump', {'index': int(number) - 1, 'out': src, 'exact': True}, reading)
+            if gate.is_set():
+                return {'cancelled': True}
+            if 'error' in res:
+                return {'error': 'The track could not be read from the disc: %s' % res['error']}
+            info = spatial.probe(src)
+            if 'error' in info or info.get('channels') != 2:
+                return {'error': info.get('error') or 'This is not a stereo track, so no surround version can be made.'}
+            up, hms = os.path.join(folder, 'up.wav'), os.path.join(folder, 'new.hms')
+            self._sp_say(phase='prepare', file=k, count=count, step='stereo', name=name, build=mode)
+            if method == 'smart':
+                self._smart_run(src, up, mode, lambda st, fr: (self._sp_say(phase='prepare', file=k, count=count, step='smart', detail=st, frac=fr, name=name), gate.is_set()), gate)
+            else:
+                spatial.upmix(src, up, mode, 'auto')
+            if gate.is_set():
+                return {'cancelled': True}
+            self._sp_say(phase='prepare', file=k, count=count, step='spatial', name=name)
+            r = spatial.encode(up, hms, codec, quality, mode, name, cancel=gate)
+            if gate.is_set():
+                return {'cancelled': True}
+            need = job['bytes'] + r['bytes'] + 4 * 32768              # this file, the ones already made, and a little for the index
+            if self._disc_free is not None and need > self._disc_free:
+                return {'full': True, 'error': 'There is not enough room left on the disc for the next spatial file.'}
+            kept = os.path.join(job['folder'], '%02d.hms' % k)
+            shutil.move(hms, kept)
+            job['bytes'] += r['bytes']
+            job['parts'].append({'number': int(number), 'hms': kept, 'codec': codec, 'channels': r['channels'], 'layout': mode,
+                                 'quality': quality if codec == 'opus' else ''})
+            return {'ok': True, 'bytes': r['bytes']}
+        except Exception as exc:
+            if gate.is_set():
+                return {'cancelled': True}
+            self._sp_log('ERROR spatial from the disc: %s: %s' % (type(exc).__name__, exc))
+            return {'error': str(exc) if isinstance(exc, spatial.SpatialError) else 'The spatial version could not be made: %s' % exc}
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def disc_spatial_store(self, index):
+        """WRITES TO THE DISC: every surround file made by disc_spatial_make, each linked to its track, then the disc is read again and checked.
+        Returns {ok, stored} or {error, stored}. The job's folder is removed either way."""
+        self._sp_state()
+        job = self._sp_disc_job
+        if not job:
+            return {'error': 'There is nothing to store.', 'stored': 0}
+        try:
+            r = self._sp_attach(index, list(job['parts']), may_skip=True)
+            self._sp_log('spatial from the disc: stored %s of %d files' % (r.get('stored', 0), len(job['parts'])))
+            return r
+        finally:
+            self.disc_spatial_discard()
 
     # -- playing ----------------------------------------------------------------------------------
     def play_spatial(self, index, number, on_pulled=None):

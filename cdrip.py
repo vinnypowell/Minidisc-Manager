@@ -11,8 +11,10 @@ import base64
 import ctypes
 import ctypes.wintypes as wt
 import hashlib
+import http.client
 import json
 import re
+import socket
 import struct
 import threading
 import time
@@ -212,9 +214,43 @@ _mb_lock = threading.Lock()
 _mb_last = [0.0]
 
 
-def _get(url, accept='application/json', binary=False, timeout=25, tries=3):
-    """GET with MusicBrainz's rules: at most one request a second, and a pause and retry when the server says it is busy (503)."""
-    err = None
+# MusicBrainz and the Cover Art Archive also have IPv6 addresses. On a computer with no IPv6 route those always fail ("unreachable network"), and tried
+# last they hid the real reason, so the IPv4 addresses are tried first and it is the first failure that is reported.
+def _connect_ipv4_first(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None):
+    host, port = address
+    first = None
+    for family, kind, proto, _, where in sorted(socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM), key=lambda i: i[0] != socket.AF_INET):
+        sock = None
+        try:
+            sock = socket.socket(family, kind, proto)
+            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(where)
+            return sock
+        except OSError as exc:
+            first = first or exc
+            if sock is not None:
+                sock.close()
+    raise first or OSError('no address found for %s' % host)
+
+
+class _IPv4First(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        def connection(host, **kw):
+            made = http.client.HTTPSConnection(host, **kw)
+            made._create_connection = _connect_ipv4_first
+            return made
+        return self.do_open(connection, req, context=self._context)
+
+
+_opener = urllib.request.build_opener(_IPv4First())
+
+
+def _get(url, accept='application/json', binary=False, timeout=25, tries=4):
+    """GET with MusicBrainz's rules: at most one request a second, and longer and longer pauses between tries when the server is busy or slow."""
+    err, busy = None, False
     for attempt in range(tries):
         with _mb_lock:
             wait = 1.1 - (time.time() - _mb_last[0])
@@ -222,19 +258,25 @@ def _get(url, accept='application/json', binary=False, timeout=25, tries=3):
                 time.sleep(wait)
             _mb_last[0] = time.time()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept': accept}), timeout=timeout) as r:
+            with _opener.open(urllib.request.Request(url, headers={'User-Agent': USER_AGENT, 'Accept': accept}), timeout=timeout) as r:
                 body = r.read(6_000_000)
                 return body if binary else json.loads(body.decode('utf-8'))
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
-            err = 'HTTP %d' % e.code
+            err, busy = 'HTTP %d' % e.code, e.code in (429, 502, 503, 504)
             if e.code not in (429, 502, 503, 504):
                 break
-            time.sleep(2 + 2 * attempt)
+            if attempt + 1 < tries:
+                time.sleep((2, 5, 9, 14)[min(attempt, 3)])
         except (urllib.error.URLError, OSError, ValueError) as e:
-            err = str(getattr(e, 'reason', e))
-            time.sleep(1.5)
+            why = getattr(e, 'reason', e)
+            err = str(why)
+            busy = isinstance(why, (TimeoutError, ConnectionResetError))       # reached, or nearly: not a computer that is off line
+            if attempt + 1 < tries:
+                time.sleep((2, 5, 9, 14)[min(attempt, 3)])
+    if busy:
+        raise CdError('MusicBrainz is busy or slow at the moment. Try again in a few minutes, or fill the details in by hand.')
     raise CdError('MusicBrainz could not be reached (%s). Check the internet connection, or fill the details in by hand.' % err)
 
 
@@ -373,6 +415,6 @@ def acoustid_lookup(key, fingerprint, duration):
 def cover(rid):
     """The front cover (about 500 px) from the Cover Art Archive, as JPEG / PNG bytes, or None if there is none."""
     try:
-        return _get('https://coverartarchive.org/release/%s/front-500' % urllib.parse.quote(rid), accept='image/*', binary=True, tries=2)
+        return _get('https://coverartarchive.org/release/%s/front-500' % urllib.parse.quote(rid), accept='image/*', binary=True, tries=3)
     except CdError:
         return None

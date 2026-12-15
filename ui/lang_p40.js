@@ -231,5 +231,6 @@ I18N.add([
   ["Top Rear Centre", "Haut arrière centre", "Oben hinten Mitte", "Boven midden achter"],
   ["Top Rear Right", "Haut arrière droit", "Oben hinten rechts", "Boven rechts achter"],
   ["Top Centre", "Haut centre", "Oben Mitte", "Boven midden"],
-  ["Drag to change the width of the lyrics. Double-click for the usual width.", "Faites glisser pour changer la largeur des paroles. Double-cliquez pour la largeur habituelle.", "Ziehen, um die Breite der Liedtexte zu ändern. Doppelklicken für die normale Breite.", "Sleep om de breedte van de songtekst te wijzigen. Dubbelklik voor de gewone breedte."]
+  ["Drag to change the width of the lyrics. Double-click for the usual width.", "Faites glisser pour changer la largeur des paroles. Double-cliquez pour la largeur habituelle.", "Ziehen, um die Breite der Liedtexte zu ändern. Doppelklicken für die normale Breite.", "Sleep om de breedte van de songtekst te wijzigen. Dubbelklik voor de gewone breedte."],
+  ["MusicBrainz is busy or slow at the moment. Try again in a few minutes, or fill the details in by hand.", "MusicBrainz est occupé ou lent pour le moment. Réessayez dans quelques minutes, ou saisissez les détails à la main.", "MusicBrainz ist gerade ausgelastet oder langsam. Versuchen Sie es in ein paar Minuten erneut, oder tragen Sie die Angaben von Hand ein.", "MusicBrainz is op dit moment druk of traag. Probeer het over een paar minuten opnieuw, of vul de gegevens met de hand in."]
 ]);

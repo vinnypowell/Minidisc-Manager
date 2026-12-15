@@ -2,7 +2,16 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.68.2 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.69.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## 0.69.0: add spatial audio to a disc that already has tracks
+
+A new **Add spatial audio to this disc** tab in the Recording card gives tracks that are already on a Hi-MD disc a Spatial 5.1 or 7.1 version, made from the disc's own audio and stored beside the track. It has the same step-by-step window and spoken steps as an Add, and a "How it works" page (also in French, German, Dutch and Spanish). It is a pseudo surround version, estimated from the stereo sound.
+
+- The Opus quality choices show their bit rates, and the pictures show five dots for a 5.1 job and seven for 7.1.
+- On a standard disc the spatial buttons are greyed out, with a note saying why.
+- Convert to Hi-MD uses the step-by-step window, its Cancel no longer hangs on recorders that use the temporary patch, and every "unplug and replug the recorder" message (Convert, Clone, Disc copy) now says to take the battery out and put it back if there is one.
+- The voice says 7", 10" and 12" as "7 inch", "10 inch" and "12 inch". The disc lookup on MusicBrainz retries and tries IPv4 first.
 
 ## 0.68.2: spatial audio on MP3 tracks
 

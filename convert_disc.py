@@ -32,7 +32,8 @@ class ConvertMixin:
         if not m:
             return {'pending': None}
         return {'pending': {'title': m.get('discTitle') or '', 'tracks': len(m['tracks']), 'seconds': m.get('seconds', 0), 'when': m.get('when', ''),
-                            'codec': m.get('codec', 'hisp')}}
+                            'codec': m.get('codec', 'hisp'),
+                            'titles': [t.get('title') or 'Track %d' % t.get('number', i + 1) for i, t in enumerate(m['tracks'])], 'each': [t.get('seconds', 0) for t in m['tracks']]}}
 
     def convert_discard(self):
         shutil.rmtree(CONVERT_DIR, ignore_errors=True)

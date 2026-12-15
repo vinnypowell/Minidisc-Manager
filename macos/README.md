@@ -1,8 +1,10 @@
 # MiniDisc Manager for macOS
 
-Version 0.64.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
+Version 0.69.0 · for Macs with Apple silicon (M1 or newer), macOS 13 or newer.
 
-**New in 0.64.0:** **simpler, fuller spoken prompts** (Off, Problems only, Everything; every operation announced step by step, each item in full, the time left every 2 minutes, each step of making a spatial version), the Add window says "Preparing the spatial audio" until the real write begins, and deleting a track also removes its spatial version.
+**New in 0.69.0:** **Add spatial audio to this disc** (a Spatial 5.1 or 7.1 version of tracks already on a Hi-MD disc, with the step-by-step window, spoken steps and a How it works page), Opus quality choices that show their bit rates, spatial buttons greyed out with a note on standard discs, Convert to Hi-MD with the step-by-step window and a Cancel that no longer hangs, a battery reminder in the replug messages, and 7", 10" and 12" spoken as inches.
+
+**Also in 0.64.0:** **simpler, fuller spoken prompts** (Off, Problems only, Everything; every operation announced step by step, each item in full, the time left every 2 minutes, each step of making a spatial version), the Add window says "Preparing the spatial audio" until the real write begins, and deleting a track also removes its spatial version.
 
 **Also in 0.63.0:** **natural voices** for the spoken prompts (eleven free offline voices in English, French, German, Dutch and Spanish, built in; pick one in Settings, where its credit is shown), and adding tracks is checked in seconds instead of minutes on a network drive. The app is larger because the voices are included.
 

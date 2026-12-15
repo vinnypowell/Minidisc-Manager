@@ -851,6 +851,12 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.69.0: new "Add spatial audio to this disc" (Recording card): gives tracks already on a Hi-MD disc a Spatial 5.1 or 7.1 version made from the disc's own audio.
+  It has the same step-by-step window and spoken steps as an Add, a "How it works" page (also in French, German, Dutch and Spanish), and the Opus choices show their
+  bit rates. On a standard disc this button and "Add tracks from PC and create a Spatial 5.1 / 7.1 version" are greyed out, with a note saying why. Convert to
+  Hi-MD now uses the step-by-step window too, its Cancel no longer hangs on recorders that use the temporary patch, and every "unplug and replug the recorder"
+  message (Convert, Clone, Disc copy) now says to take the battery out and put it back if the recorder has one. The pictures show 5 dots for a 5.1 job and 7 for
+  7.1; the voice says 7", 10" and 12" as "7 inch", "10 inch" and "12 inch"; the disc lookup on MusicBrainz retries and tries IPv4 first.
 - 0.68.2: Hi-MD discs with several MP3 tracks: each track now shows its own spatial version. Before, the spatial audio could show on the wrong track, and replacing one
   could remove another. Discs already written this way are read correctly; nothing needs writing again.
 - 0.68.1: for testing a fix for the Sony CMT-C7NT staying on "Reading the recorder" (not yet tried on that model). The Sony CMT systems are no longer asked for their

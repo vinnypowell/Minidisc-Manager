@@ -147,7 +147,7 @@ def _find_by_tracks(tracks, seen, need):
         # the releases the songs have in common decide: the release is still only accepted after most of the disc's tracks match its track list.
         query = 'recording:"%s" AND artist:"%s"' % (clean, cdrip._lucene(artist)) if artist else 'recording:"%s"' % clean
         try:
-            data = cdrip._get('https://musicbrainz.org/ws/2/recording?query=%s&limit=40&fmt=json' % urllib.parse.quote(query), tries=3)
+            data = cdrip._get('https://musicbrainz.org/ws/2/recording?query=%s&limit=40&fmt=json' % urllib.parse.quote(query))
         except cdrip.CdError:
             errors += 1
             continue

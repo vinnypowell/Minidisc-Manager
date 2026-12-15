@@ -21,6 +21,8 @@ from mdm_common import own_copy, wav_data_bytes, wav_header
 from mdm_paths import FFMPEG_EXE, NETMD_HELPER, SPLIT_DIR
 
 
+EXPLOIT_STOP_GRACE = 20                                   # seconds the firmware-patch read gets to stop by itself after Stop, before it is ended
+
 class EditMixin:
     def _edit_init(self):
         self._edit_cancel = False
@@ -496,22 +498,32 @@ class EditMixin:
 
     def _end_netmd_transfer(self):
         """Stop pressed while a standard-disc track is being sent to the PC. That transfer is one long read the helper cannot interrupt (it ignores
-        'stop'), so the helper is ended and the recorder is told to stop playing. Other helper jobs, and the firmware-patch download (which
-        stops itself between sectors), are left alone."""
+        'stop'), so the helper is ended and the recorder is told to stop playing. Other helper jobs are left alone. The firmware-patch download
+        stops itself between sectors, but not while it is spinning up or filling its first buffer (minutes): after a grace period of
+        EXPLOIT_STOP_GRACE seconds it is ended too, and the recorder, still holding the patch, must be unplugged and plugged in again."""
         proc = self._proc
         try:
             args = list(proc.args)
-            if proc.poll() is not None or args[2] != 'fetch' or '"exploit": true' in args[3]:
+            if proc.poll() is not None or args[2] != 'fetch':
                 return
-            proc.terminate()
+            patched = '"exploit": true' in args[3]
+            if not patched:
+                proc.terminate()
         except (AttributeError, IndexError, OSError, TypeError):
             return
 
         def halt():
             try:
-                proc.wait(10)
+                proc.wait(EXPLOIT_STOP_GRACE if patched else 10)
             except subprocess.TimeoutExpired:
-                return
+                if not patched:
+                    return
+                self._exploit_killed = True
+                try:
+                    proc.kill()
+                    proc.wait(10)
+                except (OSError, subprocess.TimeoutExpired):
+                    return
             with self._lock:
                 self._run_helper('halt', {}, helper=NETMD_HELPER)
         threading.Thread(target=halt, daemon=True).start()
