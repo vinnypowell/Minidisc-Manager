@@ -4,6 +4,18 @@ A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD 
 
 Version 0.69.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
+## New in 0.70.0: surround sound on a standard MiniDisc
+
+**An ordinary SP MiniDisc can now carry 5.1 and 7.1 versions of its songs.** A standard disc has no file system, so the surround is stored in one extra LP2 track whose frames tell the ATRAC3 decoder "nothing to play here". A recorder or deck plays that track as silence. MiniDisc Manager hides it, reads it back, and plays the songs in surround: on headphones, as Dolby Atmos on a Google TV, or on a Sonos soundbar.
+
+- **One step:** *Add tracks from PC and create a Spatial 5.1 / 7.1 version...* now works with a standard disc. The songs go on in SP as normal and still play on any deck.
+- **Or use songs already on the disc:** *Recording > Add spatial audio*.
+- **How much fits:** on an 80-minute disc, roughly 27 minutes of music with 7.1 at High quality, or a 40-minute album with 5.1 at Medium.
+- **You need** a recorder that can send audio back to the computer: an MZ-RH1, or a Hi-MD recorder that the download patch works on.
+- **This is experimental.** It has been tested on an MZ-NH700 with the Windows version, and not yet on a Mac. Try it on a disc you don't mind about first, and please say how you get on.
+
+Also new: a **Sonos soundbar** (Arc, Beam) now gets spatial tracks as surround, from Hi-MD discs too, and cancelling a surround build answers much sooner.
+
 ## 0.69.1: manual update
 
 The user manual now covers **Add spatial audio to this disc**, the step-by-step window for Convert to Hi-MD, and the battery reminder when the recorder has to be restarted. No other changes.
@@ -313,7 +325,7 @@ A Hi-MD disc can keep the **surround version of a track** next to its normal ste
 - **Channel volumes:** a **Channels** button (also in the Pop Out window) sets each channel from -12 to +6 dB, for the headphone mix and for the sound sent to the TV. It is remembered for each disc and applies from the next track.
 - **Clone and Split** carry the spatial versions across: Clone copies them to the new disc, and Split cuts them at the same places so each part gets its own. A progress bar shows each spatial file being written and checked.
 - **Save spatial version…** writes the surround as FLAC 5.1 / 7.1, Dolby Digital Plus 5.1 or every channel as stored, for any home-cinema player.
-- It **never makes surround from stereo**, does not decode Dolby Atmos objects (an Atmos file is used as its plain 5.1 / 7.1 channels), and does not remove copy protection.
+- It can also **make a surround version from an ordinary stereo track** (an estimate, and labelled as one). It does not decode Dolby Atmos objects (an Atmos file is used as its plain 5.1 / 7.1 channels), and does not remove copy protection.
 
 Read the full guide, including exactly what was and was not tested: **[SPATIAL-AUDIO.md](SPATIAL-AUDIO.md)** (also `SPATIAL-AUDIO.txt` in the download).
 

@@ -14,6 +14,7 @@ Steps (the page calls them in this order):
   3. lpsp_spill_write: the tracks for the second disc are written, as SP, to the next standard disc the user inserts (kept on this PC until then,
      also after the program is closed).
 Not done on a disc with named groups (the recorder's group ranges cannot be moved safely), on write-protected discs, or on mono LP tracks."""
+from spatial_netmd import is_data_track
 import hashlib
 import json
 import os
@@ -32,7 +33,7 @@ class LpToSpMixin:
     # -- what the disc holds -------------------------------------------------------------------------------------------
     def _lpsp_tracks(self):
         """The convertible tracks of the loaded standard disc (stereo LP2 / LP4), and the numbers of mono LP tracks that cannot be."""
-        tracks = list(self._tracks or [])
+        tracks = [t for t in (self._tracks or []) if not is_data_track(t)]          # never the silent track that holds a disc's surround
         ok = [t for t in tracks if t.get('codec') in RATIO]
         mono = [t['number'] for t in tracks if str(t.get('codec', '')).startswith('LP') and t.get('codec') not in RATIO]
         return ok, mono

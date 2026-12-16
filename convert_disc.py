@@ -5,6 +5,7 @@ read off the recorder), with its title, artist, album, the disc name and the gro
 2. The page formats the disc as Hi-MD (format_disc, mode 'himd'; the recorder switches to Hi-MD mode and comes back).
 3. convert_write: the saved tracks are written to the empty Hi-MD disc as Hi-SP (default), Hi-LP or PCM, the groups and the disc name are put back, the
 disc is read again to check, and only then is the PC copy deleted. A saved copy survives closing the program, so step 3 can wait."""
+from spatial_netmd import is_data_track
 import datetime
 import hashlib
 import json
@@ -52,7 +53,7 @@ class ConvertMixin:
             return {'error': 'This recorder cannot use Hi-MD discs.'}
         if self._convert_manifest():
             return {'error': 'A saved disc is already waiting on this PC. Write it to a disc or discard it first.', 'pending': True}
-        tracks = list(self._tracks or [])
+        tracks = [t for t in (self._tracks or []) if not is_data_track(t)]          # the silent track that holds a disc's surround is not a song
         if not tracks:
             return {'error': 'The disc has no tracks.'}
         can, exp = self._can_fetch(index), self._exploit_possible(index)
@@ -71,7 +72,7 @@ class ConvertMixin:
         os.makedirs(CONVERT_DIR, exist_ok=True)
         free = shutil.disk_usage(CONVERT_DIR).free
         need_pc = int(secs * 5 * 1000 * 1000 / 60 * 1.2)         # FLAC of CD audio is roughly 5 MB a minute
-        return {'tracks': rows, 'seconds': secs, 'unreadable': [r['number'] for r in rows if not r['how']],
+        return {'surround': bool(self._spn), 'tracks': rows, 'seconds': secs, 'unreadable': [r['number'] for r in rows if not r['how']],
                 'needsExploit': any(r['how'] == 'exploit' for r in rows), 'pcFree': free, 'pcFits': free > need_pc + 200 * 1000 * 1000,
                 'bytes': {k: int(secs * v) for k, v in CODECS.items()}, 'cap80': CAP_80_MIN}
 
@@ -97,7 +98,8 @@ class ConvertMixin:
             if 'error' in res:
                 raise RuntimeError(res['error'])
             d = res['result']
-            numbers = [t['number'] for t in self._tracks]
+            songs = [t for t in self._tracks if not is_data_track(t)]
+            numbers = [t['number'] for t in songs]
             saved = self.save_tracks(index, numbers, stage, 'flac', False, 'v0', bool(use_exploit))
             if saved.get('error'):
                 raise RuntimeError(saved['error'])
@@ -109,7 +111,7 @@ class ConvertMixin:
                 raise RuntimeError('Track %d (%s) could not be saved: %s' % (f['number'], f['title'], f['error']))
             files = {s['number']: s['file'] for s in saved['saved']}
             items = []
-            for t in self._tracks:
+            for t in songs:
                 path = files.get(t['number'])
                 if not path or not os.path.isfile(path):
                     raise RuntimeError('Track %d was not saved.' % t['number'])
@@ -127,7 +129,7 @@ class ConvertMixin:
             for g in d.get('groups', []):                       # the disc's named groups, as ranges of track numbers (a standard disc keeps them contiguous)
                 if g.get('title') is None:
                     continue
-                nums = sorted(t['index'] + 1 for t in g['tracks'])
+                nums = sorted(t['index'] + 1 for t in g['tracks'] if t['index'] + 1 in numbers)
                 if nums and nums[-1] - nums[0] + 1 == len(nums):
                     groups.append({'first': nums[0], 'last': nums[-1], 'title': g['title']})
             manifest = {'complete': True, 'version': 1, 'when': datetime.datetime.now().isoformat(timespec='seconds'), 'discTitle': d.get('discTitle') or '',

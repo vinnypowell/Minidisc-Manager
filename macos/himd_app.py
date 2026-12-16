@@ -74,11 +74,12 @@ import sonos_cast
 import tv_album
 import presplit
 import spatial_disc
+import spatial_netmd
 import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.69.2'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.70.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -151,7 +152,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_netmd.SpatialNetMdMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -451,6 +452,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
             t['hasCopy'] = self._find_copy(t['title'], t['seconds'], copies, t['codec']) is not None       # playable here from the saved copy
         tracks.sort(key=lambda t: t['number'])
         self._netmd_details_apply(tracks)                                               # the artist and album this PC remembers (a standard disc cannot store them)
+        sp_data = self._spn_on_load(tracks, usb_dev.idProduct in FETCH_PIDS or self._patch_allowed(usb_dev.idProduct), usb_dev.idProduct not in FETCH_PIDS)      # spatial audio kept in a silent data track
         self._tracks = tracks
         self._ly_on_load_netmd(tracks)
         self._video_on_load(tracks)
@@ -470,7 +472,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
         out['discState'] = 'ok'
         out['disc'] = {'title': d['discTitle'] or '', 'total': d['total'], 'free': d['left'], 'tracks': tracks,
                        'seconds': sum(t['seconds'] for t in tracks), 'blockSize': 1, 'netmd': True,
-                       'writeProtected': d['writeProtected'], 'perSecond': UNITS_PER_SECOND, 'commercial': self._netmd_commercial,
+                       'writeProtected': d['writeProtected'], 'perSecond': UNITS_PER_SECOND, 'commercial': self._netmd_commercial, 'spData': sp_data,
                        'key': self._netmd_disc_key(tracks),                  # the page keeps equalizer settings per disc
                        'pcCover': self._dl_cover_url(self._netmd_disc_key(tracks))}       # album art found online, kept on this PC (not on the disc)
         try:
@@ -563,6 +565,10 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
     # -- adding tracks (done by himd-js through helper/himd_helper.js) --
     def _run_helper(self, cmd, args, on_event=None, helper=None, idle_timeout=None):
         """idle_timeout: seconds without any output after which the helper is judged stuck and ended (for writes, which normally answer in well under that)."""
+        if helper == NETMD_HELPER and cmd in ('fetch', 'fetch_stream') and self._spn_stale is not None:        # a read straight after a data track was erased freezes (spatial_netmd.py)
+            stale = self._spn_stale_msg()
+            if stale:
+                return {'error': stale}
         if not os.path.exists(NODE_EXE):
             return {'error': 'The bundled runtime is missing (%s). Re-copy the runtime folder.' % NODE_EXE}
         for d in self._devices:                       # make sure this process is not holding the recorder
@@ -1165,7 +1171,7 @@ def main():
     try:
         page = os.stat(os.path.join(HERE, 'ui', 'index.html'))
         stamp = '%s|%d|%d' % (APP_VERSION, page.st_size, int(page.st_mtime))
-        for extra in ('i18n.js', 'nova.js', 'popout.html', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p36.js', 'lang_es_p36.js', 'lang_p38.js', 'lang_es_p38.js', 'lang_p39.js', 'lang_es_p39.js', 'lang_p40.js', 'lang_es_p40.js', 'lang_p41.js', 'lang_es_p41.js', 'lang_p37.js', 'lang_es_p37.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
+        for extra in ('i18n.js', 'nova.js', 'popout.html', 'lang.js', 'lang_p1.js', 'lang_p2.js', 'lang_p3.js', 'lang_p4.js', 'lang_p5.js', 'lang_p6.js', 'lang_p7.js', 'lang_p8.js', 'lang_p9.js', 'lang_p10.js', 'lang_p11.js', 'lang_p12.js', 'lang_p13.js', 'lang_p14.js', 'lang_p15.js', 'lang_p16.js', 'lang_p17.js', 'lang_p18.js', 'lang_p19.js', 'lang_es.js', 'lang_es_more.js', 'lang_es_p11.js', 'lang_es_p12.js', 'lang_es_p13.js', 'lang_es_p14.js', 'lang_es_p15.js', 'lang_es_p16.js', 'lang_es_p17.js', 'lang_es_p18.js', 'lang_es_p19.js', 'lang_p28.js', 'lang_es_p28.js', 'lang_pkg.js', 'lang_help2.js', 'lang_p36.js', 'lang_es_p36.js', 'lang_p38.js', 'lang_es_p38.js', 'lang_p39.js', 'lang_es_p39.js', 'lang_p40.js', 'lang_es_p40.js', 'lang_p41.js', 'lang_es_p41.js', 'lang_p42.js', 'lang_es_p42.js', 'lang_p37.js', 'lang_es_p37.js', 'lang_p35.js', 'lang_es_p35.js'):                            # the language files are part of the page too
             ex = os.stat(os.path.join(HERE, 'ui', extra))
             stamp += '|%d|%d' % (ex.st_size, int(ex.st_mtime))
     except OSError:

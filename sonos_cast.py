@@ -3,6 +3,7 @@ CastMixin is mixed into himd_app.Api (the page calls these methods on it). It us
 import http.server
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -550,7 +551,14 @@ class CastMixin:
                 mine, t0 = self._cast_seq, time.time()
                 tr0 = next((t for t in self._tracks if t['number'] == int(track_index) + 1), None) or {}
                 r = None
-                surround = bool(tr0.get('spatial')) and bool(self._app_setting('spatialTvSurround')) and not getattr(self, '_loaded_netmd', False)
+                surround = bool(tr0.get('spatial')) and bool(self._app_setting('spatialTvSurround'))
+                if surround and tr0['spatial'].get('netmd') and not tr0['spatial'].get('layout'):     # a standard disc not read yet: read it first, the layout decides between Atmos and 5.1
+                    _p, perr = self._spatial_pull(tr0)
+                    if perr:
+                        self.log('cast: spatial version not used (%s)' % perr)
+                        surround = False
+                    if mine != self._cast_seq:
+                        return {'superseded': True}
                 if surround and chain and self._app_setting('spatialTvGapless'):
                     out = self._cast_album(dev, ip, int(track_index) + 1, float(seconds or 0), [int(x) for x in chain], mine, t0)
                     if out is not None:                                          # None: the album could not be made, so this track plays alone as before
@@ -724,6 +732,50 @@ class CastMixin:
         self._cast_ip, self._cast_port = lan_ip, self._cast_server.server_address[1]
         threading.Thread(target=self._cast_server.serve_forever, daemon=True).start()
 
+    _sonos_bars = None                  # ip -> True when that Sonos is a soundbar
+
+    def _sonos_soundbar(self, ip):
+        if self._sonos_bars is None:
+            self._sonos_bars = {}
+        if ip not in self._sonos_bars:
+            try:
+                import urllib.request
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open('http://%s:1400/xml/device_description.xml' % ip, timeout=4) as f:
+                    m = re.search(r'<modelName>([^<]*)</modelName>', f.read(65536).decode('utf-8', 'replace'))
+            except (OSError, ValueError):
+                return False
+            self._sonos_bars[ip] = bool(m and re.search(r'\b(Arc|Beam|Ray|Playbar|Playbase|Amp)\b', m.group(1), re.I))
+        return self._sonos_bars[ip]
+
+    def _sonos_surround(self, sp, ip, device_index, number, track, mine):
+        """A track with a spatial version, for a Sonos soundbar: the same Dolby Digital Plus file a Google TV gets. Returns (play_spatial's answer, the address
+        given to the soundbar) once it is playing, ({'superseded': True}, None), or (None, None) to play the ordinary stereo track instead."""
+        r = self.play_spatial(int(device_index), number)                  # reads the spatial file; its headphone mix drives the visualizer here
+        if r.get('superseded') or mine != self._cast_seq:
+            return {'superseded': True}, None
+        if 'error' in r:
+            self.log('cast: spatial version not used for Sonos (%s)' % r['error'])
+            return None, None
+        st = self._surround_audio(track)
+        if not st or mine != self._cast_seq:
+            return ({'superseded': True}, None) if mine != self._cast_seq else (None, None)
+        lan = sonos.local_ip_towards(ip)
+        self._ensure_cast_server(lan)
+        url = 'http://%s:%d/%s/%s' % (lan, self._cast_port, self._token, st['name'])
+        try:
+            sp.play_url(url, track.get('title'), 'audio/mp4')
+            for _ in range(15):
+                time.sleep(0.5)
+                if sp.status()['state'] == 'playing':
+                    self.log('cast: Sonos soundbar playing the spatial version of track %d' % number)
+                    return r, url
+        except sonos.SonosError as exc:
+            self.log('cast: the Sonos soundbar did not take the surround file (%s), stereo instead' % exc)
+            return None, None
+        self.log('cast: the Sonos soundbar did not start the surround file, stereo instead')
+        return None, None
+
     def cast(self, action, device_index, track_index, seconds, ip, chain=None):
         """Controls the Sonos room whose coordinator is at `ip`. Answers like remote(): {'result': {state, track, seconds}}."""
         if self._is_cast_device(ip):
@@ -733,7 +785,12 @@ class CastMixin:
             if action == 'play':
                 self._cast_seq += 1
                 mine, t0 = self._cast_seq, time.time()
-                r = self.play_prepare(int(device_index), int(track_index) + 1)           # starts reading the track, gives its local address
+                r, sur_url = None, None
+                tr_sp = next((t for t in self._tracks if t['number'] == int(track_index) + 1), None)
+                if tr_sp and tr_sp.get('spatial') and self._app_setting('spatialTvSurround') and self._sonos_soundbar(ip):
+                    r, sur_url = self._sonos_surround(sp, ip, device_index, int(track_index) + 1, tr_sp, mine)
+                if r is None:
+                    r = self.play_prepare(int(device_index), int(track_index) + 1)       # starts reading the track, gives its local address
                 if r.get('superseded') or mine != self._cast_seq:
                     return {'superseded': True}                                       # the user already chose another track
                 if 'error' in r:
@@ -745,7 +802,8 @@ class CastMixin:
                 name = path.rsplit('/', 1)[-1]
                 st = next((s for s in self._streams.values() if s['name'] == name), None)
                 track = next((t for t in self._tracks if t['number'] == int(track_index) + 1), None)
-                sp.play_url('http://%s:%d/%s' % (lan, self._cast_port, path), (track or {}).get('title'), st['mime'] if st else 'audio/wav')
+                if not sur_url:
+                    sp.play_url('http://%s:%d/%s' % (lan, self._cast_port, path), (track or {}).get('title'), st['mime'] if st else 'audio/wav')
                 self._cast_last = {'ip': ip, 'prefix': 'http://%s:%d/' % (lan, self._cast_port)}
                 t2 = time.time()
                 for _ in range(10):                            # the speaker says "stopped" for a moment before it starts to fetch
@@ -754,7 +812,7 @@ class CastMixin:
                     time.sleep(0.4)
                 self.log('cast play track %d: track ready after %.1fs, speaker told in %.1fs, speaker started %.1fs later' % (int(track_index) + 1, t1 - t0, t2 - t1, time.time() - t2))
                 self._sq, self._pin = None, set()
-                if chain and self._app_setting('sonosQueue'):                       # the following tracks are queued one at a time so the room never stops between them
+                if chain and not sur_url and self._app_setting('sonosQueue'):        # the following tracks are queued one at a time so the room never stops between them
                     self._sonos_queue_start(mine, ip, device_index, int(track_index) + 1, name, [int(x) for x in chain])
             elif action == 'pause':
                 sp.pause()

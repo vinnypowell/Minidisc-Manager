@@ -507,22 +507,32 @@ def make(src, out, mode, progress=None, cancel=None):
                 raise Cancelled('Cancelled.')
         say('placing', 0.93 if lead_step else 0.9)
         ch = Mix(S, (di, dx)).final()
+        if stop():
+            raise Cancelled('Cancelled.')
         if backing is not None:                                       # where there are clear backing voices, fade over to the placement that puts them behind
             idx, there = backing_presence(S['vocals'], backing)
+            if stop():
+                raise Cancelled('Cancelled.')
             if there.max() > 0.01:
                 w = curve(idx, there, ch.shape[1])
                 ch = ch * (1 - w)[None, :] + Mix(S, (di, dx), backing).final() * w[None, :]
+        if stop():
+            raise Cancelled('Cancelled.')
         if mode == '5.1':                                             # fold the sides into the backs, then set the back pair to the same level as the 7.1 rears
             ch = np.stack([ch[0], ch[1], ch[2], ch[3], ch[4] + 0.8 * ch[6], ch[5] + 0.8 * ch[7]]).astype(np.float32)
             f = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
             for i in (4, 5):
                 ch[i] *= 10 ** ((f - 6.0 - rmsdb(ch[i])) / 20)
         ch = follow_dynamics(ch, sum(S.values()))                     # the parts add up to the original
+        if stop():
+            raise Cancelled('Cancelled.')
         cur = 10 * np.log10((10 ** (rmsdb(ch[0]) / 10) + 10 ** (rmsdb(ch[1]) / 10)) / 2)
         ch = ch * 10 ** ((front - cur) / 20)                          # the fronts as loud as the plain upmix's fronts
         pk = float(np.abs(ch).max())
         if pk > PEAK:
             ch = ch * (PEAK / pk)
+        if stop():
+            raise Cancelled('Cancelled.')
         say('writing', 0.97 if lead_step else 0.95)
         raw = os.path.join(tmp, 'mix.f32')
         ch.T.astype('<f4').tofile(raw)

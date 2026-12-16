@@ -612,10 +612,11 @@ class SpatialMixin:
         {'none': True} for a track without a spatial version, or {'error'}."""
         self._sp_state()
         track = next((t for t in (self._tracks or []) if t['number'] == int(number)), None)
-        if not track or not track.get('spatial') or getattr(self, '_loaded_netmd', False):
+        if not track or not track.get('spatial'):
             return {'none': True}
         path = self._sp_pull_path(track)
-        if not (os.path.exists(path) and os.path.getsize(path) == track['spatial']['bytes']):
+        want = track['spatial']['bytes']                                  # 0: a standard disc whose data track has not been listed yet
+        if not (os.path.exists(path) and (os.path.getsize(path) == want or (track['spatial'].get('netmd') and not want))):
             if getattr(self, '_cast_last', None):                         # playing to a room or TV: nothing has read the spatial file, so read it now that the display asks for it
                 self._sp_display_pull(track)
             return {'pending': True}
