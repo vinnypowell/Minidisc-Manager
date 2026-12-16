@@ -174,6 +174,7 @@ I18N.add([
   ["(no title)", "(sans titre)", "(kein Titel)", "(geen titel)"],
   ["Find album art online", "Rechercher la pochette en ligne", "Cover online suchen", "Albumhoes online zoeken"],
   ["Forget the album art kept on this PC for this disc?", "Oublier la pochette conservée sur ce PC pour ce disque ?", "Das auf diesem PC gespeicherte Cover für diese Disc vergessen?", "De op deze pc bewaarde albumhoes voor deze disc vergeten?"],
+  ["Choose a picture from this computer. A standard disc cannot store a picture, so it is kept on this computer for this disc.", "Choisissez une image sur cet ordinateur. Un disque standard ne peut pas contenir d’image, elle est donc conservée sur cet ordinateur pour ce disque.", "Wählen Sie ein Bild von diesem Computer. Eine Standard-Disc kann kein Bild speichern, daher wird es für diese Disc auf diesem Computer aufbewahrt.", "Kies een afbeelding van deze computer. Een standaarddisc kan geen afbeelding opslaan, dus deze wordt voor deze disc op deze computer bewaard."],
   ["Album art removed", "Pochette supprimée", "Cover entfernt", "Albumhoes verwijderd"],
   ["Remove the picture from the disc?", "Retirer l’image du disque ?", "Das Bild von der Disc entfernen?", "De afbeelding van de disc verwijderen?"],
   ["Picture removed", "Image retirée", "Bild entfernt", "Afbeelding verwijderd"],

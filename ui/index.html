@@ -4201,12 +4201,13 @@ function showCover(src, available, pcSrc) {
   const shown = src || pcSrc;
   $('coverBox').classList.toggle('hidden', !available && !netmd);
   $('coverImg').classList.toggle('hidden', !shown);
-  $('coverAdd').classList.toggle('hidden', !!src || netmd);
+  $('coverAdd').classList.toggle('hidden', !!shown);
+  $('coverAdd').title = netmd ? 'Choose a picture from this computer. A standard disc cannot store a picture, so it is kept on this computer for this disc.' : 'Store a picture on the disc; it shows here whenever the disc is loaded';
   $('coverFind').classList.toggle('hidden', !!shown);            // the online search is only offered while there is no picture
   $('coverLookup').classList.toggle('hidden', !netmd || !!pcSrc);
   $('coverSearch').classList.remove('hidden');
   $('coverActions').classList.toggle('hidden', !(src || (netmd && pcSrc)));
-  $('coverChange').classList.toggle('hidden', netmd);
+  $('coverChange').classList.remove('hidden');
   if (shown) { $('coverImg').src = shown; $('coverImg').title = src ? 'The picture stored on this disc' : 'Album art found online, kept on this PC (it is not stored on the disc). Click to search for another.'; }
 }
 // The line under the disc name that says what the online lookup is doing.
@@ -4309,10 +4310,14 @@ async function openDiscSearch() {
 }
 $('coverSearch').addEventListener('click', openDiscSearch);
 async function chooseCover() {
-  if (netmd) { openCoverFinder(); return; }
   if (uploading) return;
   const r = await api().pick_image();
   if (!r.path) return;
+  if (netmd) {                                                  // a standard disc: kept on this PC, nothing is written to the disc
+    const s = await api().cover_pc_set(r.path);
+    if (s.error) { toast(s.error, true); return; }
+    toast('Album art kept on this PC'); load(true); return;
+  }
   openSheet(el('h2', { textContent: 'Preparing the picture…' }), el('div', { className: 'notice', textContent: 'Shrinking it to fit on the disc.' }));
   const p = await api().cover_prepare(r.path);
   if (p.error) { openSheet(el('h2', { textContent: 'Can’t use that picture' }), el('div', { className: 'notice warn', textContent: p.error }), el('div', { className: 'row' }, el('button', { textContent: 'Close', onclick: closeSheet }))); return; }
@@ -4413,6 +4418,7 @@ $('coverAdd').addEventListener('click', chooseCover);
 $('coverChange').addEventListener('click', chooseCover);
 $('coverImg').addEventListener('click', () => {
   if (nowCoverGroup) { const g = groupsOf().find(x => x.title === nowCoverGroup); if (g) { openGroupArt(g); return; } }
+  if (netmd) { openCoverFinder(); return; }
   chooseCover();
 });
 $('coverRemove').addEventListener('click', async () => {

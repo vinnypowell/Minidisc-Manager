@@ -292,6 +292,7 @@ I18N.add([
 ["(no title)", "(sin título)"],
 ["Find album art online", "Buscar la portada del álbum en línea"],
 ["Forget the album art kept on this PC for this disc?", "¿Olvidar la portada del álbum guardada en este PC para este disco?"],
+["Choose a picture from this computer. A standard disc cannot store a picture, so it is kept on this computer for this disc.", "Elige una imagen de este ordenador. Un disco estándar no puede guardar una imagen, así que se guarda en este ordenador para este disco."],
 ["Album art removed", "Portada del álbum quitada"],
 ["Remove the picture from the disc?", "¿Quitar la imagen del disco?"],
 ["Picture removed", "Imagen quitada"],

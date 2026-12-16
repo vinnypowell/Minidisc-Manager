@@ -78,7 +78,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.69.1'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.69.2'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -1121,6 +1121,35 @@ def _mac_service_setup():
                     'You can also install it by hand: open Terminal and run' + nl + 'sudo sh ' + shlex.quote(installer), ['OK'], 'OK', 'stop')
 
 
+def _page_port(ui):
+    """The port the window loads its page from. Normally 42001 (the page's saved settings belong to that address). A copy of the program
+    that did not exit fully can keep 42001 without answering, and every later start then shows a blank window: in that case use the next free port."""
+    import socket
+    import urllib.request
+
+    def free(port):
+        with socket.socket() as s:
+            if sys.platform != 'win32':
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(('127.0.0.1', port))
+                return True
+            except OSError:
+                return False
+
+    if free(42001):
+        return 42001
+    try:                                                                # taken: fine if it is a working copy of this same page
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open('http://127.0.0.1:42001/' + os.path.basename(ui), timeout=3) as r:
+            with open(ui, 'rb') as f:
+                if r.read() == f.read():
+                    return 42001
+    except (OSError, ValueError):
+        pass
+    return next((p for p in range(42002, 42050) if free(p)), None)
+
+
 def main():
     _mac_service_setup()
     api = Api()
@@ -1253,7 +1282,7 @@ def main():
 
     api._window.events.closing += on_closing
     try:
-        webview.start(private_mode=False, storage_path=WEBVIEW_DIR)
+        webview.start(private_mode=False, storage_path=WEBVIEW_DIR, http_port=_page_port(ui))
     except Exception as e:
         _start_failed(e)
 

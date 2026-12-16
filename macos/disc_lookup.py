@@ -615,6 +615,26 @@ class DiscLookupMixin:
         out['byPosition'] = by_position
         return out
 
+    def cover_pc_set(self, path):
+        """Keeps a picture the user chose from a file as the album art of the standard disc that is showing (on this PC, not on the disc)."""
+        import shutil
+        import tempfile
+        key = self._netmd_disc_key(self._tracks) if self._loaded_netmd else None
+        if not key:
+            return {'error': 'There is no disc loaded to keep the picture for.'}
+        folder = tempfile.mkdtemp(prefix='mdm-coverpc-')
+        out = os.path.join(folder, 'cover.jpg')
+        try:
+            self._ffmpeg(['-i', path, '-frames:v', '1', '-vf', "scale='min(1024,iw)':'min(1024,ih)':force_original_aspect_ratio=decrease",
+                          '-pix_fmt', 'yuvj420p', '-q:v', '3', out])
+            with open(out, 'rb') as f:
+                save_cover(key, f.read())
+        except (RuntimeError, OSError):
+            return {'error': 'That file could not be read as a picture.'}
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        return {'ok': True}
+
     def cover_pc_remove(self):
         """Forgets the album art kept on this PC for the standard disc that is showing."""
         key = self._netmd_disc_key(self._tracks) if self._loaded_netmd else None

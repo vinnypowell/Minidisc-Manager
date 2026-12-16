@@ -851,6 +851,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.69.2: a standard disc can be given a picture from a file on your computer (+ Disc image, or Change once it has one); it is kept on the computer, nothing is written to the disc. Fixed a blank window on start when an earlier copy of the program had not closed fully.
 - 0.69.1: the user manual now covers Add spatial audio to this disc, the step-by-step window for Convert to Hi-MD and the battery reminder when the recorder has to be restarted. No other changes.
 - 0.69.0: new "Add spatial audio to this disc" (Recording card): gives tracks already on a Hi-MD disc a Spatial 5.1 or 7.1 version made from the disc's own audio.
   It has the same step-by-step window and spoken steps as an Add, a "How it works" page (also in French, German, Dutch and Spanish), and the Opus choices show their
