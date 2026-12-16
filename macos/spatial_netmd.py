@@ -13,7 +13,9 @@ import os
 import re
 import shutil
 import struct
+import sys
 import threading
+import time
 import uuid
 
 import spatial
@@ -27,6 +29,7 @@ HEAD = b'\xa0\x00\x00\x00'
 ROOM = UNIT - len(HEAD)
 BYTES_PER_SECOND = 2 * ROOM * 44100 / 1024          # payload bytes per second of LP2
 UNITS_PER_SECOND = 512                              # the recorder's measure of space: units per second of SP
+SONG_FORMATS = {'sp': 1, 'lp2': 2, 'lp4': 4}        # how a new song can be recorded, and how much less room than SP it takes
 CACHE_FILE = os.path.join(USER_DIR, 'netmd-spatial.json')
 
 
@@ -162,7 +165,7 @@ class SpatialNetMdMixin:
                 pairs = [(match(e, music), e) for e in known]
             else:                                                  # not read on this computer yet: the tracks before it are offered, the first play reads the list
                 m = re.match(r'([0-9]+(?:\.[0-9]+){1,2})$', data['title'][len(TITLE):].strip())
-                pairs = [(t, {'layout': m.group(1) if m else ''}) for t in music if t['number'] < data['number'] and t['codec'].startswith('SP')]
+                pairs = [(t, {'layout': m.group(1) if m else ''}) for t in music if t['number'] < data['number'] and t['codec'].startswith(('SP', 'LP'))]
             for t, e in pairs:
                 if t is not None:
                     self._spn_mark(t, e)
@@ -214,6 +217,194 @@ class SpatialNetMdMixin:
                 f.write(data)
             os.replace(path + '.part', path)
 
+    # -- play as it arrives: one background read of the data track; each song's spatial file is released the moment it is complete ----------
+    _spn_job = None                      # {'sig', 'cond', 'thread', 'proc', 'finished', 'error', 'got', 'ends'}
+    _spn_tls = threading.local()
+
+    def _cancel_extract(self):
+        """Anything else that needs the recorder stops the background read first (between sectors). Starting to play another surround track does not."""
+        job = self._spn_job
+        if job is not None and not job['finished'] and threading.current_thread() is not job['thread'] and not getattr(self._spn_tls, 'keep', False):
+            job['stop'] = True
+            t0 = time.time()
+            while not job['finished'] and time.time() - t0 < 40:
+                proc = job['proc']
+                if proc is not None:
+                    try:
+                        proc.stdin.write('stop\n')
+                        proc.stdin.flush()
+                    except (OSError, ValueError, AttributeError):
+                        pass
+                with job['cond']:
+                    job['cond'].wait(0.5)
+            if not job['finished'] and job['proc'] is not None:
+                try:
+                    job['proc'].terminate()
+                except OSError:
+                    pass
+        return super()._cancel_extract()
+
+    def play_spatial(self, index, number, on_pulled=None):
+        was = getattr(self._spn_tls, 'keep', False)
+        self._spn_tls.keep = True
+        try:
+            return super().play_spatial(index, number, on_pulled)
+        finally:
+            self._spn_tls.keep = was
+
+    @staticmethod
+    def _spn_scan(path, state):
+        """Looks at what has arrived of a data track so far. state keeps the place; returns [(manifest entry, bytes)] of the songs that have become complete.
+        Raises ValueError when what arrived is not what was written."""
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            return []
+        with open(path, 'rb') as f:
+            if state.get('at') is None:
+                head = f.read(512)
+                k = head.find(b'data')
+                if k < 0 or len(head) < k + 8:
+                    if size > 4096:
+                        raise ValueError('what came back from the recorder is not LP2 audio')
+                    return []
+                state['at'], state['payload'] = k + 8, bytearray()
+            f.seek(state['at'])
+            raw = f.read()
+        n = len(raw) // UNIT
+        p = state['payload']
+        for i in range(n):
+            p += raw[i * UNIT + 4:(i + 1) * UNIT]
+        state['at'] += n * UNIT
+        if 'files' not in state:
+            if len(p) < 12:
+                return []
+            if bytes(p[:8]) != MAGIC:
+                raise ValueError('this track does not hold spatial audio made by this program')
+            ml = struct.unpack_from('<I', p, 8)[0]
+            if len(p) < 12 + ml:
+                return []
+            state['files'] = json.loads(bytes(p[12:12 + ml]).decode('utf-8'))['files']
+            state['next'], state['off'], state['entries'] = 0, 12 + ml, []
+        out = []
+        while state['next'] < len(state['files']):
+            e = state['files'][state['next']]
+            end = state['off'] + int(e['bytes'])
+            if len(p) < end:
+                break
+            b = bytes(p[state['off']:end])
+            if hashlib.sha256(b).hexdigest() != e['sha256']:
+                raise ValueError('the spatial version of "%s" did not come back intact' % e.get('title'))
+            info, _ = spatial.unpack(b)
+            e = dict(e, codec=info['codec'], channels=info['channels'], layout=info.get('layout') or e.get('layout', ''), quality=info.get('quality', ''),
+                     seconds=e.get('seconds') or int(round(info['seconds'])))
+            state['entries'].append(e)
+            out.append((e, b))
+            state['off'], state['next'] = end, state['next'] + 1
+        return out
+
+    def _spn_start(self):
+        spn = dict(self._spn)
+        job = {'sig': self._spn_sig, 'cond': threading.Condition(), 'proc': None, 'finished': False, 'stop': False, 'error': '', 'got': 0, 'ends': {}}
+
+        def on_event(m):
+            if job['proc'] is None:
+                job['proc'] = self._proc
+            if m.get('event') == 'progress':
+                job['got'] = m.get('done') or job['got']
+
+        def work():
+            os.makedirs(PLAY_DIR, exist_ok=True)
+            out = os.path.join(PLAY_DIR, 'spstream-%s.atrac3.wav' % uuid.uuid4().hex[:8])
+            box, state = {}, {}
+
+            def read():
+                try:
+                    with self._lock:
+                        box['res'] = {'error': 'stopped'} if job['stop'] else self._run_helper('fetch_raw_stream', {'index': int(spn['index']), 'out': out}, on_event, helper=NETMD_HELPER)
+                except Exception as exc:
+                    box['res'] = {'error': str(exc)}
+
+            reader = threading.Thread(target=read, daemon=True)
+            job['thread'] = reader
+            reader.start()
+            bad = ''
+            t0 = time.time()
+            try:
+                while True:
+                    alive = reader.is_alive()
+                    if not bad:
+                        try:
+                            ready = self._spn_scan(out, state)
+                        except (ValueError, KeyError, struct.error, spatial.SpatialError) as exc:
+                            bad, ready = str(exc), []
+                            job['stop'] = True
+                            if job['proc'] is not None:
+                                try:
+                                    job['proc'].stdin.write('stop\n')
+                                    job['proc'].stdin.flush()
+                                except (OSError, ValueError, AttributeError):
+                                    pass
+                        if ready:
+                            self._spn_keep(ready)
+                            self.log('spatial: %s ready to play %.0f s into the read' % (', '.join(e['title'] for e, _ in ready), time.time() - t0))
+                        if 'files' in state and not job['ends']:
+                            at = 12
+                            for e in state['files']:
+                                at += int(e['bytes'])
+                                job['ends'][e['title']] = at * FRAME // (2 * ROOM)
+                        with job['cond']:
+                            job['cond'].notify_all()
+                    if not alive:
+                        break
+                    reader.join(0.5)
+                res = box.get('res') or {'error': 'the read ended without an answer'}
+                complete = 'files' in state and state.get('next') == len(state['files']) and not bad
+                if complete:
+                    self._spn_cache_write(spn['seconds'], state['entries'])
+                elif bad:
+                    job['error'] = 'bad: ' + bad
+                else:
+                    job['error'] = res.get('error') or 'bad: the data track ended before all of it had arrived'
+            except Exception as exc:
+                job['error'] = 'bad: %s' % exc
+            finally:
+                reader.join(60)
+                self._rm(out)
+                with job['cond']:
+                    job['finished'] = True
+                    job['cond'].notify_all()
+
+        job['thread'] = threading.Thread(target=work, daemon=True)
+        self._spn_job = job
+        job['thread'].start()
+        return job
+
+    def _spn_pull_streamed(self, track, have):
+        """Waits until this song's spatial file has arrived. Returns (path, ''), ('', why not), or None to fall back to reading the whole data track first."""
+        with self._spn_lock:
+            job = self._spn_job
+            if job is None or job['finished'] or job['sig'] != self._spn_sig:
+                if have():
+                    return have(), ''
+                job = self._spn_start()
+        while True:
+            p = have()
+            if p:
+                return p, ''
+            if job['finished']:
+                err = job['error']
+                if not err:
+                    return '', 'There is no spatial version of this track on the disc.'
+                if err.startswith('bad: ') or 'Unknown command' in err:
+                    self.log('spatial: reading as it arrives did not work (%s); reading the whole track first instead' % err)
+                    return None
+                return '', err
+            total = job['ends'].get(track['title']) or 0
+            self._sp_say(phase='read', name=track['title'], done=min(job['got'], total) if total else 0, total=total)
+            with job['cond']:
+                job['cond'].wait(1.0)
+
     def _spatial_pull_inner(self, track, raw=False):
         sp = track['spatial']
         if not sp.get('netmd'):
@@ -226,6 +417,12 @@ class SpatialNetMdMixin:
             return have(), ''
         if raw or not self._spn or not self._spn['ok']:
             return '', 'busy' if raw else 'This recorder cannot read the spatial audio back.'
+        if sys.platform == 'win32':                                    # the Mac's background service does not run the streaming read
+            got = self._spn_pull_streamed(track, have)
+            if got is not None:
+                if got[0]:
+                    sp['bytes'] = os.path.getsize(got[0])
+                return got
         with self._spn_lock:
             if have():
                 return have(), ''
@@ -258,7 +455,8 @@ class SpatialNetMdMixin:
         fit = [{'number': t['number'], 'key': '', 'title': t['title'], 'seconds': t['seconds'], 'codec': t['codec'], 'kbps': t.get('kbps')}
                for t in tracks if not t['spatial'] and t['codec'] == 'SP']
         already = self._spn['seconds'] * BYTES_PER_SECOND if self._spn else 0           # what is there now is written again, together with the new files
-        room = max(0, int((res['disc']['free'] / UNITS_PER_SECOND - 15) * 2 * BYTES_PER_SECOND * 0.98 - already))
+        self._spn_free = res['disc']['free'] / UNITS_PER_SECOND
+        room = max(0, int((self._spn_free + (self._spn['seconds'] / 2 if self._spn else 0) - 15) * 2 * BYTES_PER_SECOND * 0.98 - already))      # counting the space the old data track can give up
         self._spn_room = room
         os.makedirs(SPATIAL_DIR, exist_ok=True)
         return {'tracks': fit, 'have': sum(1 for t in tracks if t['spatial']), 'low': sum(1 for t in tracks if not t['spatial'] and t['codec'] != 'SP'),
@@ -369,6 +567,7 @@ class SpatialNetMdMixin:
                 bad.append('%s: this is already a surround file; choose an ordinary stereo file.' % name)
                 continue
             files.append({'path': f['path'], 'title': f.get('title') or os.path.splitext(name)[0], 'seconds': int(f.get('seconds') or 0)})
+        self._spn_free = res['disc']['free'] / UNITS_PER_SECOND
         os.makedirs(SPATIAL_DIR, exist_ok=True)
         return {'files': files, 'bad': bad, 'freeSeconds': res['disc']['free'] / UNITS_PER_SECOND, 'bps': BYTES_PER_SECOND,
                 'already': int(self._spn['seconds'] * BYTES_PER_SECOND) if self._spn else 0,
@@ -415,9 +614,10 @@ class SpatialNetMdMixin:
         finally:
             shutil.rmtree(folder, ignore_errors=True)
 
-    def spn_add_write(self, index):
-        """WRITES TO THE DISC. Adds the job's files as SP tracks, then stores their spatial versions in the data track. Returns {ok, added, stored, reinsert} or {error, added, stored}."""
+    def spn_add_write(self, index, fmt='sp'):
+        """WRITES TO THE DISC. Adds the job's files as tracks in `fmt` (sp, lp2 or lp4), then stores their spatial versions in the data track. Returns {ok, added, stored, reinsert} or {error, added, stored}."""
         self._sp_state()
+        fmt = fmt if fmt in SONG_FORMATS else 'sp'
         job = self._sp_disc_job
         if not job or not job['parts']:
             return {'error': 'There is nothing to add.', 'added': 0, 'stored': 0}
@@ -429,8 +629,8 @@ class SpatialNetMdMixin:
             if 'error' in res or not res.get('disc'):
                 return {'error': res.get('error') or 'Could not read the disc.', 'added': 0, 'stored': 0}
             already = self._spn['seconds'] * BYTES_PER_SECOND if self._spn else 0
-            need = sum(p['seconds'] for p in job['parts']) + (job['bytes'] + already) / (2 * BYTES_PER_SECOND * 0.98) + 15
-            free = res['disc']['free'] / UNITS_PER_SECOND
+            need = sum(p['seconds'] for p in job['parts']) / SONG_FORMATS[fmt] + (job['bytes'] + already) / (2 * BYTES_PER_SECOND * 0.98) + 15
+            free = res['disc']['free'] / UNITS_PER_SECOND + (self._spn['seconds'] / 2 if self._spn and job.get('makeRoom') else 0)
             if need > free:
                 return {'error': 'These songs and their spatial versions need about %d minutes of SP space and the disc has %d free. Nothing was written. Try fewer songs, 5.1, or a lower quality.' % (-(-need // 60), free // 60), 'added': 0, 'stored': 0}
             count = len(job['parts'])
@@ -443,13 +643,13 @@ class SpatialNetMdMixin:
                         self._sp_say(phase='spadd', n=n, count=count, name=title, done=m.get('done', 0), total=m.get('total', 0))
                 with self._lock:
                     self._drop_cache()
-                    up = self._run_helper('upload', {'files': [{'path': p['path'], 'title': title}], 'copyDir': COPIES_DIR, 'format': 'sp'}, progress, helper=NETMD_HELPER)
+                    up = self._run_helper('upload', {'files': [{'path': p['path'], 'title': title}], 'copyDir': COPIES_DIR, 'format': fmt}, progress, helper=NETMD_HELPER)
                     ls = self._run_helper('list', {}, helper=NETMD_HELPER) if 'error' not in up else None
                 if 'error' in up:
                     return {'error': '"%s" could not be written: %s%s' % (title, up['error'], ' The songs before it are on the disc; "Add spatial audio to this disc" can give them their spatial versions.' if added else ''), 'added': added, 'stored': 0}
                 added += 1
                 try:
-                    self._save_copies((up.get('result') or {}).get('copies'), 'sp')
+                    self._save_copies((up.get('result') or {}).get('copies'), fmt)
                 except OSError:
                     pass
                 if 'error' in ls:
@@ -473,6 +673,178 @@ class SpatialNetMdMixin:
         if self._sp_disc_job:
             self._sp_disc_job['skipCheck'] = bool(on)
         return {'ok': True}
+
+    # -- will it fit, and writing into the space of the old data track when it only fits that way ------------------------
+    _spn_free = 0.0                      # seconds of SP free on the standard disc now showing
+
+    def spn_fit(self, mode, quality, seconds, new_songs=False, fmt='sp'):
+        """Asked by the page BEFORE any surround is made (and as the choices change). seconds: the lengths of the songs that get a spatial version;
+        new_songs: those songs are also still to be written in SP. Returns {ok, makeRoom, text}. Reads nothing."""
+        ch = {'5.1': 6, '7.1': 8}.get(mode, 8)
+        kbps = spatial.OPUS_KBPS.get(quality, spatial.OPUS_KBPS['high']) * ch / 12
+        music = sum(float(x) for x in seconds)
+        songs = music / SONG_FORMATS.get(fmt, 1) if new_songs else 0
+        old = self._spn['seconds'] * BYTES_PER_SECOND if self._spn else 0
+        data = (old + music * kbps * 125 * 1.06) / (2 * BYTES_PER_SECOND * 0.98)          # seconds of SP the new data track takes, with a margin
+        free = self._spn_free
+        need = songs + data + 15
+        freed = self._spn['seconds'] / 2 if self._spn else 0
+        mins = lambda s: int(-(-s // 60))
+        if need <= free:
+            return {'ok': True, 'makeRoom': False, 'text': 'It fits: about %d minutes of the disc are needed while it works, and %d are free.' % (mins(need), int(free // 60))}
+        if old and need <= free + freed and songs + 15 <= free:
+            return {'ok': True, 'makeRoom': True, 'text': 'It fits if the program makes room first: there is not space for a second copy of the surround already on the disc, so it will be kept on this computer while the new track is written. You will be asked before it starts.'}
+        over = need - (free + freed)
+        if songs + 15 > free:
+            return {'ok': False, 'makeRoom': False, 'text': 'These songs do not fit on the disc even without their surround: in %s they need about %d minutes of it and %d are free. Untick a song%s.' % (fmt.upper(), mins(songs + 15), int(free // 60), '' if fmt == 'lp4' else ' or choose a longer-playing format')}
+        return {'ok': False, 'makeRoom': False, 'text': 'This does not fit on the disc: it is about %d %s too much. Untick a song, choose 5.1, or choose a lower quality.' % (max(1, mins(over)), 'minute' if mins(over) <= 1 else 'minutes')}
+
+    def spn_make_room(self, on):
+        """For the job that has just been started: the user agreed that the old data track may be erased before the new one is written."""
+        if self._sp_disc_job:
+            self._sp_disc_job['makeRoom'] = bool(on)
+        return {'ok': True}
+
+    @staticmethod
+    def _spn_rescue_paths():
+        d = os.path.join(USER_DIR, 'spatial-rescue')
+        return d, os.path.join(d, 'data.atrac3.wav'), os.path.join(d, 'info.json')
+
+    def spn_rescue_status(self):
+        """Whether surround audio is waiting on this computer because a make-room write did not finish: {waiting, songs, when}."""
+        _d, wav, info = self._spn_rescue_paths()
+        if not (os.path.isfile(wav) and os.path.isfile(info)):
+            return {'waiting': False}
+        try:
+            with open(info, encoding='utf-8') as f:
+                m = json.load(f)
+            return {'waiting': True, 'songs': [e['title'] for e in m['files']], 'when': m.get('when', '')}
+        except (OSError, ValueError, KeyError):
+            return {'waiting': False}
+
+    def spn_rescue_discard(self):
+        shutil.rmtree(self._spn_rescue_paths()[0], ignore_errors=True)
+        return {'ok': True}
+
+    def _spn_rescue_save(self, files):
+        d, wav, info = self._spn_rescue_paths()
+        os.makedirs(d, exist_ok=True)
+        with open(wav + '.part', 'wb') as f:
+            f.write(lp2_wav(to_frames(build_payload(files))))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(wav + '.part', wav)
+        with open(wav, 'rb') as f:                                     # read it back before anything is erased on the strength of it
+            if [e['title'] for e, _ in parse_readback(f.read())] != [e['title'] for e, _ in files]:
+                raise ValueError('the safety copy on this computer did not read back')
+        with open(info + '.part', 'w', encoding='utf-8') as f:
+            json.dump({'when': time.strftime('%d %B, %H:%M'), 'files': [{'title': e['title'], 'seconds': e['seconds']} for e, _ in files]}, f, ensure_ascii=False)
+        os.replace(info + '.part', info)
+
+    def _spn_write_checked(self, index, files, tell, events, check):
+        """WRITES TO THE DISC. Appends `files` as a new data track and, when check is set, reads it back. Returns (seconds of the track as the disc has it, '') or (None, why not)."""
+        frames = to_frames(build_payload(files))
+        seconds = int(round(len(frames) / FRAME * 1024 / 44100))
+        os.makedirs(SPATIAL_DIR, exist_ok=True)
+        src = os.path.join(SPATIAL_DIR, 'data-%s.atrac3.wav' % uuid.uuid4().hex[:8])
+        name = 'the spatial audio'
+        try:
+            with open(src, 'wb') as f:
+                f.write(lp2_wav(frames))
+            with self._lock:
+                before = self._run_helper('list', {}, helper=NETMD_HELPER)
+            if 'error' in before:
+                return None, before['error']
+            n = before['result']['trackCount']
+            tell('write', 0, len(frames), name)
+            with self._lock:
+                up = self._run_helper('upload_clone', {'append': True, 'tracks': [{'title': data_title(files), 'codec': 'LP2', 'file': src, 'kind': 'atrac3wav', 'seconds': seconds}]},
+                                      events('write', name), helper=NETMD_HELPER)
+            if 'error' in up:
+                return None, 'The spatial audio could not be written: %s' % up['error']
+            with self._lock:
+                after = self._run_helper('list', {}, helper=NETMD_HELPER)
+            last = None
+            if 'result' in after:
+                flat = sorted((t for g in after['result']['groups'] for t in g['tracks']), key=lambda t: t['index'])
+                if len(flat) == n + 1 and is_data_track(flat[-1]):
+                    last = flat[-1]
+            if last is None:
+                return None, 'The data track was sent, but the disc does not show it where it should be.'
+            if check:
+                tell('verify', 0, len(frames), name)
+                back, err = self._spn_read(last['index'], self._spn_exploit(index), events('verify', name))
+                if err or [e['sha256'] for e, _ in back] != [hashlib.sha256(b).hexdigest() for _, b in files]:
+                    return None, 'The new data track did not read back correctly%s.' % (' (%s)' % err if err else '')
+            return last['seconds'], ''
+        finally:
+            self._rm(src)
+
+    def _spn_store_make_room(self, index, old, files, count, tell, events):
+        """WRITES TO THE DISC, erasing first. Only reached when the user agreed. The surround (old and new) is saved on this computer and checked there before the
+        old data track is erased, and that copy is deleted only after the new data track has read back identical."""
+        safe = ' Your surround audio is safe on this computer: open “Add spatial audio to this disc” and press “Put it back on the disc”.'
+        try:
+            self._spn_rescue_save(files)
+        except (OSError, ValueError) as exc:
+            return {'error': 'A safety copy could not be made on this computer (%s), so nothing was erased or changed.' % exc, 'stored': 0}
+        with self._lock:
+            gone = self._run_helper('delete', {'indexes': [old['index']]}, helper=NETMD_HELPER)
+        if 'error' in gone:
+            self.spn_rescue_discard()
+            return {'error': 'Room could not be made on the disc (%s), so nothing was changed.' % gone['error'], 'stored': 0}
+        secs, err = self._spn_write_checked(index, files, tell, events, True)
+        if err:
+            return {'error': err + safe, 'stored': 0}
+        self.spn_rescue_discard()
+        self._spn_cache_write(secs, [dict(e, bytes=len(b), sha256=hashlib.sha256(b).hexdigest()) for e, b in files])
+        res = self.load(index)
+        if res.get('disc'):
+            self._spn_keep(files)
+        self._sp_log('spatial on a standard disc (room made first): %d stored, %d in the data track' % (count, len(files)))
+        return {'ok': True, 'stored': count}
+
+    def spn_rescue_restore(self, index):
+        """WRITES TO THE DISC: puts back the surround audio that is waiting on this computer after a make-room write did not finish."""
+        self._sp_state()
+        st = self.spn_rescue_status()
+        if not st['waiting']:
+            return {'error': 'There is nothing waiting to be put back.'}
+        if not self._is_netmd(index):
+            return {'error': 'Put the standard MiniDisc it belongs to in the recorder first.'}
+        if self._spn_stale_msg():
+            return {'error': self._spn_stale_msg()}
+        res = self.load(index)
+        if 'error' in res or not res.get('disc'):
+            return {'error': res.get('error') or 'Could not read the disc.'}
+        titles = {t['title'] for t in res['disc']['tracks']}
+        if not titles & set(st['songs']):
+            return {'error': 'This does not look like the disc it came from: none of its songs are here (%s). Put that disc in and try again.' % ', '.join(st['songs'][:4])}
+        with open(self._spn_rescue_paths()[1], 'rb') as f:
+            files = parse_readback(f.read())
+        if self._spn:                                                  # a data track is here already: the one that failed, or a good one
+            there, _err = self._spn_read(self._spn['index'], self._spn_exploit(index))
+            if there is not None:
+                if [e['sha256'] for e, _ in there] == [hashlib.sha256(b).hexdigest() for _, b in files]:
+                    self.spn_rescue_discard()
+                    return {'ok': True, 'songs': len(files)}           # it did get written after all
+                return {'error': 'This disc already has surround on it that reads back fine, and it is not the same as the copy on this computer, so nothing was changed. Is it the right disc?'}
+            if 'did not come back intact' not in _err and 'does not hold spatial audio' not in _err and 'came back empty' not in _err:
+                return {'error': _err + ' Nothing was changed. Try again after reconnecting the recorder.'}
+            with self._lock:                                           # it read, and what is in it is damaged: that is the failed write
+                gone = self._run_helper('delete', {'indexes': [self._spn['index']]}, helper=NETMD_HELPER)
+            if 'error' in gone:
+                return {'error': 'The damaged track from the failed write could not be cleared (%s). Nothing else was changed.' % gone['error']}
+        noop = lambda *a: None
+        secs, err = self._spn_write_checked(index, files, noop, lambda step, name: (lambda m: None), True)
+        if err:
+            return {'error': err + ' The copy on this computer has been kept.'}
+        self.spn_rescue_discard()
+        self._spn_cache_write(secs, [dict(e, bytes=len(b), sha256=hashlib.sha256(b).hexdigest()) for e, b in files])
+        res = self.load(index)
+        if res.get('disc'):
+            self._spn_keep(files)
+        return {'ok': True, 'songs': len(files)}
 
     def _spn_exploit(self, index):
         from himd_app import FETCH_PIDS
@@ -514,6 +886,8 @@ class SpatialNetMdMixin:
             if match(p, music) is None:
                 return {'error': 'The disc has changed since the list was shown. Nothing was written.', 'stored': 0}
         old = dict(self._spn) if self._spn else None
+        if job.get('makeRoom') and self.spn_rescue_status()['waiting']:
+            return {'error': 'Surround from an earlier job is still waiting on this computer to be put back. Deal with that first. Nothing was erased.', 'stored': 0}
         files = []
         if old:
             have, err = self._spn_read(old['index'], exploit, events('read', 'the spatial audio already on the disc'))
@@ -529,6 +903,16 @@ class SpatialNetMdMixin:
         payload = build_payload(files)
         frames = to_frames(payload)
         seconds = int(round(len(frames) / FRAME * 1024 / 44100))
+        if old and job.get('makeRoom'):
+            with self._lock:
+                ls = self._run_helper('list', {}, helper=NETMD_HELPER)
+            if 'error' in ls:
+                return {'error': ls['error'] + ' Nothing was erased.', 'stored': 0}
+            free = ls['result']['left'] / UNITS_PER_SECOND
+            if seconds / 2 + 15 > free:                                # there is no room beside the old one: this is what the user agreed to
+                if seconds / 2 + 10 > free + old['seconds'] / 2:
+                    return {'error': 'Even with the old surround out of the way this would not fit, so nothing was erased or changed. Try 5.1 or a lower quality.', 'stored': 0}
+                return self._spn_store_make_room(index, old, files, count, tell, events)
         src = os.path.join(job['folder'], 'data.atrac3.wav')
         with open(src, 'wb') as f:
             f.write(lp2_wav(frames))

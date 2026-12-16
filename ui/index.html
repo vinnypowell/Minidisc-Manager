@@ -725,6 +725,8 @@
 <script src="lang_es_p41.js"></script>
 <script src="lang_p42.js"></script>
 <script src="lang_es_p42.js"></script>
+<script src="lang_p43.js"></script>
+<script src="lang_es_p43.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -1183,6 +1185,15 @@ function drawTimeLeft(d, isNetmd) {
   const body = isNetmd      // a standard disc is measured in SP: LP2 and LP4 hold 2x and 4x as much
     ? [section('Standard disc', [['SP', d.free / d.perSecond], ['LP2', d.free / d.perSecond * 2], ['LP4', d.free / d.perSecond * 4]])]
     : TIME_LEFT_HIMD.map(([name, modes]) => section(name, modes.map(([label, rate]) => [label, d.free / rate])));
+  if (isNetmd && (canFetchDev || canExploitDev)) {                        // songs in SP together with their surround, kept in the silent data track (spatial_netmd.py)
+    const cell = (tag, text) => el(tag, { textContent: text });
+    const short = n => left(n).replace(' h ', 'h ').replace(/h (\d+) min$/, 'h $1m');
+    const fits = (perCh, ch) => (d.free / d.perSecond) / (1 + perCh * ch / 259);          // 259 kbps: what one second of SP space holds as hidden data
+    body.push(el('div', { className: 'tl-sec tl-wide' }, el('div', { className: 'tl-name', textContent: 'SP with surround' }),
+      el('div', {}, el('table', {}, el('tr', {}, cell('th', ''), cell('th', '5.1'), cell('th', '7.1')),
+        ...[['High', 64], ['Medium', 512 / 12], ['Low', 256 / 12]].map(([label, k]) => el('tr', {}, cell('td', label), ...[6, 8].map(ch => cell('td', short(fits(k, ch))))))),
+        el('div', { className: 'tl-note', textContent: 'About how much more music fits, with each song in SP and its surround version.' }))));
+  }
   if (!isNetmd) {
     const cell = (tag, text) => el(tag, { textContent: text });
     const short = n => left(n).replace(' h ', 'h ').replace(/h (\d+) min$/, 'h $1m');      // three columns have to fit a narrow card
@@ -2058,6 +2069,13 @@ async function loadDisc(noSync) {
     if (ex.wiki != null) vals.append(part('Wikipedia', fmtSize(ex.wiki)));
     if (ex.discogs != null) vals.append(part('Discogs', fmtSize(ex.discogs)));
   }
+  if (netmd && d.spData) {
+    const part = (label, v) => el('span', {}, el('span', { textContent: label }), el('b', { textContent: v }));
+    const songs = d.tracks.filter(t => !String(t.title || '').startsWith('Spatial data')), room = t => t.seconds / (/^LP4/.test(t.codec) ? 4 : /^LP2|SP mono/.test(t.codec) ? 2 : 1);
+    vals.append(part('Songs', len(Math.round(songs.reduce((a, t) => a + room(t), 0))) + ' SP'), part('Tracks', String(songs.length)),
+      part('Surround (HMSA)', fmtSize(d.spData.seconds * 16193) + ' · ' + len(Math.round(d.spData.seconds / 2)) + ' SP'));
+  }
+  sp.title = netmd ? 'The room the songs take, and the room their surround versions take in the silent data track on the disc.' : 'The audio is the music data on the disc; the lyrics, picture and track list are small files this app keeps in the disc\'s root folder. The rest of Used is the disc\'s own system files.';
   sp.classList.toggle('hidden', !vals.childNodes.length);
   requestAnimationFrame(() => $('usedBar').style.width = (100 * used / d.total).toFixed(1) + '%');
   $('trackCount').textContent = d.tracks.length;
@@ -2959,7 +2977,7 @@ async function remotePlay(t, startAt = 0) {                                     
   if (mdSp) {
     window.onSpatialProgress = m => {
       if (m.phase !== 'read') return;
-      setStatus('Reading the spatial audio from the disc (only the first time, it takes a few minutes)…' + (m.total ? ' ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%' : ''), true);
+      setStatus('Reading the spatial audio from the disc (only the first time)…' + (m.total ? ' ' + Math.round(100 * Math.min(1, (m.done || 0) / m.total)) + '%' : ''), true);
     };
   }
   remote.state = 'ready'; remote.base = startAt; remote.lastTrack = 0; markNow();
@@ -2992,7 +3010,7 @@ async function playTrack(t, auto) {                                  // auto: th
     setStatus((m.phase === 'read' ? 'Reading the spatial version from the disc…' : 'Preparing the headphone surround mix…') + pct, true);
   };
   setStatus(t.hasCopy ? 'Opening the saved copy…' : netmd && !canFetchDev ? 'Reading the track from the recorder, sound starts in a few seconds…' : netmd ? 'Copying from the recorder, sound starts shortly…' : 'Reading from the disc…', true); markNow();
-  if (netmd && t.spatial && appSettings.spatialBinaural !== false) toast('Playing the spatial version. The first time, all the spatial audio on this disc is read from the recorder, which takes a few minutes.', false, 9000);
+  if (netmd && t.spatial && appSettings.spatialBinaural !== false) toast('Playing the spatial version. The first time, it is read from the recorder: each song can play as soon as it has arrived, while the rest of the disc is read behind it.', false, 9000);
   else if (netmd && !t.hasCopy) toast('Reading this track from the recorder. It will take a few seconds to start.', false, 7000);
   let r = null;
   if (t.spatial && appSettings.spatialBinaural !== false) {                 // the spatial version, rendered for headphones; if that fails the stereo track plays
@@ -4143,6 +4161,10 @@ function drawDisc(d) {
     item.append(dot, (ts[0].groupTitle || 'untitled group') + ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(secs) + ')'); legend.append(item);
   });
   legend.style.display = gOrder.length ? 'flex' : 'none';
+  if (d.netmd && d.spData && d.spData.hidden) {                                // the silent data track that holds the songs' surround gets a block of its own
+    const n = d.tracks.filter(t => t.spatial).length, spBlocks = d.spData.seconds / 2 * d.perSecond;
+    parts.push({ label: 'Spatial Audio Data' + (n ? ' (surround for ' + n + (n === 1 ? ' song)' : ' songs)') : '') + ' · ' + fmtSize(d.spData.seconds * 16193) + ' · ' + sz(spBlocks), blocks: spBlocks, color: '#38bdf8' });
+  }
   const other = usedBlocks - parts.reduce((n, p) => n + p.blocks, 0);          // (the tracks' arcs already include their spatial files)
   if (other > 0.5) parts.push({ label: 'Other data (index, spare blocks) · ' + sz(other * d.blockSize), blocks: other, color: 'var(--muted)' });
   let offset = 0;
@@ -9837,30 +9859,60 @@ const SPN_SAY = {
   write: 'Now writing the surround for all your songs, including the new one.',
   verify: 'Last step. Checking that it wrote correctly.' };
 const SPN_TEXT = { read: 'Copying the surround for your other songs off the disc', write: 'Writing the surround for all your songs, including the new one', verify: 'Reading it back to check it wrote correctly' };
+// Before any surround is made for a standard disc: does it fit, and if only by erasing the old surround first, is that all right? Resolves with null (stop) or {room}.
+async function spnReady(mode, quality, codec, seconds, newSongs, fmt) {
+  if (codec === 'lossless') return { room: false };
+  const fit = await api().spn_fit(mode, quality, seconds, newSongs, fmt || 'sp');
+  if (!fit.ok) { toast(fit.text, true, 12000); return null; }
+  if (fit.makeRoom && !await askOk('There isn’t room on this disc for two copies of its surround, so the program will make room first:\n\n1. It copies the surround already on the disc to this computer.\n2. It erases the old hidden track.\n3. It writes the surround for all your songs into that space, and checks it.\n\nFor a few minutes the only copy of that surround will be on this computer. It is kept until the check passes, and if anything goes wrong you can put it back. Your songs are not touched.\n\nCarry on?')) return null;
+  return { room: !!fit.makeRoom };
+}
+// Surround that is waiting on this computer because a make-room write did not finish: offer to put it back. True when the window was taken over.
+async function spnRescueOffer() {
+  const st = await api().spn_rescue_status();
+  if (!st || !st.waiting) return false;
+  const msg = el('div', { className: 'notice warn', style: 'white-space:normal', textContent: 'The surround for ' + st.songs.join(', ') + ' was being rewritten (' + st.when + ') and did not finish. It is safe on this computer. Put the disc it belongs to in the recorder and it can be written back.' });
+  const put = el('button', { className: 'primary', textContent: 'Put it back on the disc', onclick: async () => {
+    put.disabled = true; uploading = true; msg.textContent = 'Writing the surround back and checking it. This takes several minutes. Please leave the recorder connected…';
+    let r; try { r = await api().spn_rescue_restore(current); } catch (e) { r = { error: String(e) }; }
+    uploading = false;
+    if (r.error) { put.disabled = false; msg.textContent = r.error; return; }
+    closeSheet(); toast('Done. The surround is back on the disc.', false, 8000); scan();
+  } });
+  openSheet(el('h2', { textContent: 'Surround waiting to go back on a disc' }), msg,
+    el('div', { className: 'row' }, el('button', { textContent: 'Not now', onclick: closeSheet }),
+      el('button', { className: 'danger', textContent: 'Throw it away', onclick: async () => { if (!await askOk('Delete the copy of that surround from this computer? It cannot be got back.')) return; await api().spn_rescue_discard(); closeSheet(); } }), put));
+  return true;
+}
 async function openNetmdSpAdd(paths) {
+  if (await spnRescueOffer()) return;
   const title = 'Add tracks with a spatial version';
   openSheet(el('h2', { textContent: title }), el('div', { className: 'sub', textContent: 'Checking the files and the disc…' }));
   const p = await api().spn_add_list(current, paths);
   const close = el('button', { textContent: 'Close', onclick: closeSheet });
   if (p.error || !p.files.length) { openSheet(el('h2', { textContent: title }), el('div', { className: 'notice warn', style: 'white-space:pre-wrap', textContent: p.error || p.bad.join('\n') || 'None of those files can be used.' }), el('div', { className: 'row' }, close)); return; }
   let smartOK = false; try { const st = await api().smart_status(); smartOK = !!(st && st.ready); } catch (e) { /* not available */ }
-  let mode = '7.1', codec = 'opus', quality = 'high', method = smartOK ? 'smart' : 'standard';
+  let mode = '7.1', codec = 'opus', quality = 'high', method = smartOK ? 'smart' : 'standard', fmt = 'sp';
   const boxes = p.files.map(f => el('input', { type: 'checkbox', checked: true, onchange: () => refresh() }));
   const picked = () => p.files.filter((f, i) => boxes[i].checked);
-  const minutes = (list, m, q) => (list.reduce((a, f) => a + f.seconds + f.seconds * p.rates[m][q] / 600 / (2 * p.bps * 0.98), 0) + p.already / (2 * p.bps) + 15) / 60;
   const choice = (value, list, set) => el('select', { onchange: e => { set(e.target.value); refresh(); } }, ...list.map(([k, n]) => el('option', { value: k, textContent: n, selected: k === value })));
   const room = el('div', { className: 'notice' }), skipBox = el('input', { type: 'checkbox', style: 'margin-top:3px' });
-  const go = el('button', { className: 'primary', textContent: 'Add to the disc', onclick: () => runNetmdSpAdd(picked(), mode, codec, quality, method, skipBox.checked, p.already > 0) });
+  const go = el('button', { className: 'primary', textContent: 'Add to the disc', onclick: () => runNetmdSpAdd(picked(), mode, codec, quality, method, skipBox.checked, p.already > 0, fmt) });
   const options = el('div', { style: 'display:grid;gap:8px;margin:10px 0' },
     el('label', {}, 'Make a ', choice(mode, [['7.1', '7.1 build'], ['5.1', '5.1 build']], v => mode = v)),
     ...(smartOK ? [el('label', {}, 'Method ', choice(method, [['smart', 'Smart (splits the audio components first; about two or three minutes a track)'], ['standard', 'Standard (fast)']], v => method = v))] : []),
-    el('label', {}, 'Quality ', choice(quality, [['low', 'Opus, Low (smallest)'], ['medium', 'Opus, Medium'], ['high', 'Opus, High']], v => quality = v)));
-  function refresh() {
-    const list = picked(), need = minutes(list, mode, quality), free = p.freeSeconds / 60, fits = need <= free;
-    room.className = 'notice' + (fits ? '' : ' warn');
-    room.textContent = list.length + (list.length === 1 ? ' song' : ' songs') + ' in SP with ' + mode + ' need about ' + Math.ceil(need) + ' minutes of the disc; it has ' + Math.floor(free) + ' free.'
-      + (fits ? '' : ' That is too much: untick a song, choose 5.1, or choose a lower quality.');
-    go.disabled = !list.length || !fits;
+    el('label', {}, 'Quality ', choice(quality, [['low', 'Opus, Low (smallest)'], ['medium', 'Opus, Medium'], ['high', 'Opus, High']], v => quality = v)),
+    el('label', {}, 'Record the stereo song as ', choice(fmt, [['sp', 'SP (plays on any deck)'], ['lp2', 'LP2 (half the room)'], ['lp4', 'LP4 (a quarter of the room, lower quality)']], v => fmt = v)),
+    el('div', { className: 'meta', style: 'white-space:normal', textContent: 'This only changes the stereo song a recorder plays. The surround is made from your file and is the same whichever you choose. Older decks without MDLP play LP2 and LP4 songs as silence.' }));
+  let asked = 0;
+  async function refresh() {
+    const list = picked(), my = ++asked;
+    go.disabled = true;
+    if (!list.length) { room.className = 'notice'; room.textContent = 'Tick at least one song.'; return; }
+    const fit = await api().spn_fit(mode, quality, list.map(f => f.seconds), true, fmt);
+    if (my !== asked) return;
+    room.className = 'notice' + (fit.ok && !fit.makeRoom ? '' : ' warn'); room.textContent = fit.text;
+    go.disabled = !fit.ok;
   }
   refresh();
   openSheet(el('h2', { textContent: title }),
@@ -9870,15 +9922,20 @@ async function openNetmdSpAdd(paths) {
     options, el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer' }, skipBox, el('span', {}, el('b', { textContent: 'Skip the check (a few minutes quicker)' }), el('div', { className: 'meta', style: 'white-space:normal', textContent: 'Normally the spatial audio is read back to make sure it wrote correctly before the old copy is erased. Without the check, a bad write would not be noticed and the spatial versions already on this disc could be lost. The songs themselves are not affected.' }))), room, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   floatSheet(true);
 }
-async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasOld) {
+async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasOld, fmt) {
+  const F = (fmt || 'sp').toUpperCase();
+  const ready = await spnReady(mode, quality, codec, list.map(f => f.seconds), true, fmt);
+  if (!ready) return;
+  if (ready.room) skipCheck = false;                                                 // the check is what lets the safety copy go
   uploading = true; stopPlayer();
   await api().disc_spatial_begin();
   if (skipCheck) await api().spn_skip_check(true);
+  if (ready.room) await api().spn_make_room(true);
   const voice = voiceJob(), names = list.map(f => f.title), all = names.map((_, i) => i), n = list.length;
   voice.titles(names, names);
   const board = jobBoard(names, list.map(f => f.seconds || 1), [
     { key: 'prep', title: 'Make the ' + mode + ' versions', col: mode + ' Build', rows: all, rate: 'discprep.' + method, stall: 10 },
-    { key: 'add', title: 'Write the songs to the disc in SP', col: 'SP', rows: all, est: list.reduce((a, f) => a + f.seconds * 0.6, 0), stall: 10, writing: true },
+    { key: 'add', title: 'Write the songs to the disc in ' + F, col: F, rows: all, est: list.reduce((a, f) => a + f.seconds * 0.6, 0), stall: 10, writing: true },
     ...(hasOld ? [{ key: 'copy', title: 'Copy the surround for your other songs off the disc', est: 160, stall: 15 }] : []),
     { key: 'store', title: hasOld ? 'Write the surround for all your songs, including the new ' + (n === 1 ? 'one' : 'ones') : 'Write the surround to the disc', col: 'Surround', rows: all, est: 190, stall: 15, writing: true },
     ...(skipCheck ? [] : [{ key: 'check', title: 'Check it wrote correctly', est: 180, stall: 15 }]),
@@ -9928,7 +9985,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
     if (m.phase === 'spadd') {
       voice.upload({ file: m.n }, m.count); voice.progress((m.n + (m.total ? m.done / m.total : 0)) / m.count);
       const f = m.total ? Math.min(1, m.done / m.total) : 0;
-      board.track('add', m.n, f, 'Track ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: writing in SP' + (m.total ? '  ' + Math.round(100 * f) + '%' : '…'), 'disc');
+      board.track('add', m.n, f, 'Track ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”: writing in ' + F + (m.total ? '  ' + Math.round(100 * f) + '%' : '…'), 'disc');
     } else if (m.phase === 'store') {
       const key = { read: 'copy', verify: 'check' }[m.step] || 'store';
       if (key !== storing) {
@@ -9942,7 +9999,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
     }
   };
   let c;
-  try { c = await api().spn_add_write(current); } catch (e) { c = { error: String((e && e.message) || e), added: 0, stored: 0 }; }
+  try { c = await api().spn_add_write(current, fmt || 'sp'); } catch (e) { c = { error: String((e && e.message) || e), added: 0, stored: 0 }; }
   window.onSpatialProgress = null;
   board.done(storing || 'add', !c.error);
   head.textContent = 'Finishing off'; headNote.textContent = 'Reading the disc again.';
@@ -9951,7 +10008,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
   board.done('finish'); const took = board.took(); board.stop(); uploading = false;
   if (c.error) voice.fail(); else voice.finish('Finished. The songs and their spatial versions are on the disc.');
   const added = c.added || 0, stored = c.stored || 0;
-  const lines = [{ text: added + (added === 1 ? ' song was added in SP.' : ' songs were added in SP.') }, { text: stored + (stored === 1 ? ' track now has a ' : ' tracks now have a ') + mode + ' spatial version on the disc.' }];
+  const lines = [{ text: added + (added === 1 ? ' song was added in ' + F + '.' : ' songs were added in ' + F + '.') }, { text: stored + (stored === 1 ? ' track now has a ' : ' tracks now have a ') + mode + ' spatial version on the disc.' }];
   if (c.error) lines.push({ text: c.error, kind: 'warn' });
   if (c.reinsert) lines.push({ text: 'Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again. The recorder needs that after the data track has been rewritten.', kind: 'warn' });
   doneSheet({ sub: 'Tracks with spatial audio', tiles: [[added, added === 1 ? 'song' : 'songs'], [mode, 'build'], [jbTook(took), 'altogether']], lines, tracks: names, onClose: () => { closeSheet(); scan(); } });
@@ -9960,6 +10017,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
 async function openDiscSpatial() {
   if (netmd && !(canFetchDev || canExploitDev)) { toast('On a standard MiniDisc this needs a recorder that can send audio back to the computer.', true); return; }
   if (uploading) return;
+  if (netmd && await spnRescueOffer()) return;
   openSheet(el('h2', { textContent: 'Add spatial audio to this disc' }), el('div', { className: 'sub', textContent: 'Reading the disc…' }));
   const p = await api().disc_spatial_list(current);
   const close = el('button', { textContent: 'Close', onclick: closeSheet });
@@ -10017,9 +10075,12 @@ async function openDiscSpatial() {
     el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
 }
 async function runDiscSpatial(list, mode, codec, quality, method, skipCheck) {
+  let ready = { room: false };
+  if (netmd) { ready = await spnReady(mode, quality, codec, list.map(t => t.seconds), false); if (!ready) return; if (ready.room) skipCheck = false; }
   uploading = true; stopPlayer();
   await api().disc_spatial_begin();
   if (skipCheck) await api().spn_skip_check(true);
+  if (ready.room) await api().spn_make_room(true);
   const voice = voiceJob(), names = list.map(t => t.title), all = names.map((_, i) => i), n = list.length;
   voice.titles(names, names);
   // The same steps as an Add with spatial versions: make every surround version first (nothing touches the disc), then store them, then finish off.

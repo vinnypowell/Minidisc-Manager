@@ -1,0 +1,23 @@
+/* The same, in Spanish. Rows: [english, español]. Draft. */
+I18N.add([
+  ["Record the stereo song as ", "Grabar la canción en estéreo como "],
+  ["SP (plays on any deck)", "SP (suena en cualquier equipo)"],
+  ["LP2 (half the room)", "LP2 (la mitad del espacio)"],
+  ["LP4 (a quarter of the room, lower quality)", "LP4 (un cuarto del espacio, menor calidad)"],
+  ["This only changes the stereo song a recorder plays. The surround is made from your file and is the same whichever you choose. Older decks without MDLP play LP2 and LP4 songs as silence.", "Esto solo cambia la canción en estéreo que reproduce una grabadora. El sonido envolvente se hace a partir de tu archivo y es el mismo elijas lo que elijas. Los equipos antiguos sin MDLP reproducen en silencio las canciones LP2 y LP4."],
+  ["Tick at least one song.", "Marca al menos una canción."],
+  ["SP with surround", "SP con envolvente"],
+  ["About how much more music fits, with each song in SP and its surround version.", "Cuánta música cabe aún, aproximadamente, con cada canción en SP y su versión envolvente."],
+  ["Surround (HMSA)", "Envolvente (HMSA)"],
+  ["Songs", "Canciones"],
+  ["Surround waiting to go back on a disc", "Sonido envolvente pendiente de volver a un disco"],
+  ["Put it back on the disc", "Devolverlo al disco"],
+  ["Not now", "Ahora no"],
+  ["Throw it away", "Desecharlo"],
+  ["Delete the copy of that surround from this computer? It cannot be got back.", "¿Borrar de este ordenador la copia de ese sonido envolvente? No se puede recuperar."],
+  ["Done. The surround is back on the disc.", "Listo. El sonido envolvente vuelve a estar en el disco."],
+  ["Writing the surround back and checking it. This takes several minutes. Please leave the recorder connected…", "Escribiendo de nuevo el sonido envolvente y comprobándolo. Tarda varios minutos. Deja la grabadora conectada…"],
+  ["There isn’t room on this disc for two copies of its surround, so the program will make room first:\n\n1. It copies the surround already on the disc to this computer.\n2. It erases the old hidden track.\n3. It writes the surround for all your songs into that space, and checks it.\n\nFor a few minutes the only copy of that surround will be on this computer. It is kept until the check passes, and if anything goes wrong you can put it back. Your songs are not touched.\n\nCarry on?", "En este disco no hay sitio para dos copias de su sonido envolvente, así que el programa hará sitio primero:\n\n1. Copia a este ordenador el sonido envolvente que ya está en el disco.\n2. Borra la antigua pista oculta.\n3. Escribe en ese espacio el sonido envolvente de todas tus canciones y lo comprueba.\n\nDurante unos minutos la única copia de ese sonido envolvente estará en este ordenador. Se conserva hasta que la comprobación sea correcta, y si algo sale mal podrás devolverla. Tus canciones no se tocan.\n\n¿Continuar?"],
+  ["Playing the spatial version. The first time, it is read from the recorder: each song can play as soon as it has arrived, while the rest of the disc is read behind it.", "Reproduciendo la versión espacial. La primera vez se lee de la grabadora: cada canción puede sonar en cuanto ha llegado, mientras el resto del disco se lee por detrás."],
+  ["Reading the spatial audio from the disc (only the first time)…", "Leyendo el audio espacial del disco (solo la primera vez)…"],
+]);

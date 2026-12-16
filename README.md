@@ -4,6 +4,13 @@ A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD 
 
 Version 0.69.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
+## New in 0.70.1: more surround on a standard MiniDisc, and it starts sooner
+
+- **Play as it arrives.** The first time you play a disc's surround it used to be read in full first. Now the first song starts in about a minute and a half and the rest arrive behind it (Windows).
+- **Fit more music on a disc.** When you add songs with a surround version you can record the stereo song in **SP, LP2 or LP4**. **A lower stereo recording format doesn't affect your surround sound:** the 5.1 or 7.1 is made from your original file, at the quality you choose. It only changes the stereo version a normal recorder plays. Older decks without MDLP play LP2 and LP4 songs as silence.
+- **It tells you if it'll fit** before it starts, and on a nearly full disc it can make room for the surround. It keeps a copy on your computer until the new one has been checked.
+- **See where the space went:** the surround has its own block on the disc picture and its size under Disc usage, and Time left shows how much more music fits in 5.1 or 7.1.
+
 ## New in 0.70.0: surround sound on a standard MiniDisc
 
 **An ordinary SP MiniDisc can now carry 5.1 and 7.1 versions of its songs.** A standard disc has no file system, so the surround is stored in one extra LP2 track whose frames tell the ATRAC3 decoder "nothing to play here". A recorder or deck plays that track as silence. MiniDisc Manager hides it, reads it back, and plays the songs in surround: on headphones, as Dolby Atmos on a Google TV, or on a Sonos soundbar.

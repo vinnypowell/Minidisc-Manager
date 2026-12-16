@@ -772,6 +772,42 @@ const commands = {
         }
     },
 
+    // Read-only. Like fetch with raw: true through the firmware patch, but the recorder's data is appended to `out` AS IT ARRIVES, so the app can use the first
+    // songs of a disc's surround data track while the rest is still being read (spatial_netmd.py). A line "stop" on stdin ends it between sectors.
+    async fetch_raw_stream({ index, out }) {
+        const iface = await openDevice();
+        const { esm, Cls, trace, legacy } = await exploitOpen(iface);
+        let stop = false, exploit = null, bytes = 0, told = 0;
+        process.stdin.on('data', d => { if (String(d).includes('stop')) stop = true; });
+        process.stdin.resume();
+        await say({ event: 'progress', done: 0 });
+        const fd = fs.openSync(out, 'w');
+        try {
+            try { await iface.stop(); } catch (e) { /* already stopped */ }
+            exploit = await esm.require(Cls);
+            if (!legacy && FIRST_LOAD_SECTORS && exploit.sectorsPerLoad > FIRST_LOAD_SECTORS) {     // a small first piece, as fetch_stream does: the first data arrives much sooner
+                const normal = exploit.sectorsPerLoad, reload = exploit.reloadBuffer.bind(exploit);
+                let first = true;
+                exploit.sectorsPerLoad = FIRST_LOAD_SECTORS;
+                exploit.reloadBuffer = async (n, cb) => { await reload(n, cb); if (first) { first = false; exploit.sectorsPerLoad = normal; } };
+            }
+            for await (const chunk of exploit.downloadTrackGenerator(index, null, { shouldCancelImmediately: () => stop })) {
+                if (stop) throw new Error('stopped');
+                if ((chunk.type === 'header' || chunk.type === 'audioData') && chunk.chunk) {
+                    const b = Buffer.from(chunk.chunk.buffer, chunk.chunk.byteOffset, chunk.chunk.byteLength);
+                    fs.writeSync(fd, b); bytes += b.length;
+                    if (Date.now() - told > 700) { told = Date.now(); await say({ event: 'progress', done: bytes }); }
+                }
+            }
+            if (stop) throw new Error('stopped');
+            if (!bytes) throw new Error('The recorder returned no data. ' + trace.slice(-3).join(' | '));
+            return { bytes };
+        } finally {
+            fs.closeSync(fd);
+            await exploitClose(iface, esm, exploit);
+        }
+    },
+
     // Read-only, applies no patch: which firmware the recorder runs and whether the download firmware patch exists for it.
     // Used by the "Check this recorder" button. Asking a recorder for its firmware is a service-mode question: a full-size deck (MDS-JB980...) has
     // never answered it, so the wait is cut short (a deck is given 8 s) and a missing answer is a result, not a failure.
