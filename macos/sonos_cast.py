@@ -274,7 +274,7 @@ class CastMixin:
             name = 'surroundvid-%s.mp4' % hashlib.sha1((sound['name'] + pic['name'] + '25fps').encode('utf-8')).hexdigest()[:14]
             path = os.path.join(PLAY_DIR, name)
             if not (os.path.exists(path) and os.path.getsize(path) > 1000):
-                tmp = path + '.part'
+                tmp = '%s.%s.part' % (path, os.urandom(4).hex())         # its own name: two requests can make this at once
                 ff, nowin = FFMPEG_EXE, getattr(subprocess, 'CREATE_NO_WINDOW', 0)
                 # The picture never changes, so only 2 seconds of it are encoded (the same video settings as the lyric video; a Google TV needs them) and that
                 # clip is repeated by copying: the whole video is made in well under a second instead of encoding every frame (about 12 s for 8 minutes).

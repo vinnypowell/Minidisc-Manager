@@ -609,7 +609,7 @@ const commands = {
         const n = before.trackCount;
         for (const p of [from, to]) if (!Number.isInteger(p) || p < 0 || p >= n) throw new Error('There is no track ' + (p + 1) + ' on the disc.');
         if (from === to) return { moved: false };
-        if (before.groups.some(g => g.title)) throw new Error('This disc has track groups. Moving tracks on a grouped standard disc is not supported yet.');
+        if (before.groups.some(g => g.title && g.tracks.some(t => t.index >= Math.min(from, to)))) throw new Error('This disc has track groups. Moving tracks on a grouped standard disc is not supported yet.');
         const flat = d => d.groups.flatMap(g => g.tracks).sort((a, b) => a.index - b.index).map(t => t.title + '|' + t.codec + '|' + t.seconds);
         const expected = flat(before);
         expected.splice(to, 0, expected.splice(from, 1)[0]);

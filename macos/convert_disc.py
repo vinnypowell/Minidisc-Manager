@@ -4,8 +4,9 @@ Steps: 1. convert_read: every track of the standard disc is saved to CONVERT_DIR
 read off the recorder), with its title, artist, album, the disc name and the groups. Nothing is erased until all tracks are safely on the PC.
 2. The page formats the disc as Hi-MD (format_disc, mode 'himd'; the recorder switches to Hi-MD mode and comes back).
 3. convert_write: the saved tracks are written to the empty Hi-MD disc as Hi-SP (default), Hi-LP or PCM, the groups and the disc name are put back, the
-disc is read again to check, and only then is the PC copy deleted. A saved copy survives closing the program, so step 3 can wait."""
-from spatial_netmd import is_data_track
+disc is read again to check, and only then is the PC copy deleted. Spatial versions on the standard disc are saved to CONVERT_DIR/spatial in step 1 and
+stored beside their tracks in step 3. A saved copy survives closing the program, so step 3 can wait."""
+from spatial_netmd import BYTES_PER_SECOND, is_data_track
 import datetime
 import hashlib
 import json
@@ -16,6 +17,10 @@ from mdm_paths import CONVERT_DIR, NETMD_HELPER
 
 CODECS = {'hisp': 32000, 'hilp': 8000, 'hi48': 6000, 'at3p': 44000, 'pcm': 176400}           # bytes of disc space per second of audio
 CAP_80_MIN = 305 * 1000 * 1000                                   # an 80-minute disc used as a Hi-MD disc holds about this much
+
+
+def spatial_bytes(manifest):
+    return sum(t['spatial']['bytes'] for t in manifest['tracks'] if t.get('spatial'))
 
 
 class ConvertMixin:
@@ -71,12 +76,13 @@ class ConvertMixin:
             secs += t['seconds']
         os.makedirs(CONVERT_DIR, exist_ok=True)
         free = shutil.disk_usage(CONVERT_DIR).free
-        need_pc = int(secs * 5 * 1000 * 1000 / 60 * 1.2)         # FLAC of CD audio is roughly 5 MB a minute
-        return {'surround': bool(self._spn), 'tracks': rows, 'seconds': secs, 'unreadable': [r['number'] for r in rows if not r['how']],
-                'needsExploit': any(r['how'] == 'exploit' for r in rows), 'pcFree': free, 'pcFits': free > need_pc + 200 * 1000 * 1000,
-                'bytes': {k: int(secs * v) for k, v in CODECS.items()}, 'cap80': CAP_80_MIN}
+        sp_bytes = int(self._spn['seconds'] * BYTES_PER_SECOND) if self._spn else 0          # at most what the data tracks can hold
+        need_pc = int(secs * 5 * 1000 * 1000 / 60 * 1.2) + sp_bytes         # FLAC of CD audio is roughly 5 MB a minute
+        return {'spatialSongs': sum(1 for t in tracks if t.get('spatial')), 'spatialBytes': sp_bytes, 'tracks': rows, 'seconds': secs, 'unreadable': [r['number'] for r in rows if not r['how']],
+                'needsExploit': any(r['how'] == 'exploit' for r in rows) or bool(self._spn and self._spn.get('ok') and self._spn['exploit']), 'pcFree': free, 'pcFits': free > need_pc + 200 * 1000 * 1000,
+                'bytes': {k: int(secs * v) + sp_bytes for k, v in CODECS.items()}, 'cap80': CAP_80_MIN}
 
-    def convert_read(self, index, use_exploit=False):
+    def convert_read(self, index, use_exploit=False, without_spatial=False):
         """READS the whole standard disc to CONVERT_DIR. Writes nothing to the recorder. All or nothing: if one track cannot be saved
         (or the playing time of a saved file does not match the disc) the PC copy is thrown away and the user is told, with the disc untouched."""
         plan = self.convert_plan(index)
@@ -125,6 +131,19 @@ class ConvertMixin:
                 items.append({'number': t['number'], 'title': '' if t['title'] == '(untitled)' else t['title'], 'artist': t.get('artist') or '',
                               'album': t.get('album') or '', 'seconds': t['seconds'], 'codec': t['codec'], 'file': os.path.basename(path),
                               'bytes': os.path.getsize(path), 'sha': digest.hexdigest()})
+            sp_used = False
+            if not without_spatial:                             # the spatial versions too, before anything is erased
+                found, why, sp_used = self.spn_collect(index, os.path.join(CONVERT_DIR, 'spatial'), lambda: self._save_cancel)
+                if self._save_cancel:
+                    shutil.rmtree(CONVERT_DIR, ignore_errors=True)
+                    return {'cancelled': True, 'needReplug': sp_used}
+                if why:
+                    shutil.rmtree(CONVERT_DIR, ignore_errors=True)
+                    return {'error': why, 'spatialFailed': True}
+                by_number = {f.pop('number'): f for f in found}
+                for it in items:
+                    if it['number'] in by_number:
+                        it['spatial'] = by_number[it['number']]
             groups = []
             for g in d.get('groups', []):                       # the disc's named groups, as ranges of track numbers (a standard disc keeps them contiguous)
                 if g.get('title') is None:
@@ -138,7 +157,7 @@ class ConvertMixin:
             with open(tmp, 'w', encoding='utf-8') as f:
                 json.dump(manifest, f, indent=1)
             os.replace(tmp, os.path.join(CONVERT_DIR, 'manifest.json'))
-            return {'ok': True, 'tracks': len(items), 'title': manifest['discTitle'], 'exploitUsed': bool(saved.get('exploitUsed'))}
+            return {'ok': True, 'tracks': len(items), 'title': manifest['discTitle'], 'exploitUsed': bool(saved.get('exploitUsed')) or sp_used, 'spatial': sum(1 for x in items if x.get('spatial'))}
         except (RuntimeError, OSError) as exc:
             shutil.rmtree(CONVERT_DIR, ignore_errors=True)
             return {'error': 'Copying the disc to this PC failed: %s Nothing was changed on the disc.' % exc}
@@ -157,7 +176,7 @@ class ConvertMixin:
             return {'state': r.get('discState') or 'none', 'message': r.get('discMessage', '')}
         d = r['disc']
         return {'state': 'ok', 'empty': len(d['tracks']) == 0, 'tracks': len(d['tracks']), 'free': d['free'], 'total': d['total'],
-                'bytes': {k: int(m['seconds'] * v) for k, v in CODECS.items()}, 'seconds': m['seconds'], 'count': len(m['tracks']),
+                'bytes': {k: int(m['seconds'] * v) + spatial_bytes(m) for k, v in CODECS.items()}, 'seconds': m['seconds'], 'count': len(m['tracks']),
                 'title': m.get('discTitle') or '', 'writeProtected': bool(d.get('writeProtected'))}
 
     def convert_write(self, index, codec='hisp'):
@@ -180,6 +199,17 @@ class ConvertMixin:
                     digest.update(chunk)
             if digest.hexdigest() != it['sha']:
                 return {'error': 'A saved track is damaged (%s). Discard the saved disc and convert it again.' % it['file']}
+        for it in items:
+            sp = it.get('spatial')
+            if not sp:
+                continue
+            try:
+                with open(os.path.join(CONVERT_DIR, 'spatial', sp['file']), 'rb') as f:
+                    ok = hashlib.sha256(f.read()).hexdigest() == sp['sha256']
+            except OSError:
+                ok = False
+            if not ok:
+                return {'error': 'A saved spatial version is missing or damaged (%s). Discard the saved disc and convert it again.' % sp['file']}
         tgt = self.convert_target(index)
         if 'error' in tgt:
             return tgt
@@ -194,9 +224,12 @@ class ConvertMixin:
         if 'error' in plan:
             return {'error': plan['error'] + keep}
         pl = plan.get('result') or {}
-        if not (pl.get('fitsByFormat') or {}).get(codec, False):
+        extra = spatial_bytes(m)
+        extra += 4 * 32768 if extra else 0
+        short = extra and pl.get('freeBytes') and (pl.get('needByFormat') or {}).get(codec, 0) + extra > pl['freeBytes']
+        if short or not (pl.get('fitsByFormat') or {}).get(codec, False):
             return {'error': 'The tracks do not fit on this disc as %s: they need about %d MB and the disc has about %d MB free. '
-                             'Try Hi-LP, or put the tracks on a bigger disc.%s' % (codec.upper(), (pl.get('needByFormat') or {}).get(codec, 0) // 1000000, pl.get('freeBytes', 0) // 1000000, keep),
+                             'Try Hi-LP, or put the tracks on a bigger disc.%s' % (codec.upper(), ((pl.get('needByFormat') or {}).get(codec, 0) + extra) // 1000000, pl.get('freeBytes', 0) // 1000000, keep),
                     'noRoom': True}
         res = self.upload(files, codec)
         if 'error' in res:
@@ -219,6 +252,13 @@ class ConvertMixin:
             rn = self.rename_disc(int(index), m['discTitle'])
             if 'error' in rn:
                 notes.append('The disc name could not be put back (%s).' % rn['error'])
+        parts = [dict(it['spatial'], number=t['number'], hms=os.path.join(CONVERT_DIR, 'spatial', it['spatial']['file'])) for it, t in zip(items, tracks) if it.get('spatial')]
+        stored = 0
+        if parts:
+            done = self._sp_attach(int(index), parts)
+            stored = done.get('stored', 0)
+            if 'error' in done:
+                notes.append('%d of %d spatial versions were stored (%s). To try again, format this disc as Hi-MD and write the saved tracks.' % (stored, len(parts), done['error']))
         if not notes:
             shutil.rmtree(CONVERT_DIR, ignore_errors=True)
         else:
@@ -227,4 +267,4 @@ class ConvertMixin:
             self.log('convert: wrote %d tracks as %s; notes: %s; PC copy %s' % (len(items), codec, notes or 'none', 'kept' if notes else 'deleted'))
         except Exception:
             pass
-        return {'ok': True, 'tracks': len(items), 'codec': codec, 'notes': notes, 'kept': bool(notes)}
+        return {'ok': True, 'tracks': len(items), 'codec': codec, 'notes': notes, 'kept': bool(notes), 'spatial': stored}

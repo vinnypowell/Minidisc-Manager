@@ -2,7 +2,32 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.69.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.71.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.71.0: standard MiniDisc spatial audio, done properly
+
+Version 0.70 put surround sound on standard (SP) MiniDiscs by storing **all of a disc's surround in one hidden track**. Using it showed the problem with that:
+
+- **Deleting a song didn't free its surround.** A MiniDisc can't trim a track, so the deleted song's data stayed on the disc. Surround takes several times the room of the song itself.
+- **Every addition rewrote everything.** The whole hidden track was read back, written again and checked, which took longer with every song.
+
+### What's changed
+
+- **Each song now has its own hidden track.** A song and its surround are one thing again.
+- **Deleting a song removes its surround with it, in seconds.** (Removing one song on a disc with the old single track took us about 19 minutes; with the new layout it took 2 seconds.)
+- **Adding a song writes only that song.** Nothing already on the disc is rewritten.
+- **Discs made with 0.70 still play.** The first time you delete a song from one, the app splits the old track into separate ones. That takes several minutes, once.
+- **Tidy spatial audio** clears data left by songs you deleted on the recorder itself.
+- **The disc picture** shows each song together with its surround, as it does for Hi-MD.
+- **Convert to Hi-MD now carries the surround across** instead of dropping it.
+- Convert LP to SP is no longer suggested on a disc with surround, the time estimates are much closer, the "skip the check" box now does what it says, and a TV surround picture that could fail is fixed.
+
+### Please note
+
+- Spatial audio on standard discs is still **experimental**. It needs an MZ-RH1, or a Hi-MD recorder the download patch works on. Adding and deleting with the new layout were tested on an MZ-NH700 with Windows.
+- **Not yet tried on a real disc:** splitting a 0.70 disc, Convert to Hi-MD with surround, and anything on a Mac. Keep copies of music you care about.
+- **Leave the check on.** In testing it once caught a surround track that didn't read back correctly; the app erased it and a second attempt worked.
+- After a surround track has been erased, unplug, take the disc out and put it back, then reconnect before playing.
 
 ## New in 0.70.1: more surround on a standard MiniDisc, and it starts sooner
 
