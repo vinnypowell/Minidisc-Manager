@@ -89,6 +89,46 @@
   button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: 0; color: #fff; font-weight: 600; }
   button.icon { padding: 8px 10px; }
   main { flex: 1; overflow: auto; padding: 24px 28px 8px; }
+  #recBar { display: flex; gap: 14px; align-items: stretch; padding: 14px 28px 0; }
+  #recBar.hidden { display: none; }
+  .tint1 { --tint: var(--accent); } .tint2 { --tint: var(--accent-2); }
+  .reccard { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 24px; padding: 14px 26px 14px 14px; border: 0; border-radius: 22px; text-align: left;
+             color: var(--text); background: var(--panel); transition: background .2s, box-shadow .2s; }
+  .reccard .recpic { opacity: .55; filter: grayscale(1); }
+  .reccard .recring { filter: grayscale(1); opacity: .6; }
+  .reccard:hover .recpic, .reccard:hover .recring { opacity: 1; filter: none; }
+  .reccard.on, .reccard.both { color: #fff; background: linear-gradient(115deg, var(--tint), color-mix(in srgb, var(--tint) 45%, #10131c)); }
+  .reccard.on .recpic, .reccard.both .recpic, .reccard.on .recring, .reccard.both .recring { opacity: 1; filter: none; }
+  .reccard.on { box-shadow: 0 0 0 3px #fff, 0 10px 30px color-mix(in srgb, var(--tint) 65%, transparent); }
+  .reccard.on::after { content: ''; position: absolute; left: 50%; bottom: -15px; margin-left: -14px; border: 14px solid transparent; border-bottom: 0; border-top: 13px solid #fff; }
+  .reccard:not(.on):not(.both) .recbadge { background: var(--chip); }
+  .reccard:not(.on):not(.both) .recring { background: conic-gradient(var(--muted) var(--full), var(--line) 0); color: #fff; }
+  .recsel { flex: none; font-size: 15px; font-weight: 800; color: #10131c; background: #fff; border-radius: 99px; padding: 6px 16px; }
+  .rechead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .recpic { position: relative; flex: none; width: 116px; height: 116px; border-radius: 16px; background: #fff; display: flex; align-items: center; justify-content: center; }
+  .recpic img { max-width: 100px; max-height: 104px; object-fit: contain; }
+  .recdraw, .recdraw svg { width: 100px; height: 100px; display: block; }
+  .recpic .reclight { position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border: 3px solid #fff; }
+  .rectext { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .rectext .recname { font-size: 38px; font-weight: 800; line-height: 1.1; letter-spacing: .5px; }
+  .rectitle { font-size: 19px; opacity: .92; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .recbadge { margin-top: 6px; font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 99px; background: rgba(255,255,255,.2); }
+  .recring { flex: none; width: 104px; height: 104px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(#fff var(--full), rgba(255,255,255,.22) 0); }
+  .recring > span { width: 80px; height: 80px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: color-mix(in srgb, var(--tint) 55%, #10131c); font-size: 22px; font-weight: 800; }
+  .recring small { font-size: 12px; font-weight: 500; opacity: .85; }
+  .sidebtn.on { box-shadow: 0 0 0 2px var(--accent) inset; }
+  .recname { display: flex; align-items: center; gap: 12px; font-size: 21px; }
+  .reclight { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--muted); }
+  .reclight.ok { background: #3ecf8e; box-shadow: 0 0 12px #3ecf8e; }
+  .reclight.warn { background: #ffb020; box-shadow: 0 0 12px #ffb020; }
+  .sidebtn { white-space: nowrap; padding: 0 22px; border-radius: 14px; border: 2px solid var(--line); font-weight: 650; }
+  #sideView { flex: 1; overflow: auto; padding: 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+  #sideView.hidden, main.hidden { display: none; }
+  .sidecols { display: flex; gap: 18px; flex: 1; min-height: 360px; }
+  .sidecol { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--panel); border: 2px solid transparent; border-radius: 22px; background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 24%, var(--panel)), var(--panel) 190px); }
+  .sidecol .sub { font-size: 16px; } .sidecol .sidelist .file { font-size: 16.5px; padding-top: 11px; padding-bottom: 11px; } .sidecol .sidelist .chip, .sidecol .sidelist .meta { font-size: 14px; }
+  .sidecol.over { border-style: dashed; border-color: var(--accent, #6c8cff); }
+  .sidelist { flex: 1; min-height: 160px; overflow: auto; max-height: none; }
   /* Top row: the disc, Recording, Disc Management, the recorder. Very wide: all four side by side. Medium: disc + recorder above,
      Recording + Disc Management below. Narrow: stacked. */
   /* The cards are laid out by the page (see "Card layout"): a board of rows, a row of columns (cells), a cell of one card or a stack. A cell's width is set
@@ -175,7 +215,7 @@
   /* Disc Management reads in rows of two: Arrange | Remove, Auto split & name | Identify, Clone | Copy out (one column when the card is narrow).
      The wrappers dissolve so the six groups sit straight in the grid, placed by the order below. */
   .tool-pair { display: contents; }
-  .g-add { order: 1; } .g-discsp { order: 2; } .g-r2r { order: 2; } .g-label { order: 2; } .g-arrange { order: 2; } .g-fade { order: 2; } .g-remove { order: 3; } .g-format { order: 3; } .g-autosplit { order: 4; } .g-groups { order: 5; } .g-identify { order: 5; } .g-lyrics { order: 6; } .g-clone { order: 7; } .g-copyout { order: 8; } .g-package { order: 9; } .g-check { order: 7; }
+  .g-add { order: 1; } .g-discsp { order: 2; } .g-label { order: 2; } .g-arrange { order: 2; } .g-fade { order: 2; } .g-remove { order: 3; } .g-format { order: 3; } .g-autosplit { order: 4; } .g-groups { order: 5; } .g-identify { order: 5; } .g-lyrics { order: 6; } .g-clone { order: 7; } .g-copyout { order: 8; } .g-package { order: 9; } .g-check { order: 7; }
   @container (min-width: 440px) {
     .tool-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
@@ -726,6 +766,8 @@
 <script src="lang_es_p43.js"></script>
 <script src="lang_p44.js"></script>
 <script src="lang_es_p44.js"></script>
+<script src="lang_p45.js"></script>
+<script src="lang_es_p45.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -768,6 +810,7 @@
   <div class="pill"><span class="dot" id="dot"></span><select id="devices" aria-label="Recorder"></select></div>
   <button class="icon" id="rescan" title="Rescan for recorders">&#8635;</button>
 </header>
+<div id="recBar" class="hidden"></div>
 
 <main>
   <div id="empty" class="card empty hidden"></div>
@@ -856,10 +899,6 @@
           <div class="tool-buttons"><button id="discSp" title="Hi-MD discs: make a Spatial 5.1 or 7.1 version of tracks that are already on the disc, from the disc’s own audio">Add spatial audio to this disc…</button> <button id="spTidy" class="hidden" title="Standard discs: remove the spatial audio of songs that are no longer on the disc">Tidy spatial audio…</button></div>
           <div id="spNoteDisc" class="notice warn hidden" style="margin-top:10px"><b>Spatial audio can’t be used with this recorder</b><div class="meta" style="white-space:normal;margin-top:4px">On a standard MiniDisc, spatial audio needs a recorder that can send audio back to the computer: an MZ-RH1, or a Hi-MD recorder that the download patch works on (with the patch allowed in Settings). On a Hi-MD disc it works as usual.</div></div>
           <div class="tool-text">For a Hi-MD disc whose tracks have no spatial version yet: each ticked track is copied to this PC for a short time, given a 5.1 or 7.1 version, and that is stored on the disc beside it. The stereo tracks are not changed. <a href="#" class="help-link" data-help="discspatial">ⓘ How it works…</a></div>
-        </div>
-        <div class="tool-group g-r2r rec-tools">
-          <div class="tool-buttons"><button id="discCopy" title="Copy tracks from the disc in one recorder to the disc in another">Copy between recorders…</button></div>
-          <div class="tool-text">With two recorders connected, add tracks from the disc in one to the disc in the other, after the tracks already on it. Both need the same kind of disc: Hi-MD or standard. <a href="#" class="help-link" data-help="r2r">ⓘ How it works…</a></div>
         </div>
       </section>
       <section class="card lyrics-card" id="lyricsCard" data-card="lyrics">
@@ -1092,6 +1131,7 @@
     </section>
   </div>
 </main>
+<div id="sideView" class="hidden"></div>
 
 <div id="loadBox" role="status" aria-live="polite"><i></i><div><span id="loadMsg"></span><small>Nothing is wrong: the track is being read before the sound can start.</small></div></div>
 <div id="player" class="hidden">
@@ -1301,7 +1341,7 @@ function liveProgress(first, stallMins, writing, unsaid) {
   }, 1000);
   const watch = voiceWatch(unsaid);
   return { what, bar, stallBox, stop: () => clearInterval(timer),
-    set(t, frac, whole, about) { watch(t, about); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 && frac < now - 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
+    set(t, frac, whole, about) { watch(t, about); beat = Date.now(); stallBox.style.display = 'none'; text = t; if (frac > 0 ? !now || frac < now - 0.05 : now > 0.05) phase0 = Date.now(); now = frac > 0 ? frac : 0; if (whole !== undefined) overall = whole > 0 ? whole : 0; draw(); const known = frac > 0; bar.classList.toggle('busy', !known); fill.style.width = known ? Math.min(100, 100 * frac) + '%' : ''; } };
 }
 // ---- The step-by-step progress window of a long job (adding tracks with spatial versions) ----
 // Seconds of work for each second of music, to start with (measured on an NUC10 with an MZ-NH700); every finished step is remembered, so the next estimate is this computer's own.
@@ -1621,6 +1661,28 @@ function voiceInches(text, lang) {
   return String(text).replace(/(\d)\s?(?:["″]|'')/g, '$1 ' + inch)                       // 12" 12'' (also 7" and 10")
     .replace(/(^|[^\w.])(7|10|12)_(?=[\s)\]]|$)/g, '$1$2 ' + inch);                       // a file name cannot hold a quote mark, so it has 7_ 10_ 12_ instead
 }
+// "feat." and "ft." in a track or artist name are said as the word they stand for. Only with the full stop, or straight after a bracket: "a great feat" and "6 ft" stay.
+const VOICE_FEAT = { en: 'featuring', fr: 'avec', de: 'featuring', nl: 'met', es: 'con' };
+function voiceFeat(text, lang) {
+  const word = VOICE_FEAT[lang] || 'featuring';
+  return String(text).replace(/(^|[^\p{L}\p{N}])(?:feat|ft)\.(?=\s*[\p{L}\p{N}])\s*/giu, '$1' + word + ' ')
+    .replace(/([(\[])\s*(?:feat|ft)\s+/gi, '$1' + word + ' ');
+}
+// What is said is shorter than what is shown. Bracketed parts of a title are not read out; the other rewrites are English only,
+// so the other languages keep the wording they have translations for.
+const VOICE_BRIEF = [
+  [/^.*?\b(\d+) of (\d+) tracks matched.*$/, 'Disc identified. $1 of $2 tracks matched.'],
+  [/^(\d+) of (\d+) tracks got a video.*$/, '$1 of $2 tracks got a video.'],
+  [/^Lyrics saved\..*$/, 'Lyrics saved.'],
+  [/splitting it into .*other instruments\./, 'separating the parts.'],
+  [/^(“.+”): writing the stereo version to the disc\.$/, 'Writing $1.'],
+  [/^Track (\d+): writing the stereo version to the disc\.$/, 'Writing track $1.'],
+  [/^First, copying the (spatial audio|surround) for your other songs off the disc\..*$/, 'First, saving your other surround tracks.'],
+  [/^(There isn.t room on this disc for two copies of its surround|This disc is too full for two copies of its spatial audio).*$/, 'Not much room. Erase the old surround first?'],
+  [/^Playing the spatial version\..*$/, 'Playing the spatial version.'],
+  [/^The recorder was patched in memory (to read (this|the) track|for this)\..*$/, 'Please replug the recorder when you’ve finished.']];
+const voiceTitles = t => t.replace(/“([^”]+)”/g, (m, name) => '“' + (name.replace(/\s*[(\[][^()\[\]]*[)\]]/g, '').trim() || name) + '”');
+const voiceBrief = t => VOICE_BRIEF.reduce((out, [find, short]) => out.replace(find, short), t);
 // say(text, vars, { min: the level it needs, problem, kind: 'track', card, force })
 function say(text, vars, o = {}) {
   const level = voiceLevel();
@@ -1629,13 +1691,15 @@ function say(text, vars, o = {}) {
     if (level === 'off') return;
     if (!o.problem && (VOICE_RANK[level] < VOICE_RANK[o.min || 'stages'] || voiceCardsOff().includes(o.card || voiceCard) || musicPlaying())) return;
   }
-  const english = text.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] !== undefined ? vars[k] : m);
-  let lang = voiceLang(), words = english;
+  let english = voiceTitles(text.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] !== undefined ? vars[k] : m));
+  let lang = voiceLang();
+  if (lang === 'en') english = voiceBrief(english);
+  let words = english;
   if (lang !== 'en') {
     words = I18N.t(english);
     if (words === english || (!voicesFor(lang).length && !nvVoices(lang).length)) { words = english; lang = 'en'; }      // no translation or no voice (Windows or natural): English, with an English voice
   }
-  words = voiceInches(words, lang);                                          // 12" is said "12 inch" (a number straight before a plain double quote)
+  words = voiceFeat(voiceInches(words, lang), lang);                                          // 12" is said "12 inch" (a number straight before a plain double quote)
   const u = new SpeechSynthesisUtterance(words);
   u.lang = VOICE_LANGS[lang];
   const voices = voicesFor(lang), chosen = voices.find(v => v.name === voiceRead('Name-' + lang, '')) || voices.find(v => v.lang === u.lang) || voices[0];
@@ -1683,6 +1747,7 @@ const VOICE_ABOUT = {
   spread: 'Reading the spatial audio of “{title}”.',
   spcut: 'Cutting the spatial audio of “{title}”.',
   spstore: 'Storing the spatial audio of “{title}”.',
+  spcheck: 'Checking the spatial audio of “{title}”.',
   copycheck: 'Checking the saved copy of “{title}”.',
   copy: 'Copying “{title}” to this PC.',
   save: 'Saving “{title}”.',
@@ -1781,7 +1846,7 @@ function voiceJob() {                                                        // 
       if (name === 'surround') surround = true;
       if (stage) complete(stage);                                            // the last track of the stage before
       stage = name; since = Date.now(); lastTold = 0;
-      say(VOICE_STAGES[name], null, { min: 'stages', card });
+      say(spTitles.length === 1 ? VOICE_STAGES[name].replace('versions', 'version') : VOICE_STAGES[name], null, { min: 'stages', card });
     },
     tick(kind, i, m) {                                                       // work on item i (from 0) of m: the one before it is finished
       if (over) return;
@@ -1948,11 +2013,12 @@ async function scan() {
   const slowScan = setTimeout(() => toast('The disc is still being read for what is playing, so the scan has to wait. It starts as soon as that read ends, or press Stop to scan now.', false, 9000), 2500);
   let r; try { r = await api().scan(); } finally { clearTimeout(slowScan); }
   const sel = $('devices'); sel.textContent = '';
+  if (r.devices.length < 2) { recList = []; sideCache = {}; setSide(false); renderCards(); }
   if (!r.devices.length) {
     const o = document.createElement('option'); o.textContent = 'No recorder found'; sel.append(o);
     emptyState('No recorder found', r.error || (macApp
       ? 'Connect a Hi-MD or NetMD Walkman by USB with a disc inside, wait about a minute (macOS is still looking at the disc), then press rescan. If it still does not appear, the MiniDisc Manager background service may not be installed: see the Mac setup guide.'
-      : 'Connect a Hi-MD or NetMD Walkman by USB with a disc inside, then press rescan. A recorder only shows up once its USB driver has been set up (WinUSB).'));
+      : 'Connect a Hi-MD or NetMD Walkman by USB with a disc inside, then press rescan. A recorder needs its USB driver (WinUSB) before the program can use it; on Windows the app offers Install driver when it finds one without.'));
     driverHelp();
     return;
   }
@@ -1966,7 +2032,9 @@ async function scan() {
   }
   current = r.selected != null ? r.selected : r.devices[0].index;      // stay on the recorder that was selected
   sel.value = current;
+  await readOthers(r.devices);
   await load();
+  if (sideMode) renderSide();
 }
 
 // The track list stored on a Hi-MD disc as TRACKS.CSV. When the user has switched it on and the disc's copy is missing or out of date
@@ -2021,6 +2089,7 @@ async function loadDisc(noSync) {
   try { r = await api().load(current); } finally { clearInterval(waitTimer); }
   if (r.error) { $('dot').classList.remove('on'); emptyState('Could not read the recorder', r.error); driverHelp(); return; }
   $('dot').classList.add('on');
+  if (recList.length > 1) { sideCache[current] = r; renderCards(); }
   netmd = r.mode === 'netmd'; canFetchDev = !!r.canFetch; canExploitDev = !!r.canExploit;
   remoteMode = netmd && !canFetchDev && !canExploitDev;      // only a recorder that can neither send audio back nor be read with the download is played by remote control
   $('model').textContent = 'Sony ' + r.model;
@@ -2044,7 +2113,7 @@ async function loadDisc(noSync) {
       for (const f of i.features) ul.append(el('li', { textContent: f })); } }  $('undo').classList.toggle('hidden', netmd); $('undoTop').classList.toggle('hidden', netmd); $('freshRow').style.display = $('freshRow2').style.display = netmd ? 'flex' : 'none';
   $('vol').style.display = playingRemote ? 'none' : '';      // a remote-controlled recorder's volume is set on the recorder
   setClock(r.clock);
-  fmtInfo = { netmd, canHimd: !!r.canHimd, tracks: r.disc ? r.disc.tracks.length : null, protected: !!(r.disc && r.disc.writeProtected) };
+  fmtInfo = { netmd, canHimd: !!r.canHimd, total: r.disc ? r.disc.total : 0, tracks: r.disc ? r.disc.tracks.length : null, protected: !!(r.disc && r.disc.writeProtected) };
   $('convertHint').classList.add('hidden'); $('protectNote').classList.add('hidden'); $('pendingNote').classList.add('hidden');   // shown again below only when it applies to this disc
   if (r.discState === 'none') { $('content').classList.add('hidden'); emptyState('No disc in the recorder', 'Insert a Hi-MD or MD disc and press rescan.'); return; }
   if (r.discState === 'unreadable') {
@@ -5267,7 +5336,7 @@ async function runSave(numbers, folder, fmt, keep, mp3q, useExploit, dest, cover
 // ---- "Save spatial version": the surround audio of the ticked tracks (or of every track that has one) as ordinary files ------------------------------------
 // Nothing else can read the spatial file on the disc, so this is how it gets to a home-cinema player, a media box or a receiver.
 $('saveSpatial').addEventListener('click', async () => {
-  if (!curDisc || netmd) { toast('Spatial versions are kept on Hi-MD discs only.', true, 6000); return; }
+  if (!curDisc || netmd) { toast('Saving spatial versions to this PC works with Hi-MD discs only.', true, 6000); return; }
   const have = [...trackMap.values()].filter(t => t.spatial);
   const chosen = (selected.size ? [...selected].map(n => trackMap.get(n)).filter(t => t && t.spatial) : have);
   if (!chosen.length) { toast(selected.size ? 'None of the ticked tracks has a spatial version.' : 'No track on this disc has a spatial version.', true, 6000); return; }
@@ -5298,7 +5367,7 @@ async function runSpatialSave(numbers, folder, fmt) {
   uploading = true; stopPlayer();
   const bar = el('div'), status = el('div', { className: 'sub', textContent: 'Starting…' });
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; status.textContent = 'Stopping…'; api().save_cancel(); api().spatial_cancel(); } });
-  openSheet(el('h2', { textContent: 'Saving the spatial versions' }), status, el('div', { className: 'progress' }, bar), el('div', { className: 'row' }, cancel));
+  openSheet(el('h2', { textContent: numbers.length === 1 ? 'Saving the spatial version' : 'Saving the spatial versions' }), status, el('div', { className: 'progress' }, bar), el('div', { className: 'row' }, cancel));
   const vsp = voiceWatch();
   window.onSpatialProgress = m => {
     if (m.phase === 'read') {                                                  // copying the spatial file off the disc
@@ -5808,7 +5877,7 @@ const helpText = () => ({
     ['Looking after it', [
       '• Click a track’s HMSA codec to remove its spatial version and free the room.',
       '• Deleting a track also removes its spatial file; the TIDY button in the disc size line removes any left over from earlier deletes.',
-      '• Renaming, moving and grouping keep the link. Clone, Split and Recorder to recorder carry the spatial version across (a split track gets a spatial version for each part). Fade & level and Combine do not; Convert starts from a standard disc, which cannot hold one.',
+      '• Renaming, moving and grouping keep the link. Clone, Split and copying between two recorders of the same kind of disc carry the spatial version across (a split track gets a spatial version for each part). Fade & level and Combine do not; Convert starts from a standard disc, which cannot hold one.',
       '• The Channels button in the player bar sets the volume of each channel (-12 to +6 dB) for the headphone mix and for the sound sent to a Google TV.',
     ]],
     ['What it does not do', [
@@ -5861,10 +5930,12 @@ const helpText = () => ({
   r2r: ['Recorder to recorder', [
     ['Recorder to recorder', [
       'Copies tracks from the disc in one recorder to the end of the disc in another.',
-      '• Connect both recorders. The box at the top right chooses the one the program reads and writes.',
-      '• Both need the same kind of disc: Hi-MD or standard. Press “Copy between recorders…”, tick the tracks and press Copy.',
-      '• Tracks are added after those already there; nothing is erased. Hi-MD tracks arrive exactly as stored, spatial versions included. On standard discs LP2 and LP4 are copied exactly and SP is encoded again by the receiving recorder.',
-      '• A recorder that cannot send audio back by itself is read with the temporary firmware patch; unplug and replug it when asked.',
+      '• Connect both recorders. A card for each appears at the top, with a green light when its disc has been read. Click a card to work with that recorder.',
+      '• Press “Side by side” between the cards and drag a track from one disc to the other. Tick several, or press “Tick all”, to drag them together.',
+      '• The two discs can be the same kind or different. Tracks are added after those already there; nothing is erased.',
+      '• Hi-MD to Hi-MD: tracks arrive exactly as stored, spatial versions included. Standard to standard: LP2 and LP4 are copied exactly, SP is encoded again by the receiving recorder, and spatial versions are copied too.',
+      '• Between Hi-MD and standard: choose the recording mode above the two discs. Spatial versions are copied too if there is room. On a standard disc a spatial version takes LP2 recording time, often more than the song itself, and one that does not fit is left behind (you are told first).',
+      '• To copy from a standard disc, the recorder must be able to send audio back. One that cannot do so by itself is read with the temporary firmware patch, which stays until the recorder is unplugged.',
     ]],
   ]],
   saved: ['PC Cleanup', [
@@ -5910,7 +5981,7 @@ const helpText = () => ({
     ['If something goes wrong', [
       '• The saved tracks stay on this PC. Whenever an empty Hi-MD disc is loaded the program offers “Write the saved tracks to this disc?”, also after closing the program.',
       '• If the recorder refuses to switch to Hi-MD (the sheet says it was rejected), the disc may already be erased. Unplug the recorder, plug it in again, press rescan and use Format (Disc Management) to set the disc up as Hi-MD. The program then offers to write the saved tracks.',
-      '• This app cannot turn the Hi-MD disc back into a standard disc. The recorder’s own menu can, and it erases the disc.',
+      '• A Hi-MD disc can be turned back into a standard disc with Format → Standard MiniDisc, which erases it. Not every recorder can do this.',
     ]],
   ]],
   convlpsp: ['Convert LP2/4 Disc to SP', [
@@ -5939,8 +6010,8 @@ const helpText = () => ({
   format: ['Format', [
     ['Format disc', [
       'Erases the whole disc, tracks, titles, groups and picture, and sets it up empty again. You type FORMAT to confirm, and it cannot be undone.',
-      '• A Hi-MD disc is set up again as an empty Hi-MD disc.',
-      '• A standard disc can be formatted as a standard disc, or, on a Hi-MD recorder such as the MZ-NH700 or MZ-RH1, as a Hi-MD disc: the recorder switches to Hi-MD mode and reconnects, which takes about a minute. This app cannot turn a Hi-MD disc back into a standard one; the recorder’s own menu can.',
+      '• A Hi-MD disc is set up again as an empty Hi-MD disc. A 60, 74 or 80-minute disc in Hi-MD format can also be turned back into a standard disc: the app erases it, then asks you to unplug the recorder’s USB cable and plug it back in, usually twice, leaving the disc in. Not every recorder can do this: the MZ-NH700 can, while the MZ-NH600 and MZ-RH1 have not. With one of those, moving the erased disc to another recorder may finish the job. A 1GB disc can only be Hi-MD.',
+      '• A standard disc can be formatted as a standard disc, or, on a Hi-MD recorder such as the MZ-NH700 or MZ-RH1, as a Hi-MD disc: the recorder switches to Hi-MD mode and reconnects, which takes about a minute.',
       '• If the recorder refuses the switch (the sheet says it was rejected), unplug and reconnect it, press rescan and use Format again.',
     ]],
   ]],
@@ -7145,8 +7216,9 @@ function openFormat() {
   stopPlayer();
   const i = fmtInfo;
   const opts = !i.netmd ? [{ mode: 'reformat', name: 'Hi-MD', text: 'Sets the disc up again as an empty Hi-MD disc.' }]
+      .concat(i.total && i.total < 400e6 ? [{ mode: 'standard', name: 'Standard MiniDisc', text: 'An empty standard disc for SP, LP2 and LP4 recordings. Part way through you will be asked to unplug the recorder’s USB cable and plug it back in, usually twice. Not every recorder can do this: the MZ-NH700 can.' }] : [])
     : [{ mode: 'standard', name: 'Standard MiniDisc', text: 'An empty standard disc for SP, LP2 and LP4 recordings.' }].concat(i.canHimd
-      ? [{ mode: 'himd', name: 'Hi-MD', text: 'The recorder switches to Hi-MD mode and reconnects (about a minute). A standard 80-minute disc holds roughly 300 MB this way, and this app cannot turn it back into a standard-format disc. To do that, set the recorder to MD mode and format the disc from the recorder’s own menu (this works, and erases the disc).' }] : []);
+      ? [{ mode: 'himd', name: 'Hi-MD', text: 'The recorder switches to Hi-MD mode and reconnects (about a minute). A standard 80-minute disc holds roughly 300 MB this way, and you can turn it back with Format → Standard MiniDisc (this erases the disc).' }] : []);
   let mode = opts[0].mode;
   const parts = [el('h2', { textContent: 'Format this disc?' })];
   if (i.protected) {
@@ -7183,8 +7255,43 @@ async function runFormat(mode, typed) {
     errorSheet(r.unfinished ? 'Formatting is not finished' : 'Formatting failed', r.error, { kept: r.unfinished ? 'After the steps above, press rescan and use Format again to finish setting up the disc.' : '', onClose: () => scan() });
     return;
   }
+  if (r.replug) { replugForStandard(r.port); return; }
   stagedShown = false;                                         // new tracks saved on this PC (if any) can now be written to the empty disc: offer them again
   closeSheet(); toast('Disc formatted'); scan();
+}
+
+// A Hi-MD disc has been erased. The recorder only takes it as a standard disc after its USB cable is replugged, often twice: ask, watch, ask again.
+function replugForStandard(port) {
+  uploading = false;
+  const what = el('div', { className: 'notice' }), stop = el('button', { textContent: 'Stop', onclick: () => { closeSheet(); scan(); } });
+  const say = (head, text) => { what.textContent = ''; what.append(el('b', { textContent: head }), el('br'), text); };
+  say('Unplug the recorder’s USB cable', 'Leave the disc in. Wait a few seconds, then plug the cable back into the same socket.');
+  openSheet(el('h2', { textContent: 'Replug the recorder' }), what, el('div', { className: 'row' }, stop));
+  floatSheet(true);
+  let out = false, tries = 0;
+  const look = async () => {
+    if (!what.isConnected || !$('modal').classList.contains('show')) return;         // the window was closed
+    let s = 'gone';
+    try { s = (await api().format_standard_check(port)).state; } catch (e) { /* ask again */ }
+    if (!what.isConnected || !$('modal').classList.contains('show')) return;
+    if (s === 'standard') {
+      uploading = true; stop.disabled = true;
+      say('The recorder has switched', 'Finishing the format…');
+      let r; try { r = await api().format_standard_finish(port); } catch (e) { r = { error: String(e) }; }
+      uploading = false;
+      if (r.error) { errorSheet('Formatting is not finished', r.error, { onClose: () => scan() }); return; }
+      closeSheet(); toast('The disc is now an empty standard MiniDisc', false, 7000); scan(); return;
+    }
+    if (s === 'nodriver') { errorSheet('The recorder has switched', 'It is now a standard recorder, but Windows has no driver for it in this mode. Press rescan, then Install driver, then Format → Standard MiniDisc.', { onClose: () => scan() }); return; }
+    if (s === 'gone' && !out) { out = true; say('Now plug it back in', 'Use the same socket. The app will notice by itself.'); }
+    if (s === 'himd' && out) {
+      out = false; tries++;
+      if (tries >= 4) { errorSheet('The recorder has not switched', 'The disc has been erased but the recorder still treats it as Hi-MD. It is an empty Hi-MD disc now. Some recorders will not take a blank disc as a standard one (the MZ-NH600 and MZ-RH1 have not). If you have another recorder, put the disc in that one and it may come up as standard. Otherwise press rescan to use it as Hi-MD.', { onClose: () => scan() }); return; }
+      say('Not switched yet. Please do it once more', 'Unplug the USB cable, wait a few seconds, then plug it back in. Leave the disc in.');
+    }
+    setTimeout(look, 1000);
+  };
+  setTimeout(look, 1000);
 }
 
 // ---- Converting a standard disc to Hi-MD ---------------------------------------------------------
@@ -7496,7 +7603,7 @@ async function openConvert() {
   const refresh = () => { go.disabled = !sure.checked || !plan.pcFits || (plan.needsExploit && !exploit.checked); };
   sure.onchange = refresh; if (exploit) exploit.onchange = refresh;
   parts.push(el('label', { className: 'notice warn', style: 'display:flex;gap:8px;align-items:flex-start;cursor:pointer' }, sure,
-    el('span', { textContent: 'I understand that once every track is saved on this PC, the disc is erased and set up as Hi-MD, and that this app cannot turn it back into a standard-format disc (the recorder’s own menu can). The whole job takes about as long as the disc plays, plus a few minutes.' })));
+    el('span', { textContent: 'I understand that once every track is saved on this PC, the disc is erased and set up as Hi-MD, and that turning it back into a standard disc later erases it and does not work on every recorder. The whole job takes about as long as the disc plays, plus a few minutes.' })));
   go.onclick = () => { convNames = planNames; convSecs = planSecs; runConvert(codec, !!(exploit && exploit.checked)); };
   parts.push(el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   openFloat(...parts);
@@ -7618,7 +7725,7 @@ async function convertWrite(codec, prog, n, base) {
     spoken(m); drawn(m);
     if (m.file === n - 1 && m.total && m.done >= m.total && m.phase !== 'encrypting' && m.event !== 'encodeProgress' && m.event !== 'encoding') { conv.head.textContent = 'Checking the disc'; conv.board.begin('check', 'Reading the disc back to check it…', 'check'); }
   };
-  window.onSpatialProgress = m => { if (m.phase === 'store') conv && conv.board.note('Putting the spatial versions on the disc (' + (m.n + 1) + ' of ' + m.count + ')' + (m.step === 'verify' ? ', checking' : '') + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : '…')); };
+  window.onSpatialProgress = m => { if (m.phase === 'store') conv && conv.board.note('Putting the spatial version' + (m.count === 1 ? '' : 's') + ' on the disc (' + (m.n + 1) + ' of ' + m.count + ')' + (m.step === 'verify' ? ', checking' : '') + (m.total ? '  ' + Math.round(100 * m.done / m.total) + '%' : '…')); };
   const r = await api().convert_write(current, codec);
   window.onSpatialProgress = null;
   const took = conv ? conv.board.took() : 0, shownNames = conv && conv.real ? convNames : null;
@@ -7660,63 +7767,7 @@ function openConvertResume(p) {
 // only then delete the PC copy. A saved copy survives closing the program, so step 3 can wait.
 $('clone').addEventListener('click', openClone);
 // ---- Copy tracks to the Hi-MD disc in another recorder (disc_copy.py) ---------------------------------------------------------
-async function openDiscCopy() {
-  if (uploading) return;
-  const close = () => el('button', { textContent: 'Close', onclick: closeSheet });
-  const title = () => el('h2', { textContent: 'Recorder to recorder' });
-  const from = el('select', {}, ...[...$('devices').options].filter(o => o.value !== '').map(o => el('option', { value: o.value, textContent: o.textContent })));
-  from.value = current;
-  from.onchange = async () => { stopPlayer(); current = +from.value; $('devices').value = current; closeSheet(); await load(); openDiscCopy(); };      // the source is the loaded recorder
-  const row = (label, box) => el('div', { className: 'row', style: 'justify-content:flex-start;align-items:center;gap:8px' }, el('span', { textContent: label, style: 'min-width:40px' }), box);
-  const stop = (text) => { openSheet(title(), from.options.length > 1 ? row('From', from) : '', el('div', { className: 'notice warn', textContent: text }), el('div', { className: 'row' }, close())); floatSheet(true); };
-  const found = await api().disc_copy_targets(current);
-  if (!found.targets.length) { stop('Connect a second recorder with ' + (found.netmd ? 'a standard disc' : 'a Hi-MD disc') + ' in it, then press rescan.'); return; }
-  const all = [...trackMap.values()].sort((a, b) => a.number - b.number);
-  if (!all.length) { stop('This disc has no tracks to copy.'); return; }
-  const ticked = new Set(selected);
-  const chosen = () => [...ticked].sort((a, b) => a - b);
-  const where = el('select', {}, ...found.targets.map(t => el('option', { value: t.index, textContent: t.name })));
-  const info = el('div', { className: 'notice' });
-  const go = el('button', { className: 'primary', textContent: 'Copy', disabled: true });
-  let seq = 0, plan = null;
-  const allow = el('input', { type: 'checkbox', checked: true });          // not shown: the Settings switch decides
-  const allowRow = el('div', { className: 'notice warn', style: 'display:none' },
-    el('span', {}, el('b', { textContent: 'This recorder is read with a temporary firmware patch.' }), el('br'),
-      'It loads a small temporary patch into the recorder’s memory so it can send audio back. Nothing is written to the disc you copy from. Unplug and replug that recorder afterwards.'));
-  const refresh = async () => {
-    const mine = ++seq; go.disabled = true; info.className = 'notice';
-    if (!ticked.size) { info.textContent = 'Tick the tracks to copy.'; return; }
-    info.textContent = 'Checking the other disc…';
-    const r = await api().disc_copy_plan(current, +where.value, chosen());
-    if (mine !== seq) return;
-    if (r.error) { info.className = 'notice warn'; info.textContent = r.error; return; }
-    plan = r;
-    allowRow.style.display = r.needsExploit ? '' : 'none';
-    const room = x => r.netmd ? len(Math.round(x / r.perSecond)) + ' of SP time' : mb(x);
-    const say = x => el('div', { textContent: x });                              // one sentence per line, so each can be translated
-    info.replaceChildren(say(r.tracks + (r.tracks === 1 ? ' track' : ' tracks') + ' (' + len(r.seconds) + ') will be added to “' + (r.title || 'Untitled disc') + '”, which has ' + r.there + (r.there === 1 ? ' track' : ' tracks') + ' and ' + room(r.free) + ' free. About ' + room(r.need) + ' is needed.'),
-      r.netmd && r.sp ? say('SP tracks are encoded again by the other recorder (one more generation, rarely audible).') : '',
-      r.fits ? '' : say('They do not fit.'), r.pcFits ? '' : say('This PC does not have enough free space to pass them through.'));
-    if (!r.fits || !r.pcFits) info.className = 'notice warn'; else go.disabled = !!r.needsExploit && !allow.checked;
-  };
-  where.onchange = refresh; allow.onchange = refresh;
-  const boxes = all.map(t => {
-    const box = el('input', { type: 'checkbox', checked: ticked.has(t.number), onchange: () => { box.checked ? ticked.add(t.number) : ticked.delete(t.number); refresh(); } });
-    return { t, box, row: el('label', { className: 'file', style: 'grid-template-columns:auto auto 1fr auto auto;cursor:pointer' }, box, el('span', { className: 'chip', textContent: '#' + t.number }),
-      el('span', { textContent: t.title === '(untitled)' ? 'Untitled' : t.title }), el('span', { className: 'chip', textContent: codecRate(t) }), el('span', { className: 'meta', textContent: len(t.seconds) })) };
-  });
-  const setAll = on => { boxes.forEach(x => { x.box.checked = on; on ? ticked.add(x.t.number) : ticked.delete(x.t.number); }); refresh(); };
-  go.onclick = () => runDiscCopy(+where.value, where.options[where.selectedIndex].textContent, chosen(), !!(plan && plan.needsExploit && allow.checked));
-  openSheet(title(),
-    el('div', { className: 'sub', textContent: 'The ticked tracks are added after those already on the other disc. Nothing on either disc is erased.' }),
-    row('From', from), row('To', where),
-    el('div', { className: 'row', style: 'justify-content:flex-start' }, el('button', { textContent: 'Tick all', onclick: () => setAll(true) }), el('button', { textContent: 'Untick all', onclick: () => setAll(false) })),
-    el('div', { className: 'filelist', style: 'max-height:240px;overflow:auto' }, ...boxes.map(x => x.row)), info, allowRow,
-    el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
-  floatSheet(true);
-  refresh();
-}
-async function runDiscCopy(dest, destName, numbers, useExploit) {
+async function runDiscCopy(dest, destName, numbers, useExploit, after, cross, skipSpatial, left) {
   uploading = true; stopPlayer();
   const prog = liveProgress('Starting…', 4, true);
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; cancel.textContent = 'Stopping…'; api().clone_cancel(); } });
@@ -7727,21 +7778,193 @@ async function runDiscCopy(dest, destName, numbers, useExploit) {
     if (m.phase !== 'reading') cancel.style.display = 'none';                    // once writing starts it runs to the end
     const verb = { reading: 'Reading', writing: 'Writing', checking: 'Checking the other disc', verifying: 'Checking' }[m.phase] || 'Working on';
     const frac = m.total ? Math.min(1, m.done / m.total) : 0;
-    prog.set(verb + (m.name ? ' “' + m.name + '” (' + (m.n + 1) + ' of ' + m.count + ')' : '') + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac, undefined, [{ reading: 'read', writing: 'write', verifying: 'check' }[m.phase], m.name, m.n, m.count]);
+    const sp = / \(spatial\)$/.test(m.name || ''), title = sp ? m.name.replace(/ \(spatial\)$/, '') : m.name;      // the spatial audio is a step of its own: say so, or it sounds like the track again
+    const label = !m.name ? '' : sp ? ' the spatial audio of “' + title + '”' : ' “' + title + '”';
+    const kind = (sp ? { reading: 'spread', writing: 'spstore', verifying: 'spcheck' } : { reading: 'read', writing: 'write', verifying: 'check' })[m.phase];
+    prog.set(verb + label + (m.name && m.count > 1 ? ' (' + (m.n + 1) + ' of ' + m.count + ')' : '') + (m.total ? '  ' + Math.round(100 * frac) + '%' : '…'), frac, undefined, [kind, title, m.n, m.count]);
   };
   let r;
-  try { r = await api().disc_copy_run(current, dest, numbers, useExploit); } catch (e) { r = { error: String(e), wrote: true }; }
+  try { r = cross ? await api().disc_cross_run(current, dest, numbers, cross, !!skipSpatial) : await api().disc_copy_run(current, dest, numbers, useExploit, !!skipSpatial); } catch (e) { r = { error: String(e), wrote: true }; }
   window.onCloneProgress = null; prog.stop(); uploading = false;
-  if (r.replug) await new Promise(res => openSheet(el('h2', { textContent: 'Unplug and replug the recorder you copied from' }),
-    el('div', { className: 'notice warn', textContent: 'It was patched in memory to read the tracks. Unplug its USB cable. If the recorder has a battery in it, take the battery out and put it back in: this resets it fully, and it is usually needed. Then plug the USB cable back into the same port, wait about ten seconds, then press Continue.' }),
-    el('div', { className: 'row' }, el('button', { className: 'primary', textContent: 'Continue', onclick: res }))));
-  const done = () => { closeSheet(); scan(); };
+  // No replug prompt: the read patches are taken out again after each read, and what stays in the recorder's memory does no harm while it is attached.
+  const done = () => { closeSheet(); const s = scan(); if (after) s.then(after); };
   if (r.cancelled) { done(); toast('Cancelled. Nothing was written.'); return; }
   if (r.error) { errorSheet('The copy did not finish', r.error, { kept: r.wrote ? 'The disc you copied from was only read. Check the other disc before using it.' : 'Neither disc was changed.', onClose: () => scan() }); return; }
   done();
-  toast('Copied ' + r.tracks + (r.tracks === 1 ? ' track' : ' tracks') + ' to ' + destName + (r.verified ? ' and checked ' + (r.tracks === 1 ? 'it' : 'them') + '.' : '.'), false, 7000);
+  toast('Copied to ' + destName + (r.verified ? ' and checked' : '')
+    + (r.spatial ? ', with spatial audio' : '') + '.' + (left ? ' Spatial audio was not copied for ' + left + (left === 1 ? ' track.' : ' tracks.') : ''), false, 9000);
 }
-$('discCopy').addEventListener('click', openDiscCopy);
+// ---- Two recorders: a card for each at the top instead of the drop-down, and a side by side page to drag tracks between them -----
+// The copying is Recorder to recorder's (disc_copy.py). sideCache holds what was last read from each recorder.
+let recList = [], sideCache = {}, sideMode = false;
+const sideModes = { md: 'sp', himd: 'hisp' };
+async function readOthers(devices) {
+  const sig = l => l.map(d => d.index + d.name).join('|');
+  if (devices.length < 2) return;
+  const list = devices.map(d => ({ index: d.index, name: d.name }));
+  if (sig(list) !== sig(recList)) sideCache = {};
+  recList = list; renderCards();
+  const others = list.filter(d => d.index !== current && !sideCache[d.index]);
+  if (!others.length) return;
+  emptyState('Reading both recorders…', 'This takes a few seconds.', true);
+  for (const d of others) {
+    try { sideCache[d.index] = await api().load(d.index); } catch (e) { sideCache[d.index] = { error: String(e) }; }
+    renderCards();
+  }
+}
+function sideInfo(index) {
+  const d = recList.find(x => x.index === index), r = sideCache[index] || {}, disc = r.disc || {}, md = r.mode === 'netmd';
+  const error = !sideCache[index] ? 'Not read yet.' : r.error || (r.discState !== 'ok' ? (r.discState === 'none' ? 'No disc in the recorder.' : r.discMessage || 'This disc could not be read.') : '');
+  const tracks = disc.tracks || [];
+  const free = error ? '' : md ? len(Math.round(disc.free / 512)) + ' of SP time free' : mb(disc.free) + ' free';
+  return { index, name: d.name.replace(/ \((Hi-MD|standard) disc\)/, ''), kind: md ? 'Standard disc' : 'Hi-MD disc', netmd: md, r, disc, error, tracks, free,
+    title: disc.title || 'Untitled disc', used: error || !disc.total ? 0 : Math.max(0, Math.min(1, (disc.total - disc.free) / disc.total)), cover: disc.cover || disc.pcCover || '' };
+}
+const recTint = index => recList.findIndex(d => d.index === index) === 1 ? 'tint2' : 'tint1';
+const recLight = index => { const i = sideInfo(index), state = !sideCache[index] ? '' : i.error ? 'warn' : 'ok';
+  return el('span', { className: 'reclight ' + state, title: state === 'ok' ? 'Connected, disc read' : state ? i.error : 'Connected, not read yet' }); };
+// the recorder's photo where the app has one, otherwise a simple drawing of a Walkman
+function recPicture(i) {
+  const photo = i.r.info && i.r.info.photo;
+  if (photo) return el('img', { src: photo, alt: '' });
+  const box = el('span', { className: 'recdraw' });
+  box.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="10" y="8" width="80" height="84" rx="14" fill="#c9ced8"/><rect x="10" y="8" width="80" height="84" rx="14" fill="none" stroke="#8d95a5" stroke-width="2"/>'
+    + '<rect x="20" y="17" width="60" height="17" rx="4" fill="#4a5568"/><path d="M25 23h30M25 28h18" stroke="#b9f5d8" stroke-width="2.5" stroke-linecap="round"/>'
+    + '<circle cx="50" cy="63" r="20" fill="#e8ebf1" stroke="#8d95a5" stroke-width="2"/><circle cx="50" cy="63" r="8" fill="#aab2c0"/><path d="M47 58.500l8 4.500-8 4.500z" fill="#fff"/>'
+    + '<rect x="90" y="30" width="4" height="14" rx="2" fill="#8d95a5"/><rect x="90" y="50" width="4" height="14" rx="2" fill="#8d95a5"/></svg>';
+  return box;
+}
+const countOf = n => n + (n === 1 ? ' track' : ' tracks');
+const usageBar = used => el('div', { style: 'height:6px;border-radius:99px;background:var(--line);overflow:hidden' },
+  el('div', { style: 'height:100%;width:' + Math.round(100 * used) + '%;background:var(--tint, var(--accent))' }));
+function setSide(on) {
+  sideMode = on;
+  document.querySelector('main').classList.toggle('hidden', on);
+  $('sideView').classList.toggle('hidden', !on);
+}
+function renderCards() {
+  const bar = $('recBar'), two = recList.length > 1;
+  $('devices').closest('.pill').classList.toggle('hidden', two);
+  bar.classList.toggle('hidden', !two);
+  bar.textContent = '';
+  if (!two) return;
+  const card = d => {
+    const i = sideInfo(d.index), active = !sideMode && d.index === current;
+    const model = i.name.replace(/^Sony /, '').replace(/^MZ-/, '');
+    const ring = el('span', { className: 'recring', title: i.error || i.free }, el('span', {}, i.error ? '–' : Math.round(100 * (1 - i.used)) + '%', el('small', { textContent: i.error ? '' : 'free' })));
+    ring.style.setProperty('--full', (i.used * 100) + '%');
+    return el('button', { className: 'reccard ' + recTint(d.index) + (active ? ' on' : sideMode ? ' both' : ''), title: i.name, onclick: () => pickRecorder(d.index) },
+      el('span', { className: 'recpic' }, recPicture(i), recLight(d.index)),
+      el('span', { className: 'rectext' }, el('span', { className: 'recname', textContent: model }),
+        el('span', { className: 'rectitle', textContent: i.error || i.title }),
+        el('span', { className: 'recbadge', textContent: sideCache[d.index] ? i.kind : '…' })),
+      active ? el('span', { className: 'recsel', textContent: '✓ Selected' }) : '',
+      ring);
+  };
+  const side = el('button', { className: 'sidebtn' + (sideMode ? ' on' : ''), textContent: '⇆ Side by side', onclick: showSide });
+  // the selected recorder goes on the left, over the Disc Information card; side by side keeps the order of the two disc columns below
+  const order = sideMode ? recList : [...recList].sort((a, b) => (b.index === current) - (a.index === current));
+  bar.append(card(order[0]), side, ...order.slice(1).map(card));
+}
+async function pickRecorder(index) {
+  if (uploading) { toast('Wait for the current job to finish first.'); return; }
+  const stay = !sideMode && index === current;
+  setSide(false);
+  if (stay) return;
+  stopPlayer(); current = index; $('devices').value = index; renderCards(); await load();
+}
+async function showSide() {
+  if (uploading) { toast('Wait for the current job to finish first.'); return; }
+  stopPlayer(); setSide(true); renderCards(); renderSide();
+}
+// "Sony MZ-NH700/NH800" is a mouthful aloud: "the NH700". Two of the same model: "the other recorder".
+const shortRec = n => String(n || '').split(' · ')[0].replace(/^Sony\s+(MZ-)?/, '').split('/')[0].trim();
+const toRec = (from, to) => shortRec(to.name) && shortRec(to.name) !== shortRec(from.name) ? 'the ' + shortRec(to.name) : 'the other recorder';
+async function copyAcross(from, to, numbers, note) {
+  if (uploading) return;
+  const cross = from.netmd !== to.netmd, fmt = cross ? (to.netmd ? sideModes.md : sideModes.himd) : null;
+  note.className = 'notice'; note.textContent = 'Checking the other disc…';
+  current = from.index; $('devices').value = current;
+  uploading = true;
+  let p;
+  try { await load(true); uploading = true; p = cross ? await api().disc_cross_plan(current, to.index, numbers, fmt) : await api().disc_copy_plan(current, to.index, numbers); }
+  catch (e) { p = { error: String(e) }; }
+  finally { uploading = false; }
+  if (p.error || !p.fits || !p.pcFits) { note.className = 'notice warn'; note.textContent = p.error || (!p.fits ? 'Those tracks do not fit on the other disc.' : 'This PC does not have enough free space to pass them through.'); return; }
+  const what = countOf(p.tracks) + ' (' + len(p.seconds) + ')';
+  const surround = from.tracks.filter(t => numbers.includes(t.number) && t.spatial).length;
+  const skip = surround > 0 && p.spatialFits === false, left = skip ? surround : 0;
+  const say = !surround ? '' : '\n\n' + (skip ? 'Spatial audio will NOT be copied for ' + countOf(surround) + ': there is not enough room for it on the other disc.'
+    : 'Spatial audio will be copied for ' + countOf(surround) + '.');
+  const one = numbers.length === 1 && from.tracks.find(t => t.number === numbers[0]), dest = toRec(from, to);
+  const ask = one && one.title ? 'Copy the track “' + one.title.replace(/^\d{1,3}\s*[_.-]\s*/, '') + '” to ' + dest + '?' : 'Copy ' + countOf(p.tracks) + ' to ' + dest + '?';
+  if (!await askOk(ask + '\n\n' + what + ', onto the disc “' + to.title + '”.' + say)) { renderSide(); return; }
+  delete sideCache[to.index];                                        // read it again afterwards: it has changed
+  runDiscCopy(to.index, dest, numbers, !!p.needsExploit, null, fmt, skip, left);
+}
+function renderSide() {
+  const view = $('sideView');
+  if (recList.length < 2) { setSide(false); return; }
+  const sides = recList.slice(0, 2).map(d => ({ ...sideInfo(d.index), ticked: new Set() }));
+  const can = !sides[0].error && !sides[1].error, cross = can && sides[0].netmd !== sides[1].netmd;
+  const note = el('div', { className: 'notice' + (can ? '' : ' warn'), textContent: can
+    ? 'Drag a track across to copy it to the other disc. Tick several to drag them together. Nothing on either disc is erased.'
+    : 'Both recorders need a readable disc before tracks can be copied.' });
+  const mode = (label, key, list) => {
+    const box = el('select', {}, ...list.map(([value, textContent]) => el('option', { value, textContent })));
+    box.value = sideModes[key]; box.onchange = () => { sideModes[key] = box.value; };
+    return el('label', { style: 'display:flex;gap:8px;align-items:center' }, el('span', { textContent: label }), box);
+  };
+  const column = (i, other) => {
+    const rows = i.tracks.map(t => {
+      const box = el('input', { type: 'checkbox', onchange: () => { box.checked ? i.ticked.add(t.number) : i.ticked.delete(t.number); } });
+      const row = el('div', { className: 'file', style: 'grid-template-columns:auto auto 1fr auto auto;' + (can ? 'cursor:grab' : ''), draggable: can, title: 'Double-click to open this recorder' },
+        box, el('span', { className: 'chip', textContent: '#' + t.number }),
+        el('span', { textContent: (t.title && t.title !== '(untitled)' ? t.title : 'Untitled') + (t.artist ? ' · ' + t.artist : '') }),
+        el('span', { className: 'chip', textContent: (t.spatial ? (t.spatial.layout || 'Spatial') + ' + ' : '') + codecRate(t) }), el('span', { className: 'meta', textContent: len(t.seconds) }));
+      row.addEventListener('dblclick', () => pickRecorder(i.index));
+      row.addEventListener('dragstart', e => {
+        const numbers = i.ticked.has(t.number) ? [...i.ticked].sort((a, b) => a - b) : [t.number];
+        e.dataTransfer.setData('application/x-mdm-track', JSON.stringify({ from: i.index, numbers })); e.dataTransfer.effectAllowed = 'copy';
+      });
+      return row;
+    });
+    const r = i.r, info = r.info;
+    const art = i.cover ? el('img', { src: i.cover, alt: '', style: 'width:96px;height:96px;object-fit:cover;border-radius:12px' })
+      : el('div', { style: 'width:96px;height:96px;border-radius:12px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:30px', textContent: '💿' });
+    const head = el('div', { style: 'display:flex;gap:16px;align-items:center' }, art, el('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:6px' },
+      el('div', { style: 'font-size:22px;font-weight:700', textContent: i.error ? 'No disc to show' : i.title }),
+      el('div', { className: 'sub', textContent: i.error ? '' : i.kind + ' · ' + countOf(i.tracks.length) + ' · ' + len(i.disc.seconds || 0) + ' of audio · ' + i.free }),
+      usageBar(i.used)));
+    const facts = el('details', {}, el('summary', { textContent: 'Recorder details', style: 'cursor:pointer' }),
+      el('div', { className: 'sub', style: 'white-space:pre-line;margin-top:8px', textContent: [r.reports, r.firmware ? 'Firmware version: ' + r.firmware : '', r.year ? 'Recorder introduced: ' + r.year : '', info && info.atrac].filter(Boolean).join('\n') }),
+      el('ul', { className: 'sub' }, ...((info && info.features) || []).map(f => el('li', { textContent: f }))));
+    const box = el('section', { className: 'sidecol ' + recTint(i.index) },
+      el('div', { className: 'rechead' }, el('span', { className: 'recname' }, recLight(i.index), el('b', { textContent: i.name })),
+        el('span', { style: 'display:flex;gap:8px' }, can && rows.length ? el('button', { textContent: 'Tick all', onclick: e => {
+          const all = i.ticked.size < i.tracks.length;
+          box.querySelectorAll('input[type=checkbox]').forEach(x => { x.checked = all; });
+          i.ticked = new Set(all ? i.tracks.map(t => t.number) : []); e.target.textContent = all ? 'Untick all' : 'Tick all'; } }) : '',
+          el('button', { textContent: 'Open', onclick: () => pickRecorder(i.index) }))),
+      head, facts, i.error ? el('div', { className: 'notice warn', textContent: i.error }) : el('div', { className: 'filelist sidelist' }, ...(rows.length ? rows : [el('div', { className: 'sub', style: 'padding:14px', textContent: 'No tracks yet. Drag some here.' })])));
+    const ours = e => can && e.dataTransfer.types.includes('application/x-mdm-track');
+    box.addEventListener('dragover', e => { if (ours(e)) { e.preventDefault(); e.stopPropagation(); box.classList.add('over'); } });
+    box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over'); });
+    box.addEventListener('drop', e => {
+      if (!ours(e)) return;
+      e.preventDefault(); e.stopPropagation(); box.classList.remove('over');
+      const d = JSON.parse(e.dataTransfer.getData('application/x-mdm-track'));
+      if (d.from !== i.index) copyAcross(other, i, d.numbers, note);
+    });
+    return box;
+  };
+  note.append(' ', helpLink('r2r'));
+  view.textContent = '';
+  view.append(note,
+    cross ? el('div', { style: 'display:flex;gap:28px;flex-wrap:wrap' }, mode('On the standard disc, record as', 'md', [['sp', 'SP'], ['lp2', 'LP2'], ['lp4', 'LP4']]),
+      mode('On the Hi-MD disc, record as', 'himd', [['pcm', 'PCM (lossless, largest)'], ['mp3', 'MP3'], ['lp2', 'ATRAC3 LP2 (132 kbps)'], ['lp4', 'ATRAC3 LP4 (66 kbps)'], ['hisp', 'ATRAC3+ Hi-SP 256 kbps'], ['hilp', 'ATRAC3+ Hi-LP 64 kbps'], ['hi48', 'ATRAC3+ 48 kbps (podcasts, audio books; online encoder)'], ['at3p', 'ATRAC3+ 352 kbps']])) : '',
+    el('div', { className: 'sidecols' }, column(sides[0], sides[1]), column(sides[1], sides[0])));
+}
 const cloneClose = () => { pkgMode = false; pkgTarget = null; closeSheet(); scan(); };
 let cloneType = 'himd';      // what the saved copy is of: a Hi-MD disc, or a standard (SP / LP) disc
 let cloneExploitUsed = false;
@@ -7907,7 +8130,7 @@ function cloneSwap(fresh) {
       return;
     }
     if (t.state === 'netmd') {
-      if (t.canHimd) askFormat('This is a standard MiniDisc, not a Hi-MD disc' + (t.tracks ? ' (it holds ' + t.tracks + (t.tracks === 1 ? ' track' : ' tracks') + ')' : '') + '. To clone onto it, it has to be erased and set up as a Hi-MD disc: the recorder switches to Hi-MD mode and reconnects. A standard 80-minute disc holds only about 300 MB this way, and it can only go back to standard from the recorder’s own menu.', 'himd');
+      if (t.canHimd) askFormat('This is a standard MiniDisc, not a Hi-MD disc' + (t.tracks ? ' (it holds ' + t.tracks + (t.tracks === 1 ? ' track' : ' tracks') + ')' : '') + '. To clone onto it, it has to be erased and set up as a Hi-MD disc: the recorder switches to Hi-MD mode and reconnects. A standard 80-minute disc holds only about 300 MB this way, and going back to standard later erases it and does not work on every recorder.', 'himd');
       else show('The recorder holds a standard disc, and this recorder cannot turn it into a Hi-MD disc. Insert a Hi-MD disc.', true);
       return;
     }
@@ -8078,7 +8301,7 @@ $('devices').addEventListener('change', e => {
   stopPlayer();                                               // what plays or casts comes from the recorder being left
   current = +e.target.value; load();
 });
-$('rescan').addEventListener('click', scan);
+$('rescan').addEventListener('click', () => { sideCache = {}; scan(); });
 $('setClock').addEventListener('click', async () => {
   if (!await askOk('Set the recorder’s clock to this PC’s current time?\n\nThis is the only change this app makes to the recorder.')) return;
   $('setClock').disabled = true;
@@ -8571,7 +8794,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
     const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
-      { key: 'prep', title: made ? 'Make the surround versions' : 'Prepare the spatial audio', col: made ? spatial.up.mode + ' Build' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
+      { key: 'prep', title: made ? 'Make the surround version' + (spPos.length === 1 ? '' : 's') : 'Prepare the spatial audio', col: made ? spatial.up.mode + ' Build' : 'Prepared', rows: spPos, rate: 'prep.' + (made ? (spatial.up.method === 'smart' ? 'smart2' : spatial.up.method) : 'real'), stall: 6 },
       { key: 'write', title: rows.length === 1 ? 'Write the stereo track to the disc' : 'Write the stereo tracks to the disc', col: 'Stereo', rows: all, rate: 'write.' + writeAs, stall: 6, writing: true },
       { key: 'store', title: appSettings.skipWriteCheck ? 'Storing the spatial audio' : 'Store and check the spatial audio', col: 'Spatial', rows: spPos, rate: 'store.' + (spatial.codec === 'lossless' ? 'lossless' : 'opus.' + spatial.quality), stall: 10, writing: true },
       { key: 'finish', title: 'Finish off the disc', est: finishEst(), stall: 2 }], false, made ? spatial.up.mode : (spRows.map(x => spatial.layouts[x.f.path] || (spatial.info[x.f.path] || {}).layout || '').every(l => /^5\./.test(l)) ? '5.1' : '7.1'));
@@ -9675,7 +9898,7 @@ async function firstRunNotice() {
     el('div', { className: 'notice', textContent: 'Copy any recordings you cannot replace to your PC first (Save to PC…). Do not unplug the recorder while the program says it is working.' }),
     el('div', { className: 'notice', textContent: macApp
       ? 'On a Mac, MiniDisc Manager reaches the recorder through a small background service (set up once, with your Mac password): if the recorder is not found, see the Mac setup guide below. MiniDisc Manager is not affiliated with or endorsed by Sony or Sonos.'
-      : 'The recorder needs the WinUSB driver to be seen by this program: see the driver guide below. MiniDisc Manager is not affiliated with or endorsed by Sony or Sonos.' }),
+      : 'The recorder needs the WinUSB driver for this program to use it: press Install driver when the app offers it, or see the driver guide below. MiniDisc Manager is not affiliated with or endorsed by Sony or Sonos.' }),
     el('label', { className: 'notice', style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, ok, el('span', { textContent: 'I understand, and I have copied off anything I cannot replace.' })),
     el('div', { className: 'row' }, el('button', { textContent: macApp ? 'Mac setup guide…' : 'Driver setup guide…', onclick: () => api().open_driver_guide(I18N.get()) }), go));
 }
@@ -9766,7 +9989,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
   // How long the hidden data tracks play, in LP2 (16150 bytes of payload a second): what writing and checking them takes goes by that. Timed on an MZ-NH700.
   const dataSecs = list.reduce((a, f) => a + f.seconds, 0) * ({ low: 21, medium: 43, high: 64 }[quality] || 64) * (mode === '5.1' ? 6 : 8) * 125 / 16150;
   const board = jobBoard(names, list.map(f => f.seconds || 1), [
-    { key: 'prep', title: 'Make the ' + mode + ' versions', col: mode + ' Build', rows: all, rate: 'pcprep.' + method, stall: 10 },
+    { key: 'prep', title: 'Make the ' + mode + (n === 1 ? ' version' : ' versions'), col: mode + ' Build', rows: all, rate: 'pcprep.' + method, stall: 10 },
     { key: 'add', title: 'Write the songs to the disc in ' + F, col: F, rows: all, est: list.reduce((a, f) => a + (F === 'SP' ? f.seconds * 0.6 : 40 + f.seconds * (F === 'LP2' ? 0.04 : 0.02)), 0), stall: 10, writing: true },
     ...(hasOld ? [{ key: 'copy', title: 'Copy the spatial audio for your other songs off the disc', est: 160, stall: 15 }] : []),
     { key: 'store', title: hasOld ? 'Write the spatial audio for all your songs, old and new' : 'Write the spatial audio to the disc', col: 'Spatial', rows: all, est: 35 * n + dataSecs / 18, stall: 15, writing: true },
@@ -9838,7 +10061,7 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
   board.begin('finish', 'Reading the disc again…', 'check');
   try { await load(); } catch (e) { /* the summary does without it */ }
   board.done('finish'); const took = board.took(); board.stop(); uploading = false;
-  if (c.error) voice.fail(); else voice.finish('Finished. The songs and their spatial versions are on the disc.');
+  if (c.error) voice.fail(); else voice.finish(n === 1 ? 'Finished. The song and its spatial version are on the disc.' : 'Finished. The songs and their spatial versions are on the disc.');
   const added = c.added || 0, stored = c.stored || 0;
   const lines = [{ text: added + (added === 1 ? ' song was added in ' + F + '.' : ' songs were added in ' + F + '.') }, { text: stored + (stored === 1 ? ' track now has a ' : ' tracks now have a ') + mode + ' spatial version on the disc.' }];
   if (c.error) lines.push({ text: c.error, kind: 'warn' });
@@ -9917,7 +10140,7 @@ async function runDiscSpatial(list, mode, codec, quality, method, skipCheck, has
   voice.titles(names, names);
   // The same steps as an Add with spatial versions: make every surround version first (nothing touches the disc), then store them, then finish off.
   const board = jobBoard(names, list.map(t => t.seconds || 1), [
-    { key: 'prep', title: 'Read the tracks and make the ' + mode + ' versions', col: mode + ' Build', rows: all, rate: 'discprep.' + method, stall: 10 },
+    { key: 'prep', title: n === 1 ? 'Read the track and make the ' + mode + ' version' : 'Read the tracks and make the ' + mode + ' versions', col: mode + ' Build', rows: all, rate: 'discprep.' + method, stall: 10 },
     { key: 'store', title: (netmd ? skipCheck : appSettings.skipWriteCheck) ? 'Storing the spatial audio' : 'Store and check the spatial audio', col: 'Spatial', rows: all, ...(netmd ? { est: (() => { const secs = list.reduce((a, t) => a + t.seconds, 0) * ({ low: 21, medium: 43, high: 64 }[quality] || 64) * (mode === '5.1' ? 6 : 8) * 125 / 16150; return 35 * n + secs / 18 + (skipCheck ? 0 : 10 * n + secs / 13); })() } : { rate: 'store.' + (codec === 'lossless' ? 'lossless' : 'opus.' + quality) }), stall: 10, writing: true },
     { key: 'finish', title: 'Finish off the disc', est: 20, stall: 2 }], false, mode);
   voice.clock(() => board.left());
@@ -9987,7 +10210,7 @@ async function runDiscSpatial(list, mode, codec, quality, method, skipCheck, has
   try { await load(); } catch (e) { /* the summary does without it */ }
   board.done('finish'); const took = board.took(); board.stop(); uploading = false;
   const bad = problem || storeError;
-  if (bad) voice.fail(); else voice.finish('Finished. The spatial versions are on the disc.');
+  if (bad) voice.fail(); else voice.finish(n === 1 ? 'Finished. The spatial version is on the disc.' : 'Finished. The spatial versions are on the disc.');
   const lines = [{ text: stored + (stored === 1 ? ' track now has a ' : ' tracks now have a ') + mode + ' spatial version on the disc.' }];
   if (problem) lines.push({ text: problem + ' The other tracks were left as they were.', kind: 'warn' });
   if (storeError) lines.push({ text: storeError, kind: 'warn' });
@@ -10402,7 +10625,7 @@ function makeTabs(cardId, classes, remember, names) {                 // names: 
   card.querySelector('.card-title').after(strip);
   pick(active);
 }
-makeTabs('recordCard', ['g-add', 'g-discsp', 'g-r2r', 'g-label', 'g-jcard'], 'mdm.tab.record', { 'g-add': 'Add tracks', 'g-discsp': 'Add spatial audio', 'g-r2r': 'Recorder to recorder', 'g-label': 'Disc Stickers', 'g-jcard': 'Disc J-Cards' });
+makeTabs('recordCard', ['g-add', 'g-discsp', 'g-label', 'g-jcard'], 'mdm.tab.record', { 'g-add': 'Add tracks', 'g-discsp': 'Add spatial audio', 'g-label': 'Disc Stickers', 'g-jcard': 'Disc J-Cards' });
 makeTabs('mgmtCard', ['g-arrange', 'g-fade', 'g-groups', 'g-autosplit', 'g-clone', 'g-remove', 'g-format'], 'mdm.tab.mgmt');
 makeTabs('extrasCard', ['g-identify', 'g-lyrics', 'g-video', 'g-wiki', 'g-discogs', 'g-check', 'g-tracks', 'g-copyout', 'g-package'], 'mdm.tab.extras');
 

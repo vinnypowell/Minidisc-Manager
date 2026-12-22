@@ -53,6 +53,7 @@ import edit_tracks
 import netmd_disc
 import netmd_edit
 import diag_log
+import driver_install
 import save_pc
 import site_record
 import podcasts
@@ -79,7 +80,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.71.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.72.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -191,6 +192,8 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
     def _release_devices(self):
         """Close this process's handles on the recorders: Windows allows only one open handle per device."""
         for d in self._devices:
+            if getattr(d, 'driverless', False):
+                continue
             try:
                 usb.util.dispose_resources(d)
             except (usb.core.USBError, ValueError):
@@ -212,6 +215,10 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                 himd_devs = himd_dev.find_devices()
                 self._devices = himd_devs + himd_dev.find_netmd_devices()
                 self._netmd_from = len(himd_devs)
+                if sys.platform == 'win32':                      # no driver at all: listed so the Install driver button can be offered
+                    seen = {(d.idVendor, d.idProduct) for d in self._devices}
+                    self._devices += [driver_install.Driverless(v, p) for v, p in driver_install.driverless()
+                                      if (v, p) not in seen and ((v, p) in himd_dev.NETMD_IDS or (v == himd_dev.SONY and p in MODELS))]
             except Exception as exc:
                 self._devices = []
                 self._netmd_from = 0
@@ -268,6 +275,8 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
     @staticmethod
     def _no_driver(usb_dev):
         """True when the recorder is listed by Windows but has no driver that lets a program open it."""
+        if getattr(usb_dev, 'driverless', False):
+            return True
         try:
             usb_dev.get_active_configuration()
         except NotImplementedError:
@@ -286,6 +295,9 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
         out = None
         try:
             out = self._load(index)
+            if len(self._devices) > 1:                     # let go of it: a Hi-MD recorder held open stops the helper finding the other one
+                with self._lock:
+                    self._release_devices()
             return out
         finally:
             diag_log.end(n, 'failed' if out is None else out.get('error') or 'done')
@@ -296,10 +308,12 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                 usb_dev = self._devices[int(index)]
             except (IndexError, ValueError):
                 return {'error': 'That recorder is no longer connected. Press rescan.'}
-            self._target = himd_dev.usb_port(usb_dev)            # from here on the helpers open this recorder only
+            if not getattr(usb_dev, 'driverless', False):        # it has no USB port address until it has a driver
+                self._target = himd_dev.usb_port(usb_dev)        # from here on the helpers open this recorder only
             if sys.platform == 'win32' and self._no_driver(usb_dev):
-                return {'error': 'Windows has not been given the WinUSB driver for this recorder (USB %04X:%04X) in this mode, so the program cannot talk to it. '
-                                 'The driver guide shows how to set it up with Zadig; it takes about two minutes.' % (usb_dev.idVendor, usb_dev.idProduct)}
+                return {'noDriver': True,
+                        'error': 'Windows has not been given the WinUSB driver for this recorder (USB %04X:%04X) in this mode, so the program cannot talk to it. '
+                                 'Press Install driver.' % (usb_dev.idVendor, usb_dev.idProduct)}
             self._loaded_netmd = self._is_netmd(index)
             if self._loaded_netmd:
                 return self._load_netmd(usb_dev)
@@ -725,6 +739,23 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
         except OSError:
             pass
         return {'ok': True}
+
+    def install_driver(self, index):
+        """The Install driver button (Windows): WinUSB for this recorder's USB ID, after the administrator prompt (driver_install.py)."""
+        if sys.platform != 'win32':
+            return {'error': 'Only Windows needs a driver.'}
+        with self._lock:
+            try:
+                usb_dev = self._devices[int(index)]
+            except (IndexError, ValueError):
+                return {'error': 'That recorder is no longer connected. Press rescan.'}
+            vid, pid = usb_dev.idVendor, usb_dev.idProduct
+            if not self._no_driver(usb_dev):
+                return {'error': 'This recorder already has a driver. Press rescan.'}
+            self._release_devices()
+            out = driver_install.install(vid, pid)
+        diag_log.end(diag_log.begin('install driver %04X:%04X' % (vid, pid)), out.get('error') or 'done')
+        return out
 
     def open_driver_guide(self, lang=''):
         """Opens DRIVER-SETUP.html (how to put the WinUSB driver on a recorder) in the default browser, in the program's language (the page holds

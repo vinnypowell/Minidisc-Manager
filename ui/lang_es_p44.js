@@ -15,4 +15,4 @@ I18N.add([
   ["Room: songs", "Espacio: canciones"],
   ["Room: spatial data (LP2)", "Espacio: datos espaciales (LP2)"],
   ["Free in LP2", "Libre en LP2"],
-]);
+], 'es');

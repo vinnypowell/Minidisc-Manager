@@ -31,4 +31,4 @@ I18N.add([
   ["Cancelling. It stops at the next safe point, which can take a few seconds…", "Cancelando. Se detiene en el siguiente punto seguro, puede tardar unos segundos…"],
   ["Reading the spatial audio from the disc (only the first time, it takes a few minutes)…", "Leyendo el audio espacial del disco (solo la primera vez, tarda unos minutos)…"],
   ["This disc has surround sound stored on it.\n\nConverting it to Hi-MD keeps the songs but NOT the surround versions: the disc is erased and they are not copied. Carry on?", "Este disco tiene sonido envolvente guardado.\n\nAl convertirlo a Hi-MD se conservan las canciones pero NO las versiones envolventes: el disco se borra y no se copian. ¿Continuar?"],
-]);
+], 'es');

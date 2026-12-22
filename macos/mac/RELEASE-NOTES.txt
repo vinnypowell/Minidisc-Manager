@@ -1,3 +1,12 @@
+MiniDisc Manager for Mac - version 0.72.0
+====================================================================
+
+* Two recorders side by side: drag tracks from one disc to the other, Hi-MD and standard discs alike, with every Hi-MD recording mode.
+* The selected recorder's card moves to the left.
+* Spatial versions are now copied too, between standard discs and between Hi-MD and standard discs.
+* A Hi-MD disc can be turned back into a standard disc: Format, Standard MiniDisc (works on the MZ-NH700).
+* Shorter spoken messages. French wording fixed where Spanish appeared.
+
 MiniDisc Manager for Mac - version 0.67.0
 ====================================================================
 

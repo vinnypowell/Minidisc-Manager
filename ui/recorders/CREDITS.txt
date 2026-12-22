@@ -27,3 +27,6 @@ NH700.jpg  A product image of the Sony MZ-NH700 supplied by the program's owner 
 The pictures were scaled down to 520 pixels wide; they are otherwise unchanged. Creative Commons licences: https://creativecommons.org/licenses/
 
 MDS-JB980.jpg, MDS-JE780.jpg and MDS-NT1.jpg  Product images (retailer and Sony pictures); copyright remains with their owners.
+
+NH600.jpg  Sony's product picture of the MZ-NH600, taken from https://www.minidisc.org/part_Sony_MZ-NH600D.html and cropped. No permission to reuse it
+    is stated there; the copyright remains with its owner and it can be removed on request.

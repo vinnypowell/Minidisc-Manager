@@ -21,4 +21,4 @@ I18N.add([
   ["Spatial audio can’t be used on this disc", "El audio espacial no se puede usar en este disco"],
   ["Spatial versions are kept on Hi-MD discs only, so this is greyed out for a standard MiniDisc. To use it, put a Hi-MD disc in a Hi-MD recorder. A standard disc in a Hi-MD recorder can first be converted with Convert to Hi-MD.", "Las versiones espaciales solo se guardan en discos Hi-MD, por eso esto aparece en gris con un MiniDisc estándar. Para usarlo, pon un disco Hi-MD en una grabadora Hi-MD. Un disco estándar en una grabadora Hi-MD puede convertirse antes con “Convertir a Hi-MD”."],
   ["This button is greyed out because spatial versions are kept on Hi-MD discs only. “Add tracks from PC…” still works on this disc, as ordinary stereo tracks.", "Este botón aparece en gris porque las versiones espaciales solo se guardan en discos Hi-MD. “Añadir pistas desde el PC…” sigue funcionando en este disco, como pistas estéreo normales."],
-]);
+], 'es');

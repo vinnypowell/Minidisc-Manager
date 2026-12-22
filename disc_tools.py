@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 
@@ -358,6 +359,47 @@ class DiscToolsMixin:
         return {'ok': True, 'removed': removed}
 
     # -- formatting ------------------------------------------------------------------
+    def format_standard_check(self, port):
+        """Changes nothing. How the recorder on this USB socket is connected now, while the user replugs it: {'state': 'gone'
+        (nothing there), 'himd', 'standard' or 'nodriver' (back, but Windows has no driver for it in this mode)}."""
+        from himd_app import MODELS                    # the USB IDs of recorders in Hi-MD mode
+        try:
+            with self._lock:
+                there = [d for d in himd_dev.find_devices() + himd_dev.find_netmd_devices() if himd_dev.usb_port(d) == port]
+                if not there:
+                    loose = sys.platform == 'win32'
+                    if loose:
+                        import driver_install              # Windows only
+                    loose = loose and any(p not in MODELS and (v, p) in himd_dev.NETMD_IDS for v, p in driver_install.driverless())
+                    return {'state': 'nodriver' if loose else 'gone'}
+                return {'state': 'himd' if any(d.idProduct in MODELS for d in there) else 'standard'}
+        except Exception as exc:
+            self.log('format check: %s' % exc)
+            return {'state': 'gone'}
+
+    def format_standard_finish(self, port):
+        """WRITES TO THE DISC: sets the erased disc up as an empty standard disc, once the recorder is back in standard mode. Only a
+        disc with no tracks is touched, in case another disc was put in meanwhile."""
+        found = self._scan()                           # takes the USB lock itself
+        index = next((i for i, d in enumerate(self._devices) if himd_dev.usb_port(d) == port and self._is_netmd(i)), None)
+        if index is None:
+            return {'error': found.get('error') or 'The recorder is not connected as a standard recorder. Press rescan.'}
+        with self._lock:
+            self._target = port
+            deadline = time.time() + 90
+            while True:
+                res = self._run_helper('list', {}, helper=NETMD_HELPER)
+                got = res.get('result') or {}
+                if 'error' not in res and got.get('total') and (got.get('status') or {}).get('state') == 'ready':
+                    break
+                if time.time() > deadline:
+                    return {'error': 'The recorder is in standard mode but has not finished reading the disc: %s Press rescan.' % res.get('error', '')}
+                time.sleep(3)
+            if got.get('trackCount'):
+                return {'error': 'The disc now in the recorder has %d tracks on it, so it is not the one that was erased. Nothing on it was touched.' % got['trackCount']}
+            res = self._run_helper('format', {'mode': 'standard'}, helper=NETMD_HELPER, idle_timeout=300)
+            return res if 'error' in res else {'ok': True, 'index': index}
+
     @staticmethod
     def _himd_capable(usb_dev):
         name = himd_dev.NETMD_IDS.get((usb_dev.idVendor, usb_dev.idProduct), '')
@@ -365,7 +407,8 @@ class DiscToolsMixin:
 
     def format_disc(self, index, mode, confirm):
         """WRITES TO THE DISC AND ERASES EVERYTHING ON IT. The page makes the user type FORMAT; that is checked again here.
-        Hi-MD disc: mode 'reformat'. Standard disc: mode 'standard' (blank standard disc) or 'himd' (Hi-MD recorders only: the disc
+        Hi-MD disc: mode 'reformat', or 'standard' (60/74/80-minute discs: erased here, finished by format_standard_finish after
+        the user has replugged the recorder). Standard disc: mode 'standard' (blank standard disc) or 'himd' (Hi-MD recorders only: the disc
         is erased, the recorder switches to Hi-MD mode and the disc is then initialised as a Hi-MD disc)."""
         if confirm != 'FORMAT':
             return {'error': 'Formatting was not confirmed.'}
@@ -377,7 +420,7 @@ class DiscToolsMixin:
         if self._target and himd_dev.usb_port(usb_dev) != self._target:
             return {'error': 'The recorder selected for formatting is not the one that was loaded. Nothing was erased. Press rescan.'}
         netmd = self._is_netmd(index)
-        if mode not in (('standard', 'himd') if netmd else ('reformat',)):
+        if mode not in (('standard', 'himd') if netmd else ('reformat', 'standard')):
             return {'error': 'That format is not available for this disc.'}
         if mode == 'himd' and not self._himd_capable(usb_dev):
             return {'error': 'This recorder cannot use Hi-MD discs.'}
@@ -392,6 +435,12 @@ class DiscToolsMixin:
 
         with self._lock:
             self._drop_cache()
+            if not netmd and mode == 'standard':
+                say('Erasing the disc…')
+                res = self._run_helper('erase_to_standard', {})
+                if 'error' in res:
+                    return res
+                return {'ok': True, 'replug': True, 'port': himd_dev.usb_port(usb_dev)}
             if not netmd:
                 say('Formatting the disc…')
                 return self._run_helper('format', {})

@@ -14,6 +14,8 @@ import usb.core
 import himd_dev
 import himd_disc
 import himd_fs
+import spatial as spatial_file
+import spatial_netmd
 from mdm_common import UNITS_PER_SECOND, own_copy
 from mdm_paths import BACKUP_DIR, DISCCOPY_DIR, NETMD_HELPER
 
@@ -70,12 +72,14 @@ class DiscCopyMixin:
         except _FAILURES as exc:
             return {'error': 'The other disc could not be read: %s' % exc}
         spatial = sum((t.get('spatial') or {}).get('bytes', 0) for t in tracks)
-        need = sum(t['blocks'] for t in tracks) * 16384 + spatial + 2 * 16384 * len(tracks) + 1000 * 1000
+        plain = sum(t['blocks'] for t in tracks) * 16384 + 2 * 16384 * len(tracks) + 1000 * 1000
+        need = plain + spatial
         os.makedirs(DISCCOPY_DIR, exist_ok=True)
-        return {'tracks': len(tracks), 'seconds': sum(t['seconds'] for t in tracks), 'need': need, 'free': there['free'], 'fits': need < there['free'] * 0.98,
+        return {'tracks': len(tracks), 'seconds': sum(t['seconds'] for t in tracks), 'need': need, 'free': there['free'], 'fits': plain < there['free'] * 0.98,
+                'spatial': sum(1 for t in tracks if t.get('spatial')), 'spatialFits': need < there['free'] * 0.98,
                 'pcFits': shutil.disk_usage(DISCCOPY_DIR).free > need + 200 * 1000 * 1000, 'title': there['title'], 'there': there['tracks']}
 
-    def disc_copy_run(self, index, dest, numbers, use_exploit=False):
+    def disc_copy_run(self, index, dest, numbers, use_exploit=False, skip_spatial=False):
         """WRITES TO THE DESTINATION DISC. Returns {'ok', 'tracks', 'verified'} or {'error', 'wrote'} ('wrote': the destination may hold part of the copy)."""
         index, dest = int(index), int(dest)
         if not numbers:
@@ -83,7 +87,7 @@ class DiscCopyMixin:
         plan = self.disc_copy_plan(index, dest, numbers)
         if 'error' in plan:
             return dict(plan, wrote=False)
-        if not plan['fits']:
+        if not plan['fits'] or (not skip_spatial and not plan.get('spatialFits', True)):
             return {'error': 'The tracks do not fit on the other disc. Nothing was written.', 'wrote': False}
         if not plan['pcFits']:
             return {'error': 'This PC does not have enough free space to pass the tracks through. Nothing was written.', 'wrote': False}
@@ -91,7 +95,7 @@ class DiscCopyMixin:
         self._drop_cache()
         os.makedirs(DISCCOPY_DIR, exist_ok=True)
         folder = tempfile.mkdtemp(dir=DISCCOPY_DIR)
-        state = {'wrote': False, 'allowExploit': bool(use_exploit)}
+        state = {'wrote': False, 'allowExploit': bool(use_exploit), 'skipSpatial': bool(skip_spatial)}
         netmd = self._is_netmd(index)
         try:
             job = self._disc_copy_job_netmd if netmd else self._disc_copy_job
@@ -118,6 +122,7 @@ class DiscCopyMixin:
             if 'error' in back:
                 self.log('disc copy: could not return to the source recorder: %s' % back['error'])
         out['replug'] = bool(state.get('patched'))
+        out['replugDest'] = bool(state.get('patchedDest'))
         out['wrote'] = state['wrote']
         out['deleted'] = not os.path.exists(folder)
         return out
@@ -153,7 +158,7 @@ class DiscCopyMixin:
                 return {'error': '“%s” cannot be stored back exactly. Nothing was written.' % label}
             item = {'kind': kind, 'path': path, 'skip': skip, 'bytes': nbytes, 'sha': sha, 'label': label, 'codec': t['codec'], 'codecId': t['codecId'], 'ci': t['ci'],
                     'seconds': t['seconds'], 'title': '' if t['title'] == '(untitled)' else t['title'], 'artist': t['artist'], 'album': t['album']}
-            sp = t.get('spatial')
+            sp = None if state.get('skipSpatial') else t.get('spatial')
             if sp:
                 tell(phase='reading', n=i, count=len(tracks), name=label + ' (spatial)', done=0, total=0)
                 sp_path = os.path.join(folder, 'sp%03d.hms' % (i + 1))
@@ -280,9 +285,12 @@ class DiscCopyMixin:
         if d.get('writeProtected') or d.get('writable') is False:
             return {'error': 'The other disc is write-protected or cannot be recorded on.'}
         need = sum(self._disc_copy_units(t['codec'], t['seconds']) for t in tracks)
+        # each spatial version travels in its own silent LP2 track: 'room' is that track's length in seconds
+        extra = sum(math.ceil((t['spatial'].get('room') or 0) * UNITS_PER_SECOND / 2) + 2 * UNITS_PER_SECOND for t in tracks if t.get('spatial'))
         os.makedirs(DISCCOPY_DIR, exist_ok=True)
         return {'netmd': True, 'tracks': len(tracks), 'seconds': sum(t['seconds'] for t in tracks), 'need': need, 'free': d['left'], 'perSecond': UNITS_PER_SECOND,
-                'fits': need * 1.01 + 2 * UNITS_PER_SECOND <= d['left'], 'pcFits': shutil.disk_usage(DISCCOPY_DIR).free > sum(t['seconds'] for t in tracks) * 37000 * 6 + 200 * 1000 * 1000,
+                'fits': need * 1.01 + 2 * UNITS_PER_SECOND <= d['left'], 'spatial': sum(1 for t in tracks if t.get('spatial')),
+                'spatialFits': (need + extra) * 1.01 + 2 * UNITS_PER_SECOND <= d['left'], 'pcFits': shutil.disk_usage(DISCCOPY_DIR).free > sum(t['seconds'] for t in tracks) * 37000 * 6 + 200 * 1000 * 1000,
                 'title': d.get('discTitle') or '', 'there': d['trackCount'], 'needsExploit': patch, 'sp': sum(1 for t in tracks if t['codec'].startswith('SP'))}
 
     @staticmethod
@@ -298,8 +306,8 @@ class DiscCopyMixin:
             res = self._run_helper('list', {}, helper=NETMD_HELPER)
         if 'error' in res:
             return {'error': 'The disc could not be read: %s Nothing was written.' % res['error']}
-        everything = self._disc_copy_rows(res['result'])
-        if [(t['index'] + 1, t['seconds']) for t in everything] != [(t['number'], t['seconds']) for t in self._tracks]:
+        everything = [t for t in self._disc_copy_rows(res['result']) if not spatial_netmd.is_data_track(t)]
+        if [(t['index'] + 1, t['seconds']) for t in everything] != [(t['number'], t['seconds']) for t in self._tracks if not spatial_netmd.is_data_track(t)]:
             return {'error': 'The disc has changed since it was loaded. Press rescan and try again. Nothing was written.'}
         wanted = {int(n) for n in numbers}
         tracks = [t for t in everything if t['index'] + 1 in wanted]
@@ -332,6 +340,26 @@ class DiscCopyMixin:
             if abs(secs - t['seconds']) > 3:
                 return {'error': '“%s” was read as %d s of audio but the disc says %d s. Nothing was written.' % (label, round(secs), t['seconds'])}
             specs.append({'title': t['title'] or '', 'codec': t['codec'], 'file': got['file'], 'kind': got['kind'], 'seconds': t['seconds']})
+
+        sources = {t['number']: t for t in self._tracks}          # the spatial versions, read while the source disc is still the one showing
+        spatial = []                                              # (position among the copied songs, entry, bytes)
+        for i, t in enumerate(tracks):
+            src = sources.get(t['index'] + 1) or {}
+            if state.get('skipSpatial') or not src.get('spatial'):
+                continue
+            label = t['title'] or 'Track %d' % (t['index'] + 1)
+            tell(phase='reading', n=i, count=len(tracks), name=label + ' (spatial)', done=0, total=0)
+            self._sp_state()
+            state['patched'] = state.get('patched') or exploit
+            path, why = self._spatial_pull_inner(src)
+            if self._clone_cancel:
+                return {'cancelled': True}
+            if not path:
+                return {'error': 'The spatial version of “%s” could not be read: %s Nothing was written.' % (label, why)}
+            with open(path, 'rb') as f:
+                data = f.read()
+            sp = src['spatial']
+            spatial.append((i, {k: sp.get(k) for k in ('codec', 'channels', 'layout', 'quality')}, data))
 
         self._target = himd_dev.usb_port(self._devices[dest])     # 2. add them to the other disc
         with self._lock:
@@ -366,5 +394,224 @@ class DiscCopyMixin:
         for s, t in zip(specs, after[len(before):]):
             if self._md_clean(t['title']) != self._md_clean(s['title']) or t['codec'] != s['codec'].split(' ')[0] or abs(t['seconds'] - s['seconds']) > 2:
                 return {'error': '“%s” on the other disc is not as expected. Check it before using it.' % (s['title'] or 'A track')}
+        self._spn_order(dest)                                     # spatial data already on that disc stays at the end, after the new songs
+        if spatial:                                               # 4. the spatial versions, each in its own data track
+            new = after[len(before):]
+            files = [(dict(e, title=new[i]['title'] or '(untitled)', seconds=new[i]['seconds']), data) for i, e, data in spatial]
+            reads = self._can_fetch(dest) or self._exploit_possible(dest)
+            check = reads and not bool(self._app_setting('skipWriteCheck'))
+            state['patchedDest'] = check and self._spn_exploit(dest)
+            written, why = self._spn_write_songs(dest, files, lambda step, done, total, name: tell(
+                phase='verifying' if step == 'verify' else 'writing', n=0, count=1,
+                name=(files[0][0]['title'] if len(files) == 1 else '%d tracks' % len(files)) + ' (spatial)', done=done, total=total), None, check)
+            if why or len(written) != len(files):
+                return {'error': 'The songs are on the other disc, but not all the spatial audio: %s' % (why or 'not everything was written.')}
         state['done'] = True
-        return {'ok': True, 'tracks': count, 'verified': True, 'netmd': True}
+        return {'ok': True, 'tracks': count, 'verified': True, 'netmd': True, 'spatial': len(spatial)}
+
+    # -- between the two kinds of disc (Hi-MD <-> standard) -----------------------------------------------------------------
+    # The audio is decoded or passed through as it comes off the source and the other recorder records it in the chosen format, exactly as when
+    # files are added from the PC. Spatial versions go across after the songs: a hidden data track each on a standard disc, a file on a Hi-MD disc.
+    _CROSS_TO_MD = {'sp': 1, 'lp2': 2, 'lp4': 4}
+    _CROSS_TO_HIMD = {'hisp': 32000, 'pcm': 176400, 'mp3': 24700, 'lp2': 16500, 'lp4': 8500, 'hilp': 8000,
+                      'hi48': 6000, 'at3p': 44000}          # bytes a second takes on a Hi-MD disc
+
+    def disc_cross_plan(self, index, dest, numbers, fmt):
+        """What copying between a Hi-MD and a standard disc would do. Reads only."""
+        index, dest = int(index), int(dest)
+        if not (0 <= index < len(self._devices) and 0 <= dest < len(self._devices)) or index == dest:
+            return {'error': 'Those recorders are not both connected. Press rescan.'}
+        source_md, dest_md = self._is_netmd(index), self._is_netmd(dest)
+        if source_md == dest_md:
+            return {'error': 'These are the same kind of disc.'}
+        if fmt not in (self._CROSS_TO_MD if dest_md else self._CROSS_TO_HIMD):
+            return {'error': 'Unknown recording mode.'}
+        if self._target != himd_dev.usb_port(self._devices[index]):
+            return {'error': 'The source recorder is not the one loaded. Press rescan.'}
+        patch = False
+        try:
+            tracks = self._clone_wanted(numbers)
+            seconds = sum(t['seconds'] for t in tracks)
+            os.makedirs(DISCCOPY_DIR, exist_ok=True)
+            pc_fits = shutil.disk_usage(DISCCOPY_DIR).free > seconds * 176400 * 3 + 200 * 1000 * 1000
+            if dest_md:                                            # Hi-MD to standard
+                if any(self._clone_kind(t) is None for t in tracks):
+                    return {'error': 'One of those tracks is in a format that cannot be copied.'}
+                res = self._disc_copy_list(dest)
+                if 'error' in res:
+                    return {'error': 'The other disc could not be read: %s' % res['error']}
+                d = res['result']
+                if not d['status'].get('discPresent'):
+                    return {'error': 'There is no disc in the other recorder.'}
+                if d.get('writeProtected') or d.get('writable') is False:
+                    return {'error': 'The other disc is write-protected or cannot be recorded on.'}
+                need = sum(math.ceil(t['seconds'] * UNITS_PER_SECOND / self._CROSS_TO_MD[fmt]) for t in tracks)
+                fits = need * 1.01 + 2 * UNITS_PER_SECOND <= d['left']
+                # each spatial version goes into its own silent LP2 track, which takes half as many units as the same time in SP
+                extra = sum(math.ceil((t['spatial'].get('bytes') or 0) / spatial_netmd.BYTES_PER_SECOND * UNITS_PER_SECOND / 2) + 2 * UNITS_PER_SECOND
+                            for t in tracks if t.get('spatial'))
+                spatial_fits = (need + extra) * 1.01 + 2 * UNITS_PER_SECOND <= d['left']
+            else:                                                  # standard to Hi-MD
+                if not (self._can_fetch(index) or self._exploit_possible(index)):
+                    return {'error': 'This recorder cannot send audio back to the PC, so it cannot be the one you copy from. Use an MZ-RH1, or an MZ-NH700 / NH800 with the firmware patch allowed in Settings.'}
+                patch = not self._can_fetch(index)
+                there = self._disc_copy_peek(dest)
+                plain = seconds * self._CROSS_TO_HIMD[fmt] + 2 * 16384 * len(tracks) + 1000 * 1000
+                fits = plain < there['free'] * 0.98
+                # until a standard disc's spatial version has been read, only the length of its data track ('room') may be known
+                extra = sum((t['spatial'].get('bytes') or int((t['spatial'].get('room') or 0) * spatial_netmd.BYTES_PER_SECOND)) + 4 * 16384
+                            for t in tracks if t.get('spatial'))
+                spatial_fits = plain + extra < there['free'] * 0.98
+        except _FAILURES as exc:
+            return {'error': str(exc)}
+        return {'tracks': len(tracks), 'seconds': seconds, 'fits': fits, 'pcFits': pc_fits, 'needsExploit': patch,
+                'spatial': sum(1 for t in tracks if t.get('spatial')), 'spatialFits': spatial_fits}
+
+    def disc_cross_run(self, index, dest, numbers, fmt, skip_spatial=False):
+        """WRITES TO THE DESTINATION DISC. Returns {'ok', 'tracks'} or {'error', 'wrote'}."""
+        index, dest = int(index), int(dest)
+        plan = self.disc_cross_plan(index, dest, numbers, fmt)
+        if 'error' in plan:
+            return dict(plan, wrote=False)
+        if not (plan['fits'] and plan['pcFits'] and (skip_spatial or plan['spatialFits'])):
+            return {'error': 'There is not enough room. Nothing was written.', 'wrote': False}
+        self._clone_cancel = False
+        self._drop_cache()
+        os.makedirs(DISCCOPY_DIR, exist_ok=True)
+        folder = tempfile.mkdtemp(dir=DISCCOPY_DIR)
+        state = {'wrote': False, 'patched': False, 'skipSpatial': bool(skip_spatial)}
+        home = himd_dev.usb_port(self._devices[index])
+        try:
+            out = self._disc_cross_job(index, dest, numbers, fmt, folder, state)
+        except _FAILURES as exc:
+            out = {'error': str(exc)}
+        except Exception as exc:
+            self.log('disc copy unexpected error: %r' % (exc,))
+            out = {'error': 'Copying stopped unexpectedly: %s' % exc}
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+            self._target = home
+            with self._lock:
+                self._release_devices()
+        out['replug'] = state['patched']
+        out['wrote'] = state['wrote']
+        return out
+
+    def _disc_cross_count(self, dest):
+        """How many tracks the destination holds now."""
+        if not self._is_netmd(dest):
+            return self._disc_copy_peek(dest)['tracks']
+        res = self._disc_copy_list(dest)
+        if 'error' in res:
+            raise RuntimeError(res['error'])
+        return res['result']['trackCount']
+
+    def _disc_cross_job(self, index, dest, numbers, fmt, folder, state):
+        tell = self._clone_tell
+        tracks = [dict(t) for t in self._clone_wanted(numbers)]
+        netmd = self._is_netmd(index)
+        files = []
+        for i, t in enumerate(tracks):                            # 1. read
+            title = '' if t['title'] == '(untitled)' else t['title']
+            label = title or 'Track %d' % t['number']
+            tell(phase='reading', n=i, count=len(tracks), name=label, done=0, total=0)
+            heard = lambda m, i=i, label=label: tell(phase='reading', n=i, count=len(tracks), name=label, done=m.get('done', 0), total=m.get('total', 0)) if m.get('event') == 'progress' else None
+            if netmd:
+                path = os.path.join(folder, '%03d.wav' % (i + 1))
+                exploit = not self._can_fetch(index)
+                state['patched'] = exploit
+                with self._lock:
+                    res = self._run_helper('fetch', {'index': t['number'] - 1, 'out': path, 'exploit': exploit}, heard, helper=NETMD_HELPER)
+            else:
+                # not 'raw': the helper hands an ATRAC track over decoded, as a WAV, and it must be named as one
+                path = os.path.join(folder, '%03d.%s' % (i + 1, {'pcm': 'wav', 'atrac': 'wav', 'mp3': 'mp3'}[self._clone_kind(t)]))
+                with self._lock:
+                    res = self._run_helper('dump', {'index': t['number'] - 1, 'out': path, 'exact': True}, heard)
+            if self._clone_cancel:
+                return {'cancelled': True}
+            if 'error' in res or not os.path.isfile(path):
+                return {'error': 'Reading “%s” failed: %s Nothing was written.' % (label, res.get('error', ''))}
+            files.append({'path': path, 'title': title or label, 'artist': t.get('artist', ''), 'album': t.get('album', '')})
+
+        spatial = []                                              # (position among the copied songs, entry, the spatial file, its bytes)
+        for i, t in enumerate(tracks):                            # the spatial versions, read while the source disc is still the one showing
+            sp = None if state['skipSpatial'] else t.get('spatial')
+            if not sp:
+                continue
+            label = files[i]['title']
+            tell(phase='reading', n=i, count=len(tracks), name=label + ' (spatial)', done=0, total=0)
+            path = os.path.join(folder, 'sp%03d.hms' % (i + 1))
+            if netmd:
+                self._sp_state()
+                state['patched'] = state['patched'] or not self._can_fetch(index)
+                got, why = self._spatial_pull_inner(t)
+                if got:
+                    shutil.copyfile(got, path)
+            else:
+                with self._lock:
+                    res = self._run_helper('spatial_get', {'name': sp['file'], 'out': path})
+                why = res.get('error', '')
+                if 'error' in res or not os.path.isfile(path) or os.path.getsize(path) != sp['bytes']:
+                    self._rm(path)
+            if self._clone_cancel:
+                return {'cancelled': True}
+            if not os.path.isfile(path):
+                return {'error': 'The spatial version of “%s” could not be read: %s Nothing was written.' % (label, why)}
+            with open(path, 'rb') as f:
+                data = f.read()
+            info, _ = spatial_file.unpack(data)
+            spatial.append((i, {'codec': info.get('codec', ''), 'channels': info.get('channels', 0), 'layout': info.get('layout') or sp.get('layout', ''),
+                                'quality': info.get('quality', '')}, path, data))
+
+        self._target = himd_dev.usb_port(self._devices[dest])     # 2. add them to the other disc, as files from the PC are added
+        before = self._disc_cross_count(dest)
+        self._target = himd_dev.usb_port(self._devices[dest])
+        if not netmd:                                             # the destination is the standard disc
+            args, helper = {'files': files, 'format': fmt}, NETMD_HELPER
+        else:
+            with self._lock:
+                res = self._run_helper('backup', {'dir': os.path.join(BACKUP_DIR, 'disccopy_' + os.path.basename(folder))})
+            if 'error' in res:
+                return {'error': 'The other disc’s track index could not be backed up: %s Nothing was written.' % res['error']}
+            args, helper = {'files': files, 'stamp': True, 'format': fmt, 'mp3Kbps': 192}, None
+        if self._clone_cancel:
+            return {'cancelled': True}
+        count = len(files)
+        tell(phase='writing', n=0, count=count, name=files[0]['title'], done=0, total=0)
+        state['wrote'] = True
+        with self._lock:
+            res = self._run_helper('upload', args, lambda e: tell(phase='writing', n=e.get('file', 0), count=count, name=files[min(e.get('file', 0), count - 1)]['title'],
+                                                                  done=e.get('done', 0), total=e.get('total', 0)) if e.get('event') == 'progress' else None, helper=helper)
+        if 'error' in res:
+            return {'error': 'Writing failed: %s Check the other disc before using it.' % res['error']}
+        tell(phase='checking', n=0, count=count, name='', done=0, total=0)
+        if self._disc_cross_count(dest) != before + count:
+            return {'error': 'The other disc does not list what was expected. Check it before using it.'}
+        partly = 'The songs are on the other disc, but not all the spatial audio: %s'
+        if not netmd:                                             # 3. on the standard disc: new songs in front of any spatial data, then their own
+            self._target = himd_dev.usb_port(self._devices[dest])
+            if spatial:
+                res = self._disc_copy_list(dest)
+                if 'error' in res:
+                    return {'error': partly % res['error']}
+                new = self._disc_copy_rows(res['result'])[-count:]
+            self._spn_order(dest)
+            if spatial:
+                entries = [(dict(e, title=new[i]['title'] or '(untitled)', seconds=new[i]['seconds']), data) for i, e, _path, data in spatial]
+                reads = self._can_fetch(dest) or self._exploit_possible(dest)
+                check = reads and not bool(self._app_setting('skipWriteCheck'))
+                state['patched'] = state['patched'] or (check and self._spn_exploit(dest))
+                written, why = self._spn_write_songs(dest, entries, lambda step, done, total, name: tell(
+                    phase='verifying' if step == 'verify' else 'writing', n=0, count=1,
+                    name=(entries[0][0]['title'] if len(entries) == 1 else '%d tracks' % len(entries)) + ' (spatial)', done=done, total=total), None, check)
+                if why or len(written) != len(entries):
+                    return {'error': partly % (why or 'not everything was written.')}
+        elif spatial:                                             # 3. on the Hi-MD disc: a file for each, linked to its new track
+            self._reconnect(dest)
+            with self._lock:
+                self._release_devices()
+            parts = [dict(e, number=before + i + 1, hms=path, bytes=len(data)) for i, e, path, data in spatial]
+            att = self._sp_attach(dest, parts, tell, may_skip=True)
+            if 'error' in att:
+                return {'error': partly % att['error']}
+        return {'ok': True, 'tracks': count, 'spatial': len(spatial)}

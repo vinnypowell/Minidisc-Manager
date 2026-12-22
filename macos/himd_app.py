@@ -79,7 +79,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.71.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.72.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -191,6 +191,8 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
     def _release_devices(self):
         """Close this process's handles on the recorders: Windows allows only one open handle per device."""
         for d in self._devices:
+            if getattr(d, 'driverless', False):
+                continue
             try:
                 usb.util.dispose_resources(d)
             except (usb.core.USBError, ValueError):
@@ -212,6 +214,10 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                 himd_devs = himd_dev.find_devices()
                 self._devices = himd_devs + himd_dev.find_netmd_devices()
                 self._netmd_from = len(himd_devs)
+                if sys.platform == 'win32':                      # no driver at all: listed so the Install driver button can be offered
+                    seen = {(d.idVendor, d.idProduct) for d in self._devices}
+                    self._devices += [driver_install.Driverless(v, p) for v, p in driver_install.driverless()
+                                      if (v, p) not in seen and ((v, p) in himd_dev.NETMD_IDS or (v == himd_dev.SONY and p in MODELS))]
             except Exception as exc:
                 self._devices = []
                 self._netmd_from = 0
@@ -270,6 +276,9 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
         out = None
         try:
             out = self._load(index)
+            if len(self._devices) > 1:                     # let go of it: a Hi-MD recorder held open stops the helper finding the other one
+                with self._lock:
+                    self._release_devices()
             return out
         finally:
             diag_log.end(n, 'failed' if out is None else out.get('error') or 'done')

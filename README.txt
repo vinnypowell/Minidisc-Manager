@@ -322,7 +322,9 @@ Converting a standard disc to Hi-MD (Convert to Hi-MD...)
   (3) The tracks are written back, the groups and disc name are put back, the disc is read again to check the track count and
   lengths, and only then is the PC copy deleted. If anything goes wrong the PC copy is kept and the program offers to write it again
   whenever an empty Hi-MD disc is loaded ("Write the saved tracks to this disc?"), also after closing the program.
-- This app cannot turn the Hi-MD disc back into a standard-format disc; the recorder's own menu can (it erases the disc).
+- A Hi-MD disc can be turned back into a standard disc with Format -> Standard MiniDisc (60, 74 and 80-minute discs; it erases the disc). The app asks you to
+  replug the recorder, usually twice, leaving the disc in. An MZ-NH700 can do this; an MZ-NH600 and an MZ-RH1 have not (moving the erased disc to another
+  recorder may finish the job).
 
 Converting LP2 / LP4 tracks to SP (Convert LP to SP..., "Convert LP2/4 Disc to SP")
 - Players without LP support (many from the 1990s) play an LP2 or LP4 track as silence. When a standard disc with LP tracks is loaded, a note
@@ -346,15 +348,18 @@ Converting LP2 / LP4 tracks to SP (Convert LP to SP..., "Convert LP2/4 Disc to S
 - SP is made by the recorder from the decoded sound, so there is one more generation of small quality loss; it does not improve an LP track.
 - Not done on a disc with named track groups, on mono LP tracks, or on a write-protected disc.
 
-Two recorders, and copying between them (Recording > Recorder to recorder)
-- Connect two recorders. Choose between them in the box at the top right: the program reads and writes only the chosen one. Two recorders of the same model are
-  told apart by their USB port, so plug a recorder back into the same port if you replug it in the middle of a job.
-- Copy between recorders... : choose From and To, tick tracks, press Copy. They are added after the tracks already on the other disc; nothing is erased.
-  Both discs must be the same kind. Hi-MD audio and spatial files arrive exactly as stored. On standard discs LP2 and LP4 are exact and SP is encoded again.
-- A standard disc can only be copied FROM a recorder that can send audio back: an MZ-RH1, or an MZ-NH600 / NH700 / NH800 with the firmware patch allowed in Settings
-  (unplug and replug that recorder afterwards). The standard-disc check compares titles, formats and lengths; Hi-MD copies are read back byte for byte unless
-  "skip the write check" is switched on in Settings.
-- Tried with an MZ-NH700 and an MZ-NH600. Not tried: two recorders of the same model, other models, LP2 / LP4 copies.
+Two recorders, and copying between them
+- Connect two recorders. A card for each appears across the top, with a green light once its disc has been read and a free-space ring. Click a card to work
+  with that recorder; the selected one moves to the left, above the Disc Information card. Two recorders of the same model are told apart by their USB port.
+- Side by side: the two discs next to each other. Drag a track across (tick several, or Tick all, to drag them together). Nothing on either disc is erased.
+  Same kind of disc: Hi-MD arrives exactly as stored; on standard discs LP2 and LP4 are exact and SP is encoded again; spatial versions are copied too.
+  Between Hi-MD and standard: choose the recording mode above the discs. Spatial versions are copied too when there is room: on a standard disc each takes LP2
+  recording time, often more than the song itself, and one that does not fit is left behind (you are told before it starts).
+- A standard disc can only be copied FROM a recorder that can send audio back: an MZ-RH1, or an MZ-NH600 / NH700 / NH800 with the firmware patch allowed in Settings.
+  The patch stays in the recorder's memory until it is unplugged.
+- Copying onto a Hi-MD disc from a standard one offers every Hi-MD mode: PCM, MP3, LP2, LP4, Hi-SP, Hi-LP, A3+ 352 and ATRAC3+ 48 kbps (the 48 kbps mode
+  uses the free online encoder, so it needs the internet and sends the audio there).
+- One copy runs at a time. Tried with an MZ-NH700 and an MZ-NH600.
 
 Cloning a disc (Clone disc...)
 - Works on a Hi-MD disc (to another Hi-MD disc) or a standard disc (to another standard disc); the sheet follows whichever disc is
@@ -795,8 +800,9 @@ Formatting a disc (Format disc...)
   disc, switches the recorder into Hi-MD mode, waits for it to come back as a Hi-MD device (up to 90 seconds) and sets the disc
   up. An 80-minute standard disc holds about 300 MB in Hi-MD format. If a step fails the sheet says what state the disc is in:
   press rescan and use Format again (a disc that "could not be read" offers "Format this disc...").
-- The app cannot turn a Hi-MD-formatted disc back into a standard one (no command for it is known; three guesses at the reformat
-  command's flags changed nothing). Do that on the recorder itself: set its disc mode to MD and format the disc from its menu.
+- A Hi-MD disc can be turned back into a standard disc with Format -> Standard MiniDisc (60, 74 and 80-minute discs; it erases the disc). The app asks you to
+  replug the recorder, usually twice, leaving the disc in. An MZ-NH700 can do this; an MZ-NH600 and an MZ-RH1 have not (moving the erased disc to another
+  recorder may finish the job).
 
 Spatial audio (HMSA): keeping the surround version of a track on a Hi-MD disc
 - A Hi-MD disc can hold the SURROUND version of a track next to its normal stereo track. The recorder plays the stereo track like any
@@ -851,6 +857,7 @@ Playing to a Sonos speaker
 - How it works: the speaker fetches each track from a small web server the app runs on this PC's home-network address, behind a
   random secret in the address, and only while you are playing to a room. The speaker and this PC must be on the same network.
   The first time, Windows may ask whether to let the app on your network: choose Allow for private networks.
+- 0.72.0: two recorders side by side (drag tracks between them, Hi-MD and standard discs, spatial versions included, with every Hi-MD recording mode); a Hi-MD disc can be turned back into a standard disc (MZ-NH700); Install driver button on Windows (no Zadig needed); shorter spoken messages; Spanish wording no longer shows for French users.
 - 0.71.0: standard MiniDisc spatial audio, reworked. Each song now has its own hidden data track instead of one track holding them all, so deleting a song removes its spatial audio with it in seconds and adding a song writes only the new one. In 0.70 the single track could not be trimmed: a deleted song left its spatial data behind, and every addition rewrote the lot. Discs made with 0.70 still play; the first delete on one splits its track up. Also: Tidy spatial audio for songs deleted on the recorder; the disc picture shows each song with its spatial data, as on Hi-MD; Convert to Hi-MD now carries spatial versions across (new, not yet tried on a real disc); Convert LP to SP is no longer suggested on a disc with spatial audio; better time estimates; the check tick box in the window now decides; fix for a TV surround picture that could fail when a track was started twice.
 - 0.70.1: surround on standard MiniDiscs, improved. Surround plays as it arrives from the disc: the first song starts in about a minute and a half instead of waiting for the whole disc (Windows). When adding songs with a surround version you can record the stereo song in SP, LP2 or LP4 to fit more on the disc; a lower stereo recording format does not affect the surround sound, which is made from your file at the quality you choose. The program says whether the songs will fit before it starts, and on a nearly full disc it can make room for the surround (keeping a copy on the computer until the new one has been checked). Disc Information shows the space the surround takes, gives it its own block on the disc picture, and Time left shows how much more music fits with 5.1 or 7.1.
 - 0.70.0: SURROUND SOUND ON STANDARD MINIDISCS (experimental). An ordinary SP disc can now carry 5.1 or 7.1 versions of its songs, stored in one extra LP2 track that plays as silence on a recorder. Add tracks from PC and create a Spatial 5.1 / 7.1 version works on a standard disc in one step, as does Add spatial audio to this disc; play them on this computer for headphones, or as surround on a Google TV. Needs a recorder that can send audio back: an MZ-RH1, or a Hi-MD recorder the download patch works on. Tested on an MZ-NH700 with the Windows version; not yet tried on a Mac. Also: a Sonos soundbar (Arc, Beam) gets spatial tracks as surround, from Hi-MD and standard discs; cancelling a Smart surround build answers much sooner.
@@ -1296,7 +1303,8 @@ Status (2026-10-21)
 
 Requirements
 - Windows, Python 3.12 with pyusb, libusb-package, pywebview; each recorder on the WinUSB driver. DRIVER-SETUP.html is a step by
-  step guide to putting WinUSB on a recorder with Zadig (about two minutes, once per recorder and USB mode). It opens from the
+  step guide to putting WinUSB on a recorder. On Windows the app can do this itself: press Install driver when it finds a recorder without one.
+  The guide's manual way (Zadig) is for when that does not work. It opens from the
   "Driver setup guide..." button on the "No recorder found" screen.
 - The runtime\ folder (Node 24, ffmpeg, atracdenc, atracdenc3p, himd-js, netmd-js, netmd-exploits) must stay next to the app.
 

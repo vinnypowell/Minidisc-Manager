@@ -2,7 +2,29 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.71.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.72.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.72.0: two recorders side by side, and a way back from Hi-MD
+
+💿💿 **Two recorders, side by side**
+Plug in two recorders and you see both discs next to each other. Drag a track from one to the other. Hi-MD to Hi-MD, standard to standard, and between the two, with your choice of recording mode (all the Hi-MD modes are there, from PCM down to 48 kbps). The recorder you have selected sits on the left.
+
+🔊 **Surround travels with the track**
+If a track has a spatial (surround) version, copying it now takes the surround with it: between standard discs, and both ways between Hi-MD and standard. On a standard disc the surround uses extra recording time (often more than the song itself), so if it will not fit the app tells you first and copies the song alone. Copying surround between Hi-MD and standard is brand new, so I would love to hear how you get on.
+
+↩️ **Hi-MD back to standard MiniDisc**
+Formatted a 60, 74 or 80 minute disc as Hi-MD and want it back? Choose Format, then Standard MiniDisc. The app walks you through it: you unplug and replug the USB cable, usually twice. It erases the disc. This works on the MZ-NH700. The MZ-NH600 and MZ-RH1 have not managed it on their own.
+
+🔌 **No Zadig needed (Windows)**
+If Windows has no driver for your recorder, press **Install driver** and answer the Windows prompt. In Hi-MD mode the recorder then no longer shows as a drive letter.
+
+🗣️ **Shorter spoken messages**
+The voice prompts get to the point, and a timer that could show silly times during surround writing is fixed. French users no longer see some Spanish wording.
+
+**Good to know**
+* Copying *from* a standard disc needs a recorder that can send audio back: an MZ-RH1, or an MZ-NH600 / NH700 / NH800 using the temporary patch.
+* The 48 kbps mode uses a free online encoder, so it needs the internet and sends the audio there.
+* The new features have been tried on Windows with an MZ-NH700 and MZ-NH600. They are in the Mac version but have not been tried on a Mac yet.
 
 ## New in 0.71.0: standard MiniDisc spatial audio, done properly
 

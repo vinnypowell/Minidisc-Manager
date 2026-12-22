@@ -39,8 +39,8 @@ const ROOT_FILE_REMOVE = ['cover_remove', 'groupart_remove', 'label_remove', 'jc
 // "backup" only reads the disc (it saves the index files into a staged folder, copied to the caller afterwards). "upload_frames" writes ATRAC audio that
 // was saved before in its raw form (Clone, Split and the like); the file must be readable by the user's account.
 // "spatial_put" / "spatial_remove" store or remove one spatial-audio file (SPnnnnnn.HMS or SPATIAL.JSN) in the root folder; the name is checked here too.
-const ALLOWED = new Set(['list', 'dump', 'plan', 'inspect', 'upload', 'upload_frames', 'delete', 'format', 'backup', 'spatial_put', 'spatial_remove', 'spatial_get', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
-const WRITE_COMMANDS = new Set(['upload', 'upload_frames', 'delete', 'format', 'spatial_put', 'spatial_remove', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
+const ALLOWED = new Set(['list', 'dump', 'plan', 'inspect', 'upload', 'upload_frames', 'delete', 'format', 'erase_to_standard', 'backup', 'spatial_put', 'spatial_remove', 'spatial_get', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
+const WRITE_COMMANDS = new Set(['upload', 'upload_frames', 'delete', 'format', 'erase_to_standard', 'spatial_put', 'spatial_remove', 'leftover_remove', ...ROOT_FILE_SET, ...ROOT_FILE_REMOVE]);
 const SPATIAL_NAME = /^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN)$/i;
 const STAGE = process.env.MDM_STAGE || '/Library/Caches/MiniDiscManager';
 const DISKUTIL = '/usr/sbin/diskutil';
@@ -148,6 +148,7 @@ function prepareArgs(cmd, a) {
             const stage = stageSub('backup');
             return { args: { indexes: a.indexes, simulate: !!a.simulate, allowSecure: !!a.allowSecure, backupDir: stage }, stage };
         }
+        case 'erase_to_standard':
         case 'format':                                  // nothing the client sends is passed on
             return { args: {}, stage: null };
         case 'leftover_remove': {                       // one of the program's own files on a disc with no tracks (the helper checks that, and the name again)

@@ -33,7 +33,7 @@ MODELS = {
     'NH600': ('MZ-NH600', HIMD_ATRAC, [
         'Cost-reduced, entry-level Hi-MD recorder', 'No remote; USB connection on the main unit',
         'The European model has a line / optical input; the US MZ-NH600D has no inputs', '6-band equaliser, bookmarks for up to 2047 tracks'],
-        None, None),
+        'NH600', ('Product image (the Sony picture of the MZ-NH600, from minidisc.org); copyright remains with its owner',)),
     'DH10P': ('MZ-DH10P', HIMD2_ATRAC, [
         'Hi-MD player with a built-in 1.3 megapixel camera and 4x digital zoom', '1.5-inch colour screen with slide-show mode',
         'Plays MP3 and ATRAC3plus files directly', 'No recording inputs; headphone output', 'Li-ion battery with charging cradle'], None, None),

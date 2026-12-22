@@ -1077,6 +1077,26 @@ const commands = {
         }
     },
 
+    // WRITES TO THE DISC: the recorder's "erase" command (vendor command C2, subcommand 0; format above uses 1). It takes the
+    // Hi-MD setup off a 60/74/80-minute disc, so that after its USB cable is replugged the recorder takes it as a blank standard
+    // disc (tried on an MZ-NH700, 2026-12-22). Refused for 1GB discs, which can only be Hi-MD.
+    async erase_to_standard() {
+        const ids = himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => ({ vendorId: d.vendorId, productId: d.deviceId }));
+        const webusb = pickingWebUSB(WebUSB, { allowedDevices: ids, deviceTimeout: 10000000 });
+        const device = await webusb.requestDevice({ filters: ids });
+        await device.open();
+        const fsDriver = new himdjs.UMSCHiMDFilesystem(device);
+        try {
+            await fsDriver.driver.init();
+            const size = (await fsDriver.driver.getCapacity()).deviceSize;
+            if (!(size < 400e6)) throw new Error('This is a 1GB Hi-MD disc, which cannot be a standard disc. Nothing was erased.');
+            await fsDriver.driver.wipe();
+            return { erased: true };
+        } finally {
+            try { await fsDriver.driver.close(); } catch (e) { /* already closed */ }
+        }
+    },
+
     // Read-only: mount the disc with himd-js and list what it sees.
     async list() {
         const ctx = await openDisc();
