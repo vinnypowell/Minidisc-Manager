@@ -4,7 +4,7 @@ A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD 
 
 Version 0.72.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
 
-## New in 0.72.0: two recorders side by side, and a way back from Hi-MD
+## New in 0.72.0: two recorders side by side, and Hi-MD discs back to standard
 
 💿💿 **Two recorders, side by side**
 Plug in two recorders and you see both discs next to each other. Drag a track from one to the other. Hi-MD to Hi-MD, standard to standard, and between the two, with your choice of recording mode (all the Hi-MD modes are there, from PCM down to 48 kbps). The recorder you have selected sits on the left.
