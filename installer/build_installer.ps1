@@ -47,6 +47,10 @@ if (-not (Test-Path (Join-Path $ttsBundle 'piper\piper.exe')) -or -not (Get-Chil
 & python -c "import onnxruntime, numpy" 2>$null
 if ($LASTEXITCODE -ne 0) { throw 'Smart surround needs the Python package onnxruntime in the build Python: pip install onnxruntime' }
 
+# Needledrop, the LP recorder behind Rip LP (lp_link.py): its own program, built first by Needledrop\build.bat, shipped inside this one.
+$needledrop = Join-Path $env:TEMP 'needledrop-build\dist\Needledrop'
+if (-not (Test-Path (Join-Path $needledrop 'Needledrop.exe'))) { throw "Needledrop was not found in $needledrop (run Documents\Needledrop\build.bat first)." }
+
 Write-Host '1/3  PyInstaller: building the program folder...'
 & python -m PyInstaller --noconfirm --clean --onedir --noconsole --name 'MiniDisc Manager' --icon "$here\icon.ico" --version-file "$work\version_info.txt" `
     --distpath "$work\dist" --workpath "$work\build" --specpath "$work" `
@@ -57,6 +61,8 @@ Write-Host '1/3  PyInstaller: building the program folder...'
     --collect-all webview --hidden-import clr_loader --exclude-module tkinter `
     "$app\himd_app.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }
+# (copied in afterwards, not --add-data: PyInstaller must not rearrange another program's files)
+Copy-Item $needledrop "$work\dist\MiniDisc Manager\_internal\needledrop" -Recurse -Force
 
 Write-Host '2/3  Inno Setup: building Setup.exe...'
 & $iscc "/DSrcDist=$work\dist\MiniDisc Manager" "/DBuildDir=$here" "/DAppVersion=$Version" "/O$out" "$here\MiniDisc-Manager.iss"

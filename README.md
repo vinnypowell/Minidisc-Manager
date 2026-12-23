@@ -2,7 +2,17 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.72.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.73.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.73.0: Rip LP (vinyl to MiniDisc)
+
+Press **Rip LP…** (Windows only) to record a vinyl record with Needledrop, which now comes with the program:
+
+- The needle drop starts the recording and the run-out groove stops it; tracks are split for you and the album is looked up, by name or by a photo of the barcode.
+- **Save Tracks (PC)** saves FLAC, WAV or MP3, with optional 5.1 / 7.1 copies. **Save Tracks (PC & MD)** also sends the album to MiniDisc Manager, with its disc name, cover and surround copies ready to write.
+- The **Sony PS-HX500** (with the Sony Turntable Driver) is supported, including DSD. **Other USB turntables, and line or microphone inputs, are experimental**: I have none to test with. If yours misbehaves, please report its make and model and attach `%LOCALAPPDATA%\Needledrop\app.log`. Recordings are always kept.
+
+Also fixed: spoken prompts and progress wording no longer say surround is being created when the file already has it, and the spatial progress bar sparkles even with Windows animations off.
 
 ## New in 0.72.0: two recorders side by side, and Hi-MD discs back to standard
 
@@ -350,6 +360,8 @@ Also new: the **waveform strip** under the Visualiser now also shows while you c
 - **Spatial audio:** keeps the surround version of a track on a Hi-MD disc next to its normal stereo track; Clone and Split carry it across (0.31.0); splitting a long track is explained step by step (0.31.2). See below.
 
 ## What is in this repository
+
+`needledrop/` holds the source of Needledrop, the LP recorder behind **Rip LP** (build it with `needledrop\build.bat` before building the installer).
 
 The source of the program.
 

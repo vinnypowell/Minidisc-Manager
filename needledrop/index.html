@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Needledrop</title>
+<style>
+:root{--bg:#17151a;--card:#221f27;--line:#35303d;--text:#ece8f0;--dim:#9a93a6;--accent:#f0a04b;--red:#e5484d;--green:#5bb974;--field:#2e2a35;--well:#100f13;--onaccent:#201505;color-scheme:dark}
+/* Themes, as in MiniDisc Manager. Dark is Needledrop's own; System follows Windows. */
+@media (prefers-color-scheme:light){:root[data-theme="system"]{--bg:#f4f5f8;--card:#ffffff;--line:#d9dde8;--text:#1a1d26;--dim:#5f667a;--accent:#3d6bff;--field:#eef0f6;--well:#e9ebf2;--onaccent:#ffffff;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f4f5f8;--card:#ffffff;--line:#d9dde8;--text:#1a1d26;--dim:#5f667a;--accent:#3d6bff;--field:#eef0f6;--well:#e9ebf2;--onaccent:#ffffff;color-scheme:light}
+:root[data-theme="midnight"]{--bg:#000000;--card:#0b0c10;--line:#1d2029;--text:#eceef4;--dim:#7d8497;--accent:#4cc2ff;--field:#171a22;--well:#121419;--onaccent:#00141f}
+:root[data-theme="orange"]{--bg:#14100c;--card:#1d1712;--line:#34281d;--text:#f1e9e0;--dim:#a3917e;--accent:#ff9a3d;--field:#2c2219;--well:#0f0c09;--onaccent:#211000}
+:root[data-theme="forest"]{--bg:#0d1411;--card:#131c18;--line:#243229;--text:#e6eee9;--dim:#84a093;--accent:#3ecf8e;--field:#1d2a24;--well:#09100d;--onaccent:#04180f}
+:root[data-theme="sepia"]{--bg:#f1e8d8;--card:#fbf5e9;--line:#e0d3b8;--text:#3b3022;--dim:#82725a;--accent:#b5651d;--field:#ebe0c9;--well:#f5ecda;--onaccent:#ffffff;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px "Segoe UI",sans-serif;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:6px 11px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
+#go{font-size:18px;padding:12px 26px;min-width:190px}
+#go.rec{background:var(--red);border-color:var(--red);color:#fff}
+#msg{font-size:17px}
+.dim{color:var(--dim)}.grow{flex:1}
+.links{display:flex;flex-wrap:wrap;gap:2px 12px}.links a{color:var(--accent)}
+input[type=range]{padding:0;border:0;background:none}
+#meters{display:grid;grid-template-columns:14px 1fr 62px;gap:5px 8px;align-items:center;margin-top:12px}
+.meter{position:relative;height:12px;background:var(--well);border-radius:6px;overflow:hidden}
+.meter i{position:absolute;inset:0;background:linear-gradient(90deg,var(--green) 70%,var(--accent) 88%,var(--red));clip-path:inset(0 100% 0 0);transition:clip-path .08s}
+.meter b{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:-4px}
+#scale{grid-column:2;position:relative;height:13px;font-size:11px}
+#scale span{position:absolute;transform:translateX(-50%)}
+#wave{height:150px;cursor:default}
+#log{max-height:170px;overflow:auto;margin-top:8px}
+#log div{display:flex;gap:12px;padding:3px 6px;border-top:1px solid var(--line)}
+#log span:first-child{width:42px;text-align:right}
+canvas{width:100%;height:120px;display:block;background:var(--well);border-radius:6px;cursor:pointer;touch-action:none}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td{padding:3px 6px;border-top:1px solid var(--line)}
+td input{width:100%}
+#results{max-height:230px;overflow:auto;margin-top:8px}
+#results div{padding:6px 8px;border-top:1px solid var(--line);cursor:pointer}#results div:hover{background:var(--field)}
+#cover{width:300px;height:300px;border-radius:8px;object-fit:cover;box-shadow:0 6px 24px #0008}
+#artist{width:230px}#title{width:280px}
+.albumrow{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.albuminfo{flex:1;min-width:320px}
+#facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin-top:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#tracklist{display:flex;gap:28px;flex-wrap:wrap;margin-top:10px}
+#tracklist>div{flex:1;min-width:280px}
+#tracklist p{display:flex;gap:10px;margin:0;padding:3px 0;border-top:1px solid var(--line)}
+#tracklist p span:first-child{width:20px;text-align:right}
+#tracklist h2{margin-bottom:4px}
+html,body{height:100%}
+body{display:grid;grid-template-columns:clamp(270px,24vw,360px) minmax(0,1fr);gap:12px;padding:12px;overflow:hidden}
+.card{margin:0;padding:12px}
+#sidebar,#main{display:flex;flex-direction:column;gap:12px;min-height:0}
+#sidebar>.card{flex:1;min-height:0;overflow:auto}
+#sidebar .albumrow{display:block}
+#sidebar .albuminfo{min-width:0}
+#cover{display:block;width:100%;height:auto;aspect-ratio:1;max-height:34vh;object-fit:contain;box-shadow:none;margin-bottom:10px}
+#cover[hidden]{display:none}
+#artist,#title{width:100%}#year{width:80px}
+#facts{gap:2px 12px;margin-top:10px;font-size:13px}
+#tracklist{display:block}#tracklist>div{min-width:0;margin-top:10px}
+#go{font-size:16px;padding:9px 20px;min-width:160px}
+#meters{margin-top:8px;gap:3px 8px}.meter{height:9px}
+#work{flex:1;min-height:0;display:flex;flex-direction:column}
+#sides{flex:1;min-height:0;display:flex;flex-direction:column}
+#sides>.card,#live{flex:1;min-height:0;display:flex;flex-direction:column}
+#live[hidden],#sides[hidden]{display:none}
+.scroll{flex:1;min-height:60px;overflow:auto}
+.scroll table{margin-top:4px}
+td{padding:2px 6px}td input,td button{padding:3px 8px}
+canvas{height:clamp(90px,17vh,190px);flex:none}
+#wave{height:clamp(110px,26vh,260px)}
+#log{flex:1;min-height:0;max-height:none}
+.tab.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#brand{display:flex;gap:12px;align-items:center}
+#brand svg{width:56px;height:56px;flex:none;border-radius:14px;background:#efe8dc}
+#brand h1{margin:0;font-size:22px}
+#brand span{border:2px solid;border-radius:6px;padding:0 5px;font-size:11px;font-weight:600}
+body{grid-template-rows:auto minmax(0,1fr)}
+#top{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+#brand{gap:16px}
+#brand svg{width:92px;height:92px;border-radius:18px}
+#brand h1{font-size:38px;line-height:1.15}
+#brand span{font-size:14px;padding:1px 9px}
+#brand .row{margin-top:4px;color:var(--dim);font-size:16px}
+dialog{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0;width:min(640px,92vw);max-height:88vh;position:fixed;box-shadow:0 20px 60px #000a}
+dialog[open]{display:flex;flex-direction:column}
+dialog header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:move;user-select:none}
+dialog header h2{margin:0;flex:1}
+dialog section{padding:12px 16px;overflow:auto}
+dialog section>div{margin-bottom:10px}
+dialog h3{font-size:14px;margin:12px 0 4px}
+#plist div{padding:4px 8px;border-top:1px solid var(--line);cursor:pointer}#plist div:hover{background:var(--field)}
+#plist div.on{color:var(--accent);font-weight:600}
+#palbum{min-width:240px}
+#pdevice{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px}
+#pdevice label{display:flex;gap:8px;align-items:center;cursor:pointer;padding:3px 0}
+#nowtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* on a narrower window the playing track gets a row of its own below the top buttons */
+@media (max-width:1500px){#top:has(#nowbar:not([hidden])){flex-wrap:wrap}#top:has(#nowbar:not([hidden]))>div:has(>#nowbar){order:9;flex:1 0 100%}}
+#nowtime{white-space:nowrap}
+#nowtrack{height:6px;background:var(--well);border-radius:3px;overflow:hidden;margin-top:5px}
+#nowtrack i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s linear}
+/* the surround progress window, in the logo's colours */
+/* the webcam picture while scanning: mirrored, so that it moves the way the hand does, with a box to aim the barcode at */
+.camwrap{position:relative}
+.camwrap img{display:block;width:100%;border-radius:8px;transform:scaleX(-1);min-height:60px}
+.camwrap .aim{position:absolute;left:25%;right:25%;top:30%;bottom:30%;border:2px solid #f0a04b;border-radius:8px;box-shadow:0 0 0 1px #0008;pointer-events:none}
+#camdark{position:absolute;left:6px;right:6px;bottom:6px;padding:4px 8px;border-radius:6px;background:#000c;color:#ffc273;font-weight:600;text-align:center}
+.jb-head{display:flex;gap:18px;align-items:center;margin-bottom:10px}
+.jb-ring{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#b39ddb 0,#6fc3df calc(var(--p,0%) * .4),#f2a65a calc(var(--p,0%) * .7),#8fd18a var(--p,0%),var(--field) var(--p,0%))}
+.jb-art{width:94px;height:94px;border-radius:50%;background:var(--card);display:grid;place-items:center;position:relative;overflow:hidden}
+.jb-art svg{width:70px;height:70px}
+.jb-art .a{fill:#b39ddb}.jb-art .b{fill:#6fc3df}.jb-art .c{fill:#8fd18a}.jb-art .d{fill:#f2a65a}.jb-art .m{fill:var(--dim)}
+.jb-art .line{fill:none;stroke:#b39ddb;stroke-width:3;stroke-linecap:round}
+.jb-art .eq rect{transform-box:fill-box;transform-origin:center;animation:jbeq .9s ease-in-out infinite alternate}
+.jb-art .ripple{fill:none;stroke:#6fc3df;stroke-width:2;transform-origin:32px 32px;animation:jbripple 1.8s ease-out infinite}
+.jb-art .part{transform:translateY(calc(var(--dy) * .8));animation:jbpart 2.2s ease-in-out infinite alternate}
+.jb-art .bk{transform:translate(var(--dx),-4px);animation:jbback 2.2s ease-in-out infinite alternate}
+.jb-art .lead{transform-origin:32px 57px;animation:jblead 1.1s ease-in-out infinite alternate}
+.jb-art .edge{stroke:var(--card);stroke-width:2}.jb-art .mic{fill:var(--text)}
+.jb-art .spk{animation:jbspk 1.4s ease-in-out infinite}
+.jb-art .fly{animation:jbfly 1.5s linear infinite}
+@keyframes jbeq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+@keyframes jbripple{from{transform:scale(.35);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes jbpart{0%{transform:translateY(calc(var(--dy) * .3))}70%,100%{transform:translateY(var(--dy))}}
+@keyframes jbback{0%,10%{transform:translate(0,0);opacity:.3}75%,100%{transform:translate(var(--dx),-4px);opacity:1}}
+@keyframes jblead{from{transform:scale(.95)}to{transform:scale(1.03)}}
+@keyframes jbspk{0%,100%{opacity:.25}30%{opacity:1}}
+@keyframes jbfly{from{transform:translateX(0);opacity:0}20%{opacity:1}to{transform:translateX(26px);opacity:0}}
+#jbpct{font-size:30px;font-weight:700;line-height:1.1}
+#jbrows{max-height:38vh;overflow:auto;border-top:1px solid var(--line);margin-top:8px}
+#jbrows>div{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px;gap:10px;align-items:center;padding:3px 0;font-size:13px;margin:0}
+.jb-cell{position:relative;height:15px;border-radius:5px;background:var(--field);overflow:hidden;text-align:center;font-size:11px;line-height:15px;font-weight:700}
+.jb-cell i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#b39ddb,#6fc3df,#f2a65a,#8fd18a) left/84px 100%;transition:width .6s}
+.jb-cell.full::after{content:"✓";position:relative;color:#17151a}
+/* while a side records, the sides already recorded stay listed below the live view */
+#work.recording{gap:12px}
+#work.recording #live{flex:3}
+#work.recording #sides{flex:2}
+#work.recording #sides canvas,#work.recording #sides .card>.row>button{display:none}
+/* the Saved bar is a record: black with grooves, an orange stylus at the leading edge */
+/* the record bar takes the colour of the pressing (--v1, grooves --v2); black records, and unknown ones, show silver grooves */
+.jb-cell.vinyl i{background:repeating-linear-gradient(90deg,var(--v1,#24212a) 0 2px,var(--v2,#b9b4c6) 2px 3px);border-right:3px solid #f0a04b}
+.jb-cell.vinyl.full i{border-right:0}
+.jb-cell.vinyl.full::after{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+/* finished surround bars sparkle, as in MiniDisc Manager: a soft glint passes over, with a few twinkles */
+.jb-cell.surround i{background:linear-gradient(90deg,#ff6b6b,#ffa94d,#ffe066,#69db7c,#4dabf7,#9775fa,#e599f7) left/84px 100%}
+.jb-cell.full.surround::before{content:"";position:absolute;inset:0;z-index:1;
+  background:radial-gradient(circle at 18% 35%,#fff 0 1px,transparent 2.5px),radial-gradient(circle at 71% 68%,#fff 0 1px,transparent 2.5px),radial-gradient(circle at 87% 28%,#fff 0 .8px,transparent 2px),
+    linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%) no-repeat;background-size:auto,auto,auto,250% 100%;animation:jbsparkle 2.8s ease-in-out infinite;animation-delay:var(--d,0s)}
+.jb-cell.full.surround::after{z-index:2}
+@keyframes jbsparkle{0%{background-position:0 0,0 0,0 0,100% 0;opacity:.35}35%{opacity:1}60%,100%{background-position:0 0,0 0,0 0,0 0;opacity:.35}}
+#saveopts{display:contents}
+</style>
+</head>
+<body>
+<header id="top">
+<div id="brand"><svg viewBox="16 76 390 360"><clipPath id="half"><rect x="0" y="0" width="196" height="512"/></clipPath><g clip-path="url(#half)"><circle cx="196" cy="256" r="166" fill="#141216"/><circle cx="196" cy="256" r="80.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="96.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="112.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="128.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="144.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="160.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="60" fill="#f0a04b"/><circle cx="196" cy="256" r="12" fill="#efe8dc"/></g><rect x="199" y="174.0" width="14" height="164" rx="7" fill="#b39ddb"/><rect x="218" y="133.0" width="14" height="246" rx="7" fill="#b39ddb"/><rect x="237" y="195.0" width="14" height="122" rx="7" fill="#b39ddb"/><rect x="267" y="154.0" width="14" height="204" rx="7" fill="#6fc3df"/><rect x="286" y="103.0" width="14" height="306" rx="7" fill="#6fc3df"/><rect x="305" y="165.0" width="14" height="182" rx="7" fill="#6fc3df"/><rect x="335" y="189.0" width="14" height="134" rx="7" fill="#f2a65a"/><rect x="354" y="126.0" width="14" height="260" rx="7" fill="#f2a65a"/><rect x="373" y="179.0" width="14" height="154" rx="7" fill="#f2a65a"/><rect x="403" y="149.0" width="14" height="214" rx="7" fill="#8fd18a"/><rect x="422" y="201.0" width="14" height="110" rx="7" fill="#8fd18a"/><rect x="441" y="169.0" width="14" height="174" rx="7" fill="#8fd18a"/></svg><div><h1>Needledrop</h1><div class="row" style="gap:4px"><span style="background:#b39ddb;border-color:#b39ddb;color:#17151a">FLAC · WAV · MP3</span>+<span style="background:#6fc3df;border-color:#6fc3df;color:#17151a">DSD</span>+<span style="background:#f2a65a;border-color:#f2a65a;color:#17151a">SPATIAL</span></div></div></div>
+<div class="grow" style="min-width:0;padding:0 18px">
+  <div id="nowbar" hidden>
+    <div class="row" style="flex-wrap:nowrap"><b id="nowtitle" class="grow"></b><span id="nowtime" class="dim"></span>
+      <span class="dim">🔉</span><input id="nvol" type="range" min="0" max="100" title="Volume" style="width:130px;padding:0"></div>
+    <div id="nowtrack"><i></i></div>
+  </div>
+</div>
+<button id="stopall" hidden>■ Stop</button>
+<select id="topversion" hidden title="How saved tracks are played"></select>
+<button id="openplay">🔊 This PC</button>
+<select id="topdeck" hidden title="Turntable shown on the TV"></select>
+<select id="theme" title="Change the look of the app"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option><option value="midnight">Midnight</option><option value="orange">Orange</option><option value="forest">Forest</option><option value="sepia">Sepia</option></select>
+<button id="opencrate" title="Flick through your saved albums">💿 Record crate</button>
+<button id="openmusic">Music folder</button>
+<button id="opensettings">⚙ Settings</button>
+<button id="openhelp">? Help</button>
+</header>
+<aside id="sidebar">
+<div class="card">
+  <h2>Album</h2>
+  <div class="albumrow">
+    <img id="cover" hidden alt="">
+    <div class="albuminfo">
+      <div class="row">
+        <input id="artist" placeholder="Artist">
+        <input id="title" placeholder="Album or single">
+        <input id="year" size="5" placeholder="Year">
+        <select id="size" title="What is on the turntable: narrows the look-up"><option value="">Any size</option><option value="lp">LP album</option><option value="12">12"</option><option value="10">10"</option><option value="7">7"</option></select>
+        <button id="search">Look up</button>
+        <button id="scan">📷 Scan barcode</button>
+        <label class="dim">with <select id="scanner"><option value="phone">Phone camera</option><option value="webcam">Webcam</option></select></label>
+      </div>
+      <div class="dim" id="hint" style="margin-top:6px">Type the artist and album, then press Look up to get the track names and sleeve.</div>
+      <div id="cambox" hidden style="margin-top:8px">
+        <div class="camwrap"><img id="camview" alt=""><div class="aim"></div><div id="camdark" hidden>Too dark: shine a light on the sleeve</div></div>
+        <button id="camnext" style="margin-top:6px">Try another camera</button>
+      </div>
+      <div id="facts"></div>
+    </div>
+  </div>
+  <div id="results"></div>
+  <div id="tracklist"></div>
+</div>
+
+</aside>
+<main id="main">
+<div class="card">
+  <div class="row">
+    <button id="go" class="primary">Ready to record</button>
+    <button id="now" hidden>Start now</button>
+    <div class="grow"><div id="msg">Press “Ready to record”, then lower the needle.</div><div class="dim" id="time"></div></div>
+    <label class="dim">Turntable <select id="input" style="max-width:260px"></select></label>
+    <label class="dim">Quality <select id="format">
+      <option value="pcm44_16">44.1 kHz / 16-bit</option><option value="pcm48_16">48 kHz / 16-bit</option>
+      <option value="pcm44">44.1 kHz / 24-bit</option><option value="pcm48">48 kHz / 24-bit</option>
+      <option value="pcm88">88.2 kHz / 24-bit</option><option value="pcm96">96 kHz / 24-bit</option>
+      <option value="pcm176">176.4 kHz / 24-bit</option><option value="pcm192">192 kHz / 24-bit</option>
+      <option value="dsd64">DSD 2.8 MHz</option><option value="dsd128">DSD 5.6 MHz</option></select></label>
+  </div>
+  <div id="meters">
+    <span class="dim">L</span><div class="meter" id="mL"><i></i><b></b></div><span class="dim" id="dL"></span>
+    <span class="dim">R</span><div class="meter" id="mR"><i></i><b></b></div><span class="dim" id="dR"></span>
+    <div id="scale" class="dim"></div>
+  </div>
+</div>
+
+<div id="work">
+<div class="card" id="live" hidden>
+  <div class="row"><h2 class="grow" id="livetitle"></h2><span id="livenext"></span></div>
+  <canvas id="wave"></canvas>
+  <div id="log"></div>
+</div>
+
+<div id="sides"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <fieldset id="saveopts">
+    <select id="kind"><option value="flac">FLAC (lossless)</option><option value="wav">WAV</option><option value="mp3">MP3 320 kbps</option><option value="dsf" hidden>DSF (original DSD)</option></select>
+    <select id="level"><option value="">Level as recorded</option><option value="up">Raise level</option><option value="each">Raise each side separately</option></select>
+    <select id="surround"><option value="">No surround copy</option><option value="5.1">Also make 5.1</option><option value="7.1">Also make 7.1</option></select>
+    </fieldset>
+    <span class="dim">to</span><span id="folder" class="grow dim"></span>
+    <button id="openalbum">Open album</button>
+    <button id="new">New album</button>
+    <span style="display:flex;gap:10px;margin-left:auto">
+    <button id="export" class="primary">Save Tracks (PC)</button>
+    <button id="again" class="primary" hidden>Save again (PC)…</button>
+    <button id="tomd" class="primary" hidden>Save Tracks (PC &amp; MD)</button>
+    </span>
+  </div>
+  <div id="savednote" class="dim" style="margin-top:8px"></div>
+  <div id="kindnote" class="dim" style="margin-top:8px"></div>
+  <div id="levelnote" class="dim" style="margin-top:4px;white-space:pre-line"></div>
+  <div id="job" hidden style="margin-top:10px">
+    <div class="row"><span id="jobtext" class="grow"></span><button id="cancel">Cancel</button></div>
+    <div id="bar" style="height:8px;background:var(--well);border-radius:4px;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent)"></i></div>
+  </div>
+  <div id="done" style="margin-top:10px"></div>
+</div>
+</main>
+
+<dialog id="settings">
+  <header><h2>Settings</h2><button data-close>Close</button></header>
+  <section>
+    <h3>Recording</h3>
+    <div><label class="dim">End the side after <select id="auto_stop"><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="0">never (needle lift or Stop only)</option></select> of run-out</label></div>
+    <div><label class="dim">Shortest gap between tracks <select id="min_gap"><option value="0.7">0.7 s</option><option value="1.2">1.2 s</option><option value="2">2 s</option></select></label></div>
+    <div><label class="dim"><input type="checkbox" id="auto_next"> Wait for the next side automatically</label></div>
+    <h3>Playing on a TV</h3>
+    <div><label class="dim">Soundbar behind the TV (takes the volume) <select id="soundbar"></select></label></div>
+    <div><label class="dim">Turntable on the screen <select id="tv_deck"><option value="flamingo">Flamingo (upright, PS-F9 style)</option><option value="linear">Linear tracking deck</option><option value="classic">Classic turntable</option><option value="sl1200">Silver direct-drive (SL-1200 style)</option><option value="walnut">Walnut hi-fi (1970s)</option><option value="suitcase">Suitcase player (1960s)</option><option value="gramophone">Wind-up gramophone</option></select></label></div>
+    <h3>Spoken prompts</h3>
+    <div class="row"><label class="dim"><input type="checkbox" id="voice_on"> Speak each step</label>
+      <select id="voice"></select><button id="voicetest">Test</button></div>
+    <div class="row"><label class="dim grow">Voice volume <input id="voice_volume" type="range" min="0" max="100" style="vertical-align:middle;width:60%"></label><span id="voicelevel" class="dim"></span></div>
+    <h3>Saved music</h3>
+    <div class="row"><span id="folder2" class="grow dim"></span><button id="browse">Change folder</button></div>
+    <h3>Album look-up</h3>
+    <div id="dgstate" class="dim"></div>
+    <h3>Raw recordings</h3>
+    <div class="row"><span id="storage" class="grow dim"></span></div>
+  </section>
+</dialog>
+
+<dialog id="play">
+  <header><h2>Play your albums</h2><button data-close>Close</button></header>
+  <section>
+    <div class="row"><b class="grow">Play on</b><button id="pfind">Find again</button></div>
+    <div id="pdevice"></div>
+    <div class="row"><select id="palbum"></select><select id="pversion"></select><button id="pgo" class="primary">Play</button></div>
+    <div class="row"><label class="dim">Turntable on the TV <select id="pdeck"></select></label></div>
+    <div id="pstatus" class="dim"></div>
+    <div id="pbar" hidden style="height:8px;background:var(--well);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .3s"></i></div>
+    <div class="row"><button id="pprev">⏮</button><button id="ppause">⏸ Pause</button><button id="pnext">⏭</button><button id="pstop">⏹ Stop</button>
+      <label class="dim grow">Volume <input id="pvol" type="range" min="0" max="100" style="vertical-align:middle;width:60%"></label></div>
+    <div id="plist"></div>
+  </section>
+</dialog>
+
+<dialog id="help">
+  <header><h2>Help</h2><button data-close>Close</button></header>
+  <section>
+    <h3>Recording</h3>
+    <div>Type the artist and the album (or the single's title), choose the record's size if you like, and press <b>Look up</b>, or press <b>Scan barcode</b>: photograph the barcode with your linked phone, or hold it up to a webcam. Press <b>Ready to record</b>, then lower the needle. Recording starts by itself and stops at the run-out or when you lift the needle. Flip the record and lower the needle again for the next side.</div>
+    <h3>Checking the tracks</h3>
+    <div>Click the waveform to listen. Drag a line to move it, double-click to add a split, right-click a line to remove it. Songs that run into each other with no silence need a split added by hand.</div>
+    <h3>Discogs and Wikipedia</h3>
+    <div>After a look-up, <b>Links</b> under the album details opens its Discogs and Wikipedia pages in a small window. If no page is clearly this album, the link searches for it instead.</div>
+    <h3>Recorded albums</h3>
+    <div><b>Open album</b> brings back an album recorded earlier, with its waveforms, splits and names. Raw recordings are always kept.</div>
+    <h3>Saving</h3>
+    <div><b>Turntables.</b> The Sony PS-HX500 records through Sony's own driver (Sony Turntable Driver), including DSD. <b>Other USB turntables, and a turntable on the line or microphone input, are EXPERIMENTAL</b>: pick it under <b>Turntable</b>; only the qualities it can record are offered, and DSD is not. Press <b>Stop</b> yourself if a side does not stop. Recordings are always kept. To report a problem, send the turntable's make and model with the file %LOCALAPPDATA%\Needledrop\app.log. Windows' Stereo Mix and virtual cables are not offered: this records records.</div>
+    <div><b>Save Tracks (PC &amp; MD)</b> and <b>Send to MD</b> appear while MiniDisc Manager is open (its <b>Rip LP</b> button opens Needledrop): the tracks, with any surround copies, go to its Add window. Needledrop then closes, so that you can carry on there. <b>Save Tracks (PC)</b> writes FLAC, WAV or MP3 (DSD recordings become DSF), with names and sleeve. <b>Raise</b> makes the saved tracks louder without clipping, either by one amount for the whole album or each side by its own; the recording itself is not changed. With a 16-bit <b>Quality</b> chosen, tracks are saved as 16-bit, including sides already recorded at a higher quality. <b>Also make 5.1 / 7.1</b> adds surround copies, which take a minute or two per song.</div>
+    <h3>Record crate</h3>
+    <div><b>Record crate</b> shows every saved album as a sleeve. Flick through with the mouse wheel, arrow keys or by dragging, pull one out, click the sleeve to turn it over (and again to turn it back), and play a side or the whole album. The crate has its own window, which you can resize; closing it stops the record.</div>
+    <h3>Playing</h3>
+    <div>The <b>🔊</b> button at the top plays anything you have saved, on this PC, a Sonos room or a Google TV. Windows may ask to allow Needledrop on your network the first time: choose Allow. Surround needs a TV or a Sonos soundbar.</div>
+    <div class="dim">Needledrop 1.0</div>
+  </section>
+</dialog>
+<dialog id="board">
+  <header><h2 id="jbtitle">Making surround copies</h2><button id="jbcancel">Cancel</button><button data-close>Hide</button></header>
+  <section>
+    <div class="jb-head"><div class="jb-ring" id="jbring"><div class="jb-art" id="jbart"></div></div>
+      <div><div id="jbpct">0%</div><div id="jbleft"></div><div id="jbwhat" class="dim"></div></div></div>
+    <div id="jbrows"></div>
+  </section>
+</dialog>
+<dialog id="albumsbox">
+  <header><h2>Open a recorded album</h2><button data-close>Close</button></header>
+  <section><div id="albumlist"></div></section>
+</dialog>
+<audio id="audio" preload="none"></audio>
+
+<script>
+const T="__TOKEN__", $=id=>document.getElementById(id), audio=$("audio");
+const CRATEWIN=document.body.classList.contains("cratewin");           // the record crate's own window
+const myName=CRATEWIN?"crate":"main";
+let S=null, version=-1, stopAt=null, playing=null, busy=false;
+let clip={side:null,from:0,length:0,token:0};          // the piece of a recording loaded in the player
+const position=()=>clip.from+audio.currentTime;
+async function api(name,args,quiet){
+  let j;
+  if(window.pywebview)j=await pywebview.api.call(name,args||{});      // direct, inside the app
+  else j=await (await fetch("/"+name,{method:"POST",headers:{"X-Token":T},body:JSON.stringify(args||{})})).json();
+  if(j.error){if(!quiet)alert(j.error);throw new Error(j.error)}
+  return j.ok;
+}
+const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props||{});e.append(...kids);return e};
+
+async function load(){
+  S=await api("state");version=S.version;
+  // the speaker may have been chosen in the other window
+  if(speakers.some(x=>x.id===S.settings.speaker)&&target!==S.settings.speaker){target=S.settings.speaker;label()}
+  for(const k of ["format","kind","auto_stop","min_gap","surround","level","scanner","theme","tv_deck"])$(k).value=S.settings[k];
+  $("auto_next").checked=S.settings.auto_next;
+  $("voice_on").checked=S.settings.voice_on;
+  if(document.activeElement!==$("voice_volume"))showVoiceVolume(S.settings.voice_volume);
+  if($("voice").options.length)$("voice").value=S.settings.voice||"en_GB-jenny_dioco-medium";
+  $("folder").textContent=$("folder2").textContent=S.settings.folder;
+  for(const k of ["artist","title","year"])if(document.activeElement!==$(k))$(k).value=S.album[k];
+  $("cover").hidden=!S.cover;if(S.cover)api("cover").then(u=>$("cover").src=u);
+  showTheme();
+  showSaved();
+  showKind();
+  measure();
+  drawFacts();
+  drawList();
+  drawSides();
+}
+
+// an album already in the music folder: Save tracks becomes Save again, which asks before replacing anything
+function showSaved(){
+  const saved=S.saved;
+  $("export").hidden=!!saved;$("again").hidden=!saved;
+  $("tomd").textContent=saved?"Send to MD":"Save Tracks (PC & MD)";
+  $("savednote").textContent=saved?"Already saved ("+saved.versions.join(", ")+"). Set the choices above and press Save again to replace them.":"";
+}
+
+// how much louder the album could be saved, from the loudest point of the recordings
+let level=null, measuring=0;
+async function measure(){
+  const mine=++measuring, found=S.sides.length?await api("level"):null;
+  if(mine!==measuring)return;
+  level=found;showLevel();
+}
+function showLevel(){
+  const sides=level?level.sides:[], many=sides.length>1, dsf=$("kind").value==="dsf";
+  const up=!!level&&level.gain>=0.5, any=sides.some(s=>s.gain>=0.5);
+  const name=i=>S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);
+  const both=!many?"level":sides.length===2?"both sides":"all sides";
+  $("level").options[1].textContent=up?"Raise "+both+" by +"+level.gain+" dB":"Raise "+both;
+  const each=$("level").options[2];
+  each.hidden=each.disabled=!many;
+  each.textContent="Raise each side separately"+(any&&many?" ("+sides.map((s,i)=>name(i)+" +"+s.gain).join(", ")+" dB)":"");
+  let note="";
+  if(dsf)note=any?"DSF keeps the level as recorded.":"";
+  else if(level){
+    note=sides.map((s,i)=>(many?"Side "+name(i)+": loudest":"Loudest")+" point "+s.peak+" dB, "+
+      (s.gain>=0.5?"could go up "+s.gain+" dB":"no increase needed")+(s.click?" (a needle click is not counted)":"")+".").join("\n");
+    if(many&&any)note+="\nOne amount for "+both+" ("+(up?"+"+level.gain+" dB":"none needed")+") keeps them balanced as on the record; separate amounts bring a quieter side up to match.";
+  }
+  $("level").disabled=dsf;
+  $("levelnote").textContent=note;
+}
+
+// DSD recordings are always saved as DSF; say so instead of showing the PCM choice
+function showKind(){
+  const sixteen=S.settings.format.endsWith("_16");
+  const n=S.sides.filter(s=>s.dsd).length;
+  const all=!sixteen&&(S.sides.length?n===S.sides.length:S.settings.format.startsWith("dsd"));
+  $("kind").value=all?"dsf":S.settings.kind;
+  $("kind").disabled=all;
+  const next=S.settings.format.startsWith("dsd");
+  let note="";
+  if(sixteen)note=S.sides.length?"Saved as 16-bit at "+(S.settings.format==="pcm44_16"?"44.1":"48")+" kHz, converted from what was recorded.":"";
+  else if(all&&!S.sides.length)note="DSD is saved as DSF, exactly as captured.";
+  else if(all)note="Your recording is DSD, so it saves as DSF.";
+  else if(n)note="The DSD sides save as DSF; this choice is for the others.";
+  if(!sixteen&&S.sides.length&&next!==all&&!(n&&!all))note=(all?"Your recording is DSD, so it saves as DSF.":"Your recording is not DSD, so it can't be saved as DSF.")+" Quality applies to the next recording.";
+  $("kindnote").textContent=note;
+}
+
+// one colour per track, used in the waveforms and the lists
+const COLOURS=["#b39ddb","#6fc3df","#f2a65a","#8fd18a","#ef8fa3","#e6d36a","#7f9cf5","#5fd0b5"];
+const trackColour=n=>COLOURS[n%COLOURS.length];
+const dot=n=>{const d=el("span",{className:"dot"});d.style.background=trackColour(n);return d};
+const tracksBefore=i=>S.sides.slice(0,i).reduce((n,s)=>n+s.cuts.length+1,0);
+
+const askedFor=new Set();
+function drawFacts(){
+  const box=$("facts");box.textContent="";
+  const facts={...S.album.info};
+  const names=S.album.sides.reduce((n,s)=>n+s.tracks.length,0);
+  if(names)facts["Tracks"]=names+(S.album.flat?"":" on "+S.album.sides.length+" sides");
+  if(S.sides.length){
+    const music=S.sides.reduce((t,s)=>t+s.end-s.start,0);
+    facts["Recorded"]=S.sides.length+(S.sides.length>1?" sides, ":" side, ")+clock(music)+" of music";
+  }
+  for(const [k,v] of Object.entries(facts))box.append(el("span",{className:"dim",textContent:k}),el("span",{textContent:v}));
+  $("hint").hidden=!!S.album.release;
+  drawLinks(box);
+  // an album chosen before these facts were kept: fetch them once
+  if(!CRATEWIN&&S.album.release&&!Object.keys(S.album.info||{}).length&&!askedFor.has(S.album.release)){
+    askedFor.add(S.album.release);api("details").catch(()=>{});
+  }
+}
+
+// the album's Discogs and Wikipedia pages, looked up once and kept with the album
+function drawLinks(box){
+  const a=S.album, key=[a.artist,a.title,a.release].map(v=>String(v||"").trim()).join("|");
+  if(CRATEWIN||!a.title||!(a.release||a.artist))return;
+  const found=a.links&&a.links.for===key?a.links:null, cell=el("span",{className:"links"});
+  if((!found||!found.wiki)&&!askedFor.has("links "+key)){askedFor.add("links "+key);api("links").catch(()=>{})}
+  if(!found)cell.append(el("span",{className:"dim",textContent:"Looking them up…"}));
+  else for(const [kind,url,label] of [
+      ["discogs",found.discogs,{pressing:"Discogs: this pressing",album:"Discogs",search:"Search Discogs"}[found.discogs_kind]],
+      ["wiki",found.wiki,found.wiki_kind==="search"?"Search Wikipedia":"Wikipedia"]]){
+    if(!url)continue;
+    const link=el("a",{textContent:label,href:"#",title:url});
+    link.onclick=e=>{e.preventDefault();api("link",{kind})};
+    cell.append(link);
+  }
+  if(cell.childNodes.length)box.append(el("span",{className:"dim",textContent:"Links"}),cell);
+}
+
+// the looked-up track list, so you can see what is expected on each side
+function drawList(){
+  const box=$("tracklist");box.textContent="";
+  let n=1;
+  for(const side of S.album.sides){
+    const column=el("div",null,el("h2",{textContent:S.album.flat?"Tracks (sides not listed)":"Side "+side.name}));
+    for(const t of side.tracks)column.append(el("p",null,el("span",{className:"dim",textContent:n}),dot(n++-1),el("span",{className:"grow",textContent:t.title}),el("span",{className:"dim",textContent:t.length?clock(t.length):""})));
+    box.append(column);
+  }
+}
+
+let tab=0, sideCount=0;
+function drawSides(){
+  const box=$("sides");box.textContent="";
+  if(S.sides.length!==sideCount){sideCount=S.sides.length;tab=sideCount-1}
+  const all=S.sides.length;                 // the tab after the last side lists every track
+  tab=Math.max(0,Math.min(tab,all>1?all:all-1));
+  const label=i=>{const n=S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);return n.startsWith("Disc")?n:"Side "+n};
+  const tabs=()=>{
+    const names=S.sides.map((other,k)=>label(k)+" · "+(other.cuts.length+1)+" tracks");
+    if(all>1)names.push("Whole LP · "+tracksBefore(all)+" tracks");
+    return el("div",{className:"row grow"},...names.map((text,k)=>{
+      const b=el("button",{className:"tab"+(k===tab?" on":""),textContent:text});
+      b.onclick=()=>{tab=k;drawSides()};return b}));
+  };
+  if(tab===all&&all>1){
+    const table=el("table"), waves=[];
+    let number=1;
+    S.sides.forEach((side,i)=>{
+      const canvas=el("canvas",{title:"Click to listen. Drag a line to move it. Double-click to split. Right-click a line to remove it."});
+      side.first=tracksBefore(i);side.canvas=canvas;
+      waves.push({side,canvas,label:el("div",{className:"dim",textContent:label(i),style:"margin:6px 0 2px"})});
+      const edges=[side.start,...side.cuts,side.end];
+      const head=el("td",{colSpan:4,className:"dim",textContent:label(i)});head.style.paddingTop="8px";
+      table.append(el("tr",null,head));
+      for(let t=0;t<edges.length-1;t++){
+        const input=el("input",{value:side.names[t]||"",placeholder:"Track "+number});
+        input.onchange=()=>{while(side.names.length<=t)side.names.push("");side.names[t]=input.value;save(side)};
+        const play=rowButton(side,t,number-1,edges[t],edges[t+1]);
+        const cells=[el("span",null,dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
+        cells[0].width=cells[1].width=cells[3].width="1%";cells[0].style.whiteSpace="nowrap";
+        table.append(el("tr",null,...cells));
+      }
+    });
+    const stopIt=el("button",{textContent:"Stop playback",onclick:stopAll});
+    const music=S.sides.reduce((t,x)=>t+x.end-x.start,0);
+    box.append(el("div",{className:"card"},
+      el("div",{className:"row"},tabs(),el("span",{className:"dim",textContent:clock(music)+" of music"}),stopIt),
+      el("div",{className:"scroll"},...waves.flatMap(w=>[w.label,w.canvas]),table)));
+    for(const w of waves){wire(w.canvas,w.side);paint(w.canvas,w.side)}      // once they are on the page and have a size
+    return;
+  }
+  S.sides.forEach((side,i)=>{
+    if(i!==tab)return;
+    let number=tracksBefore(i)+1;
+    const name=S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);
+    const canvas=el("canvas",{title:"Click to listen. Drag a line to move it. Double-click to split. Right-click a line to remove it."});
+    const table=el("table");
+    const edges=[side.start,...side.cuts,side.end];
+    for(let t=0;t<edges.length-1;t++){
+      const input=el("input",{value:side.names[t]||"",placeholder:"Track "+number});
+      input.onchange=()=>{while(side.names.length<=t)side.names.push("");side.names[t]=input.value;save(side)};
+      const play=rowButton(side,t,number-1,edges[t],edges[t+1]);
+      const cells=[el("span",null,dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
+      cells[0].width=cells[1].width=cells[3].width="1%";cells[0].style.whiteSpace="nowrap";
+      table.append(el("tr",null,...cells));
+    }
+    const button=(text,fn)=>{const b=el("button",{textContent:text});b.onclick=fn;return b};
+    box.append(el("div",{className:"card"},
+      el("div",{className:"row"},
+        el("div",{className:"row grow"},tabs(),
+          el("span",{className:"dim",textContent:clock(side.seconds)+(side.dsd?" · DSD":"")})),
+        button("Stop playback",stopAll),
+        button("Find tracks again",async()=>{await api("redetect",{id:side.id});load()}),
+        button("↑",async()=>{await api("move",{id:side.id,step:-1});load()}),
+        button("↓",async()=>{await api("move",{id:side.id,step:1});load()}),
+        button("Remove side",async()=>{if(confirm("Remove side "+name+" from this album? Its raw recording stays on this PC.")){audio.pause();audio.removeAttribute("src");playing=null;await api("delete",{id:side.id});load()}})),
+      el("div",{className:"dim",textContent:side.note||"",style:"margin-bottom:6px;color:var(--accent)"}),
+      canvas,el("div",{className:"scroll"},table)));
+    side.first=tracksBefore(i);
+    wire(canvas,side);paint(canvas,side);
+    side.canvas=canvas;
+  });
+}
+
+// the height of a full lane: the loudest music of either channel, ignoring the odd click
+function scaleOf(left,right){
+  const all=left.concat(right).sort((a,b)=>a-b);
+  return Math.max(0.05,all.length?1.2*all[Math.floor(all.length*0.995)]:0);
+}
+function lane(g,values,w,top,height,x0,count,colour,max){
+  // one channel, mirrored about the middle of its lane; values cover x0..x0+count pixels
+  const mid=top+height/2;g.fillStyle=colour(0);
+  for(let i=0;i<w;i++){
+    const a=Math.floor((i-x0)/count*values.length), b=Math.max(a+1,Math.floor((i+1-x0)/count*values.length));
+    if(a<0||a>=values.length)continue;
+    let v=0;for(let j=a;j<b&&j<values.length;j++)if(values[j]>v)v=values[j];
+    g.fillStyle=colour(i);const y=Math.min(1,v/max)*height*0.47;g.fillRect(i,mid-y,1,y*2+1);
+  }
+}
+
+function paint(c,side){
+  const w=c.width=c.clientWidth*devicePixelRatio, h=c.height=c.clientHeight*devicePixelRatio, g=c.getContext("2d");
+  const x=s=>s/side.seconds*w;
+  const colour=i=>{const t=i/w*side.seconds;
+    return t>=side.start&&t<=side.end?trackColour(side.first+side.cuts.filter(c=>c<=t).length):"#4a4553"};
+  const max=scaleOf(side.left,side.right);
+  lane(g,side.left,w,0,h/2,0,w,colour,max);lane(g,side.right,w,h/2,h/2,0,w,colour,max);
+  g.fillStyle=css("--line");g.fillRect(0,h/2,w,1);
+  g.font=12*devicePixelRatio+"px Segoe UI";
+  [side.start,...side.cuts,side.end].forEach((s,i,a)=>{
+    g.fillStyle=i===0?"#5bb974":i===a.length-1?"#e5484d":"#f0a04b";
+    g.fillRect(x(s)-devicePixelRatio,0,2*devicePixelRatio,h);
+    if(i<a.length-1){
+      const colour=g.fillStyle;g.fillStyle=css("--bg");g.fillRect(x(s)+3,2,18*devicePixelRatio,15*devicePixelRatio);
+      g.fillStyle=colour;g.fillText(String(side.first+i+1),x(s)+6,14*devicePixelRatio);
+    }
+  });
+  const cursor=remote&&remote.side===side.id?remote.at:playing===side.id&&!remote?position():null;
+  if(cursor!==null){g.fillStyle=css("--text");g.fillRect(x(cursor),0,2*devicePixelRatio,h)}
+}
+
+function wire(c,side){
+  let drag=null, moved=false;
+  const at=e=>Math.min(side.seconds,Math.max(0,(e.clientX-c.getBoundingClientRect().left)/c.clientWidth*side.seconds));
+  const near=e=>{
+    const t=at(e), edges=[side.start,...side.cuts,side.end];
+    let best=null,d=6*side.seconds/c.clientWidth;
+    edges.forEach((s,i)=>{if(Math.abs(s-t)<d){d=Math.abs(s-t);best=i}});
+    return best;
+  };
+  c.onpointerdown=e=>{if(e.button)return;drag=near(e);moved=false;c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{
+    if(drag===null){c.style.cursor=near(e)===null?"pointer":"ew-resize";return}
+    const edges=[side.start,...side.cuts,side.end], lo=drag?edges[drag-1]+0.5:0, hi=drag<edges.length-1?edges[drag+1]-0.5:side.seconds;
+    const t=Math.min(hi,Math.max(lo,at(e)));moved=true;
+    if(drag===0)side.start=t;else if(drag===edges.length-1)side.end=t;else side.cuts[drag-1]=t;
+    paint(c,side);
+  };
+  c.onpointerup=e=>{
+    if(e.button)return;
+    const d=drag;drag=null;
+    if(d!==null&&moved){save(side);return}
+    listen(side,d===null?at(e):Math.max(0,[side.start,...side.cuts,side.end][d]-3),null);
+  };
+  c.ondblclick=e=>{
+    const t=at(e);
+    if(near(e)===null&&t>side.start&&t<side.end){
+      const i=side.cuts.filter(x=>x<t).length;
+      side.cuts.splice(i,0,t);side.names.splice(i+1,0,"");audio.pause();save(side);
+    }
+  };
+  c.oncontextmenu=e=>{
+    e.preventDefault();
+    const i=near(e);
+    if(i>0&&i<=side.cuts.length){side.cuts.splice(i-1,1);side.names.splice(i,1);save(side)}
+  };
+}
+
+async function save(side){
+  await api("edit",{id:side.id,start:side.start,end:side.end,cuts:side.cuts,names:side.names});
+  load();
+}
+
+async function listen(side,from,to){
+  const token=++clip.token;
+  api("hush",{keep:myName},true).catch(()=>{});
+  audio.pause();playing=side.id;stopAt=to;
+  const data=await api("clip",{id:side.id,start:from,seconds:60});
+  if(token!==clip.token)return;                       // something else was clicked meanwhile
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  if(audio.src)URL.revokeObjectURL(audio.src);
+  clip={side,from,length:(bytes.length-44)/4,token};
+  audio.src=URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+  audio.play();
+}
+audio.onended=()=>{                                    // carry on with the next piece
+  const next=clip.from+audio.duration;
+  if(clip.side&&next<(stopAt||clip.side.seconds)-0.2)listen(clip.side,next,stopAt);
+};
+function repaint(){const s=S&&S.sides.find(x=>x.id===playing);if(s&&s.canvas)paint(s.canvas,s);if(preview)drawProgress()}
+audio.ontimeupdate=()=>{if(stopAt&&position()>=stopAt){audio.pause();preview=null}repaint()};
+addEventListener("resize",()=>{S&&S.sides.forEach(s=>s.canvas&&paint(s.canvas,s));drawWave()});
+
+let state="idle", jobWas=null;
+const take={id:"",left:[],right:[],info:null};
+const dbOf=v=>v>0?20*Math.log10(v):-99;
+const hold={L:[-99,0],R:[-99,0]};
+for(const db of [-48,-36,-24,-12,-6,0]){const s=el("span",{textContent:db});s.style.left=(db+60)/60*100+"%";$("scale").append(s)}
+function meter(ch,value){
+  const db=dbOf(value), now=performance.now(), h=hold[ch];
+  if(db>=h[0]||now-h[1]>1500){h[0]=db;h[1]=now}
+  const pct=v=>Math.max(0,Math.min(100,(v+60)/60*100));
+  $("m"+ch).firstChild.style.clipPath="inset(0 "+(100-pct(db))+"% 0 0)";
+  $("m"+ch).lastChild.style.left=h[0]>-60?"calc("+pct(h[0])+"% - 2px)":"-4px";
+  $("d"+ch).textContent=h[0]>-90?h[0].toFixed(1)+" dB":"";
+}
+function drawWave(){
+  const c=$("wave"), info=take.info;if(!info||$("live").hidden)return;
+  const w=c.width=c.clientWidth*devicePixelRatio, h=c.height=c.clientHeight*devicePixelRatio, g=c.getContext("2d");
+  const seconds=take.left.length/20, span=Math.max(info.span||0,seconds,info.span?0:240), x=s=>s/span*w;
+  const colour=i=>{const t=i/w*span;
+    return info.start&&t>=info.start?trackColour(take.first+info.breaks.filter(b=>b<=t).length):"#4a4553"};
+  const max=scaleOf(take.left,take.right);
+  lane(g,take.left,w,0,h/2,0,Math.max(1,x(seconds)),colour,max);
+  lane(g,take.right,w,h/2,h/2,0,Math.max(1,x(seconds)),colour,max);
+  g.fillStyle=css("--line");g.fillRect(0,h/2,w,1);
+  g.font=12*devicePixelRatio+"px Segoe UI";
+  g.fillStyle="#9a93a6";g.fillText("L",4,13*devicePixelRatio);g.fillText("R",4,h/2+13*devicePixelRatio);
+  info.breaks.forEach((s,i)=>{g.fillStyle="#f0a04b";g.fillRect(x(s),0,2*devicePixelRatio,h);g.fillStyle=css("--bg");g.fillRect(x(s)+3,2,15*devicePixelRatio,15*devicePixelRatio);g.fillStyle="#f0a04b";g.fillText(String(i+2),x(s)+6,14*devicePixelRatio)});
+  g.fillStyle="#7a7286";
+  info.expected.forEach((s,i)=>{
+    for(let y=0;y<h;y+=10*devicePixelRatio)g.fillRect(x(s),y,devicePixelRatio,5*devicePixelRatio);
+    g.fillText(String(info.breaks.length+i+2)+"?",x(s)+4,h-5);
+  });
+  g.fillStyle=css("--text");g.fillRect(x(seconds),0,devicePixelRatio,h);
+}
+function showLive(s){
+  const live=s.live;
+  if(live){
+    if(live.take!==take.id){take.id=live.take;take.left=[];take.right=[]}
+    take.left.length=take.right.length=live.from;
+    for(const v of live.left)take.left.push(v);
+    for(const v of live.right)take.right.push(v);
+    take.info=live;
+    take.first=S?tracksBefore(S.sides.length):0;
+    $("live").hidden=false;$("work").classList.add("recording");
+    $("livetitle").textContent="Recording side "+live.side+(live.lengths?"":"  ·  add the album to predict track breaks");
+    $("livenext").textContent=live.next;
+    const box=$("log"), text=JSON.stringify(live.log);
+    if(box.dataset.text!==text){
+      box.dataset.text=text;box.textContent="";
+      for(const [k,[t,what,how]] of live.log.entries())box.append(el("div",null,el("span",{className:"dim",textContent:clock(t)}),el("span",null,dot(take.first+k),what),el("span",{className:"dim",textContent:how})));
+      box.scrollTop=box.scrollHeight;
+    }
+    drawWave();
+  }else if(take.info&&s.state!=="recording"){
+    $("livetitle").textContent="Side "+take.info.side+" finished";
+    $("livenext").textContent="Final track splits are shown below.";
+    take.info.expected=[];drawWave();take.info=null;
+  }
+}
+// ---- themes
+const css=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function showTheme(){document.documentElement.dataset.theme=S.settings.theme||"dark"}
+// ---- the surround progress window, as in MiniDisc Manager
+const jbRects = (n, x, w, gap, cls, h) => Array.from({ length: n }, (_, i) => '<rect class="' + cls + '" x="' + (x + i * (w + gap)) + '" y="' + (32 - h[i] / 2) + '" width="' + w + '" height="' + h[i] + '" rx="1.5" style="animation-delay:-' + (i * 0.17).toFixed(2) + 's"/>').join('');
+const jbSpeakers = [[32, 6], [13, 13], [51, 13], [6, 34], [58, 34], [16, 54], [48, 54]];
+const jbSvg = body => '<svg viewBox="0 0 64 64" aria-hidden="true">' + body + '</svg>';
+const jbSpeakers5 = [[32, 6], [13, 13], [51, 13], [16, 54], [48, 54]];                 // 5.1: centre, front pair, rear pair (the bass channel has no speaker in the picture)
+const jbPlaceFor = n => jbSvg('<circle class="m" cx="32" cy="34" r="8"/><circle class="m" cx="23" cy="34" r="2.5"/><circle class="m" cx="41" cy="34" r="2.5"/>' + (n === 5 ? jbSpeakers5 : jbSpeakers).map(([x, y], i) => '<rect class="spk ' + (i % 2 ? 'b' : 'a') + '" x="' + (x - 4) + '" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.2).toFixed(1) + 's"/>').join(''));
+const JB_SCENES = {
+  read: jbSvg('<g class="eq">' + jbRects(9, 5, 4, 2, 'a', [18, 30, 22, 40, 28, 44, 24, 34, 16]) + '</g>'),
+  listen: jbSvg('<circle class="ripple" cx="32" cy="32" r="24"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-.6s"/><circle class="ripple" cx="32" cy="32" r="24" style="animation-delay:-1.2s"/><ellipse class="a" cx="27" cy="40" rx="7" ry="5.5"/><rect class="a" x="31" y="18" width="3.5" height="23"/><path class="a" d="M34 18c8 2 10 7 8 13-1-5-4-6-8-7z"/>'),
+  split: jbSvg(['#b39ddb', '#6fc3df', '#8fd18a', '#f2a65a', '#ef8fa3'].map((c, i) => '<g class="part" style="--dy:' + [-23, -11.5, 0, 11.5, 23][i] + 'px">' + '<path class="line" style="stroke:' + c + '" d="M8 32q4-8 8 0t8 0t8 0t8 0t8 0t8 0"/></g>').join('')),
+  backing: jbSvg([-20, 20].map(dx => '<g class="bk" style="--dx:' + dx + 'px"><circle class="b" cx="32" cy="24" r="6"/><path class="b" d="M22 43c0-8 4-11.500 10-11.500s10 3.500 10 11.500z"/></g>').join('') +
+    '<g class="lead"><circle class="a edge" cx="32" cy="29" r="9"/><path class="a edge" d="M17 57c0-12 6-17 15-17s15 5 15 17z"/><rect class="mic" x="28.500" y="39" width="7" height="11" rx="3.500"/><path class="mic" d="M31 49h2v8h-2z"/></g>'),
+  encode: jbSvg([18, 32, 46].map((y, i) => '<rect class="fly ' + ['a', 'b', 'c'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5) + 's"/><rect class="fly ' + ['b', 'c', 'a'][i] + '" x="5" y="' + (y - 4) + '" width="8" height="8" rx="2" style="animation-delay:-' + (i * 0.5 + 0.75) + 's"/>').join('') + '<rect x="40" y="14" width="19" height="36" rx="4" class="line"/>' + [22, 30, 38].map(y => '<rect class="m" x="45" y="' + y + '" width="9" height="3" rx="1"/>').join('')),
+  done: jbSvg('<circle class="c" cx="32" cy="32" r="26"/><path d="M19 33l9 9 17-19" fill="none" stroke="var(--card)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'),
+};
+const jbPictures={reading:"read",analysing:"listen",separating:"split",backing:"backing",placing:"place",writing:"encode"};
+let board={since:0,rows:[],seen:false};
+// the colour named in the pressing details (Discogs: "Red Transparent", "Orange"...), or "" for black and unknown records
+const VINYL={red:"#c62f2f",orange:"#d9731a",yellow:"#d6b514",gold:"#b8901f",green:"#2f9450",blue:"#2b68c9",purple:"#7b45b5",violet:"#7b45b5",lilac:"#9c7bc4",
+  pink:"#d65a92",magenta:"#c0398a",turquoise:"#1a9a9a",teal:"#1a8080",brown:"#7d5232",cream:"#cdbf94",white:"#d8d8de",clear:"#8fa3b0",grey:"#80838c",gray:"#80838c"};
+function vinylColour(pressing){
+  const text=String(pressing||"").toLowerCase().replace(/\b\w+ (label|sleeve|cover|jacket|obi|sticker|vinyl sleeve)s?\b/g,"");
+  const found=text.match(new RegExp("\\b("+Object.keys(VINYL).join("|")+")\\b"));     // the first colour named
+  return found?VINYL[found[1]]:"";
+}
+function drawBoard(j){
+  const box=$("board");
+  if(!j||!j.surround){if(box.open)box.close();board.seen=false;return}
+  if(!j.done&&!board.seen){                  // a new save: build the track list and show the window
+    board={since:0,seen:true,rows:[]};
+    const list=$("jbrows");list.textContent="";
+    list.append(el("div",{className:"dim"},el("span",{textContent:"Track"}),el("span",{textContent:"Stereo"}),el("span",{textContent:j.surround})));
+    j.names.forEach((name,i)=>{
+      const cells=["jb-cell vinyl","jb-cell surround"].map(className=>el("span",{className},el("i")));
+      const colour=vinylColour(S&&S.album.info&&S.album.info.Pressing);
+      if(colour){cells[0].style.setProperty("--v1",colour);cells[0].style.setProperty("--v2","color-mix(in srgb,"+colour+",#fff 45%)")}
+      cells[1].style.setProperty("--d","-"+(i*0.43%2.8).toFixed(2)+"s");      // the sparkles do not all flash together
+      list.append(el("div",null,el("span",{textContent:(i+1)+". "+name}),...cells));board.rows.push(cells);
+    });
+    $("jbtitle").textContent="Making "+j.surround+" copies";$("jbcancel").hidden=false;
+    box.show();
+  }
+  if(!board.seen)return;
+  const making=j.stage==="surround", finished=j.done&&!j.error;
+  board.rows.forEach((cells,i)=>{
+    const saved=finished||making||i<j.track?1:0;
+    const made=finished?1:making?(i<j.track?1:i===j.track?j.part:0):0;
+    [saved,made].forEach((f,k)=>{cells[k].firstChild.style.width=(100*f)+"%";cells[k].classList.toggle("full",f>=1)});
+  });
+  const picture=finished?"done":making?jbPictures[j.step]||"split":"read", art=$("jbart");
+  if(art.dataset.scene!==picture){art.dataset.scene=picture;art.innerHTML=picture==="place"?jbPlaceFor(j.surround==="5.1"?5:7):JB_SCENES[picture]}
+  const share=j.done&&!j.error?1:j.fraction;
+  $("jbring").style.setProperty("--p",(100*share)+"%");$("jbpct").textContent=Math.floor(100*share)+"%";
+  let left="Saving the tracks first";
+  if(making){
+    if(!board.since)board.since=Date.now();
+    const done=(share-.1)/.9, spent=(Date.now()-board.since)/1000, rest=done>.03&&spent>15?spent/done-spent:0;
+    left=!rest?"Working out the time left…":rest<60?"Under a minute left":"About "+Math.round(rest/60)+" min left";
+  }
+  $("jbleft").textContent=j.done?(j.error||"Finished"):left;
+  $("jbwhat").textContent=j.done?"":j.text;
+  $("jbcancel").hidden=j.done;
+  if(j.done)$("board").querySelector("[data-close]").textContent="Close";
+  else $("board").querySelector("[data-close]").textContent="Hide";
+  if(j.done)board.seen=false;
+}
+function showJob(j){
+  drawBoard(j);
+  busy=!!j&&!j.done;
+  $("job").hidden=!busy;
+  if(busy){$("jobtext").textContent=j.text;$("bar").firstChild.style.width=(j.fraction*100)+"%";$("done").textContent=""}
+  else if(j&&jobWas!==false){
+    const open=el("button",{textContent:"Open folder"});open.onclick=()=>api("open",{folder:j.folder});
+    $("done").textContent=j.error||("Saved "+j.count+" tracks"+(j.surround?" and their "+j.surround+" copies":"")+" to "+j.folder+(j.md?". Sent to MiniDisc Manager.":""));
+    $("done").append("  ",open);
+  }
+  jobWas=j?!j.done:null;
+  for(const id of ["export","again","tomd","new","openalbum","go"])if(busy)$(id).disabled=true;
+}
+async function poll(){
+  try{
+    const s=await api("status",{since:take.left.length,take:take.id});state=s.state;
+    const go=$("go");
+    go.textContent=state==="idle"?"Ready to record":state==="waiting"?"Cancel":"Stop";
+    go.className=state==="recording"?"rec":"primary";
+    $("now").hidden=state!=="waiting";
+    $("format").disabled=$("input").disabled=state!=="idle";
+    $("export").disabled=$("again").disabled=state!=="idle"||busy;
+    // only while MiniDisc Manager is running to take the album
+    $("tomd").hidden=!s.mdm||CRATEWIN;$("tomd").disabled=state!=="idle"||busy||!S||!S.sides.length;
+    $("new").disabled=state!=="idle";
+    $("openalbum").disabled=state!=="idle";
+    go.disabled=false;
+    showJob(s.job);
+    if(s.sent&&s.player)sent=s.sent;            // what a speaker plays, whichever window sent it
+    if(s.message)$("msg").textContent=s.message;
+    $("time").textContent=state==="recording"?clock(s.seconds)+(s.clipped?"  ·  level clipped":""):"";
+    if(state!=="idle"){meter("L",s.left);meter("R",s.right)}showLive(s);showPlayer(pc?pcStatus():s.player);if(!CRATEWIN)announce(s);
+    const rec=state==="recording", was=$("work").classList.contains("recording");
+    $("work").classList.toggle("recording",rec);
+    if(was&&!rec&&S)drawSides();             // the waveforms were out of sight: draw them again
+    if(state!=="recording")$("live").hidden=true;
+    if(s.version!==version&&!["INPUT","SELECT"].includes(document.activeElement.tagName))await load();
+  }catch(e){}
+  setTimeout(poll,state==="idle"?300:100);
+}
+
+$("go").onclick=async()=>{
+  audio.pause();
+  if(state==="idle"){$("msg").textContent="Opening the turntable…";await api("arm")}else await api("stop");
+};
+$("now").onclick=()=>api("start");
+// which turntable, and the qualities it can record; anything but the Sony is experimental
+let inputsSeen=0;
+async function showInputs(refresh){
+  const r=await api("inputs",{refresh:!!refresh}), box=$("input"), seen=++inputsSeen;
+  if(seen!==inputsSeen)return;
+  box.textContent="";
+  for(const t of r.list)box.append(el("option",{value:t.id,textContent:t.label}));
+  if(!r.list.length)box.append(el("option",{value:"",textContent:"No turntable found"}));
+  box.value=r.using;
+  for(const o of $("format").options)o.hidden=o.disabled=!!r.formats&&!!r.formats.length&&!r.formats.includes(o.value);
+  const now=$("format").selectedOptions[0];
+  if(now&&now.disabled){const to=r.formats[r.formats.length-1];$("format").value=to;S.settings.format=to;await api("settings",{changes:{format:to}})}
+}
+$("input").onfocus=()=>{if(state==="idle"&&!$("input").dataset.fresh){$("input").dataset.fresh=1;showInputs(true)}};
+$("input").onblur=()=>delete $("input").dataset.fresh;
+$("input").onchange=async e=>{const v=e.target.value;e.target.blur();await api("settings",{changes:{input:v}});showInputs()};
+for(const k of ["format","kind","auto_stop","min_gap","auto_next","surround","level","scanner","theme","voice_on","voice","soundbar","tv_deck"])
+  $(k).onchange=e=>{
+    const value=e.target.type==="checkbox"?e.target.checked:e.target.value;
+    S.settings[k]=value;showKind();showLevel();if(k==="theme"){showTheme();drawSides()}  // at once, not on the next refresh
+    api("settings",{changes:{[k]:value}});e.target.blur();
+  };
+for(const k of ["artist","title","year"])
+  $(k).onchange=()=>api("album",{artist:$("artist").value,title:$("title").value,year:$("year").value});
+// wait for a photo of the barcode from the linked phone, then look that exact record up
+let scanning=0;
+let camera=0;
+async function webcamScan(mine,stop,box){
+  await api("webcam",{action:"start",index:camera});
+  $("cambox").hidden=false;$("scan").textContent="Cancel scan";
+  box.textContent="Hold the barcode in the orange box, about 30 to 40 cm from the camera.";
+  const began=Date.now();
+  while(scanning===mine){
+    await new Promise(r=>setTimeout(r,250));
+    const r=await api("webcam",{action:"poll"});
+    if(scanning!==mine)return;
+    if(r.frame)$("camview").src="data:image/jpeg;base64,"+r.frame;
+    $("camdark").hidden=!r.dark;
+    if(r.code){stop("");say("Barcode read.",true);search(r.code);return}
+    if(r.error){stop(r.error);return}
+    if(Date.now()-began>120000){stop("No barcode was read. Try again in better light.");return}
+  }
+}
+function endScan(){
+  scanning=0;$("scan").textContent="📷 Scan barcode";
+  $("cambox").hidden=true;$("camdark").hidden=true;$("camview").removeAttribute("src");api("webcam",{action:"stop"});
+}
+$("camnext").onclick=()=>{camera=(camera+1)%4;endScan();$("results").textContent="";$("scan").click()};
+$("scan").onclick=async()=>{
+  const box=$("results");
+  if(scanning){endScan();box.textContent="";return}
+  const mine=scanning=Date.now();
+  const stop=text=>{endScan();box.textContent=text};
+  try{
+    if($("scanner").value==="webcam"){await webcamScan(mine,stop,box);return}
+    const {since}=await api("scan");
+    $("scan").textContent="Cancel scan";
+    box.textContent="Take a photo of the barcode with your phone. Fill the frame with it.";
+    while(scanning===mine&&Date.now()-mine<180000){
+      await new Promise(r=>setTimeout(r,1500));
+      const r=await api("scan",{since});
+      if(scanning!==mine)return;
+      if(r.code){stop("");say("Barcode read.",true);search(r.code);return}
+      if(r.code==="")box.textContent="No barcode found in that photo. Try again, closer and without glare.";
+    }
+    if(scanning===mine)stop("No photo arrived. Check the phone is connected in Phone Link.");
+  }catch(e){stop("")}
+};
+let looking=0;
+async function search(code){
+  const box=$("results"), mine=++looking;box.textContent=typeof code==="string"?"Barcode "+code+": searching…":"Searching…";
+  const text=typeof code==="string"?code:($("artist").value+" "+$("title").value).trim();
+  if(!text){box.textContent="Type an artist or album first.";return}
+  const waiting=el("div",{className:"dim"});
+  let shown=0;
+  const show=found=>{
+    for(const r of found){
+      const d=el("div",null,el("b",{textContent:r.artist+" – "+r.title}),el("span",{className:"dim",textContent:"  "+[r.type,r.year,r.country,r.format,r.tracks?r.tracks+" tracks":"",r.source].filter(Boolean).join(" · ")}));
+      d.onclick=async()=>{looking++;box.textContent="Fetching track list and sleeve…";try{await api("choose",{id:r.id})}finally{box.textContent=""}await load();say(S.album.title+", by "+S.album.artist+".",true)};
+      box.insertBefore(d,waiting);shown++;
+    }
+  };
+  // Discogs answers in under a second; MusicBrainz can be slow, so its results are added when they arrive
+  let first=[],failed="";
+  try{first=await api("search",{text,source:"discogs",size:$("size").value})}catch(e){}
+  if(mine!==looking)return;
+  box.textContent="";box.append(waiting);show(first);
+  waiting.textContent=shown?"Also asking MusicBrainz…":"Asking MusicBrainz, which can be slow…";
+  let more=[];
+  try{more=await api("search",{text,source:"musicbrainz",size:$("size").value},true)}catch(e){failed="MusicBrainz is not answering just now."}
+  if(mine!==looking)return;
+  show(more);
+  waiting.textContent=failed||(shown?"":"No vinyl edition found. You can type the details in by hand.");
+}
+$("search").onclick=()=>search();
+for(const k of ["artist","title"])$(k).onkeydown=e=>{if(e.key==="Enter"){e.target.blur();search()}};
+$("export").onclick=()=>{$("export").disabled=$("again").disabled=true;jobWas=true;api("export")};
+$("tomd").onclick=async()=>{
+  if(S.saved){await api("send_md");$("done").textContent="Sent to MiniDisc Manager.";return}
+  $("export").disabled=$("tomd").disabled=true;jobWas=true;api("export",{md:true});
+};
+$("again").onclick=()=>{
+  const chosen=id=>$(id).selectedOptions[0].textContent;
+  if(confirm("Save this album again?\n\n"+[chosen("kind"),$("level").disabled?"Level as recorded":chosen("level"),chosen("surround")].join("\n")+
+    "\n\nThe saved tracks are replaced. The recordings are kept."))$("export").onclick();
+};
+$("jbcancel").onclick=()=>$("cancel").click();
+$("jobtext").onclick=()=>{if($("jbrows").children.length)$("board").show()};
+$("cancel").onclick=()=>{$("jobtext").textContent="Cancelling…";api("cancel")};
+$("browse").onclick=async()=>{await api("browse");load()};
+// ---- albums recorded earlier
+function clearView(){
+  audio.pause();audio.removeAttribute("src");playing=null;$("done").textContent="";
+  $("live").hidden=true;take.info=null;take.id="";take.left=[];take.right=[];
+}
+$("openalbum").onclick=async()=>{
+  const list=$("albumlist"), found=await api("albums");
+  list.textContent=found.length?"":"No recorded albums yet.";
+  for(const a of found){
+    const open=el("button",{textContent:a.current?"Open now":"Open",disabled:a.current});
+    open.onclick=async()=>{clearView();await api("open_album",{id:a.id});$("albumsbox").close();sideCount=0;await load()};
+    list.append(el("div",{className:"row"},
+      el("span",{className:"grow"},el("b",{textContent:(a.artist||"Unknown artist")+" – "+(a.title||"Unknown album")}),
+        el("span",{className:"dim",textContent:"  "+a.sides+" side"+(a.sides===1?"":"s")+" · "+a.tracks+" tracks · recorded "+a.date})),open));
+  }
+  $("albumsbox").show();
+};
+$("new").onclick=async()=>{
+  if(!confirm("Start a new album?\n\nThis one is kept: Open album brings it back."))return;
+  clearView();
+  await api("new_album");load();
+};
+// ---- pop-up windows: all of them can be dragged by their title
+for(const d of document.querySelectorAll("dialog")){
+  d.querySelector("[data-close]").onclick=()=>d.close();
+  const bar=d.querySelector("header");
+  bar.onpointerdown=e=>{
+    if(e.target.tagName==="BUTTON")return;
+    const r=d.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+    bar.setPointerCapture(e.pointerId);
+    bar.onpointermove=m=>{Object.assign(d.style,{margin:0,left:Math.max(0,m.clientX-dx)+"px",top:Math.max(0,m.clientY-dy)+"px"})};
+    bar.onpointerup=()=>bar.onpointermove=null;
+  };
+}
+$("openhelp").onclick=()=>$("help").show();
+$("openmusic").onclick=()=>api("open",{folder:S.settings.folder});
+async function drawInfo(){
+  const i=await api("info");
+  $("dgstate").textContent=i.discogs?"Discogs: using the token saved by MiniDisc Manager.":"Discogs: not linked (link it in MiniDisc Manager). MusicBrainz is still searched.";
+  $("storage").textContent="Using "+i.all_gb.toFixed(1)+" GB. Needledrop always keeps them.";
+}
+$("opensettings").onclick=async()=>{
+  $("settings").show();drawInfo();
+  const bar=$("soundbar"), now=await api("soundbar"), rooms=(await api("devices",{refresh:false})).filter(d=>d.id.startsWith("sonos:"));
+  bar.textContent="";bar.append(el("option",{value:"",textContent:"None"}));
+  for(const d of rooms)bar.append(el("option",{value:d.name,textContent:d.name}));
+  bar.value=now;
+  if(!$("voice").options.length){
+    for(const v of await api("voices"))$("voice").append(el("option",{value:v.id,textContent:v.name}));
+    $("voice").value=S.settings.voice||"en_GB-jenny_dioco-medium";
+  }
+};
+$("voicetest").onclick=()=>say("Ready. Lower the needle when you like.",true);
+
+// ---- spoken prompts: one at a time, never over a recording being listened to
+let speech=Promise.resolve(), spoken=0, speaking=null;
+// the turntable for a TV can be picked beside the speaker button, in the Play window or in Settings
+function showDecks(){
+  if(!S)return;
+  for(const id of ["topdeck","pdeck"]){
+    const s=$(id);
+    if(!s.options.length)s.innerHTML=$("tv_deck").innerHTML;
+    if(document.activeElement!==s)s.value=S.settings.tv_deck;
+  }
+  $("topdeck").hidden=!target.startsWith("cast:");
+}
+for(const id of ["topdeck","pdeck"])$(id).onchange=e=>{
+  const v=e.target.value;S.settings.tv_deck=v;$("tv_deck").value=v;e.target.blur();showDecks();
+  api("settings",{changes:{tv_deck:v}})};
+function showVoiceVolume(v){$("voice_volume").value=v;$("voicelevel").textContent=v+"%"}
+$("voice_volume").oninput=e=>{                 // heard at once, on a prompt already speaking too
+  const v=Number(e.target.value);S.settings.voice_volume=v;showVoiceVolume(v);if(speaking)speaking.volume=v/100};
+$("voice_volume").onchange=e=>{api("settings",{changes:{voice_volume:Number(e.target.value)}});e.target.blur()};
+// Speakers, HDMI and Bluetooth outputs doze when silent and lose the start of the next sound. As in MiniDisc Manager, a very
+// faint hiss (about 62 dB down) wakes the output before the voice, runs while it speaks and stops shortly after.
+const VOICE_LEAD=700;
+let air=null, hiss=null, rest=null, waiting=0;
+async function wake(){
+  clearTimeout(rest);
+  if(hiss)return;
+  try{
+    air=air||new AudioContext();
+    if(air.state==="suspended")air.resume();
+    const buf=air.createBuffer(1,air.sampleRate,air.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*0.0008;
+    hiss=air.createBufferSource();hiss.buffer=buf;hiss.loop=true;hiss.connect(air.destination);hiss.start();
+  }catch(e){hiss=null;return}
+  await new Promise(r=>setTimeout(r,VOICE_LEAD));
+}
+function doze(){
+  clearTimeout(rest);
+  rest=setTimeout(()=>{if(hiss&&!waiting){hiss.stop();hiss=null}},2000);
+}
+function say(text,urgent,still){             // still(): is a line that had to wait still worth saying?
+  if(!S||!S.settings.voice_on)return;
+  if(urgent){spoken++}
+  const mine=spoken;
+  waiting++;
+  speech=speech.then(async()=>{
+    if(mine!==spoken||!audio.paused||(still&&!still()))return;           // something more urgent came along
+    const data=await api("speak",{text});
+    if(!data||mine!==spoken)return;
+    await wake();
+    if(mine!==spoken||!audio.paused)return;
+    await new Promise(done=>{const a=speaking=new Audio(data);a.volume=S.settings.voice_volume/100;a.onended=a.onerror=done;setTimeout(done,15000);a.play().catch(done)});
+  }).catch(()=>{}).then(()=>{waiting--;doze()});
+}
+const sideName=i=>S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);
+let heard={state:"idle",message:"",log:0,job:"",player:""};
+// what is being done to a track while its surround copy is made, worded as MiniDisc Manager says it
+const STEP_LINES={reading:"reading the track.",analysing:"analysing the music.",separating:"splitting it into vocals, drums, bass and the other instruments.",
+  backing:"separating the backing vocals from the lead.",placing:"placing the parts around the room.",writing:"building the surround file."};
+let spokenStep={track:-1,key:"",turn:0};
+function sayStep(j){
+  if(!j||!j.surround||j.done||j.stage!=="surround"){if(!j||j.done)spokenStep={track:-1,key:"",turn:spokenStep.turn+1};return}
+  const title=t=>"\u201c"+j.names[t]+"\u201d";
+  if(spokenStep.track>=0&&j.track>spokenStep.track)say(title(spokenStep.track)+": surround done. "+(spokenStep.track+1)+" of "+j.count+".");
+  const key=j.track+" "+j.step;
+  if(STEP_LINES[j.step]&&key!==spokenStep.key){
+    const turn=++spokenStep.turn;spokenStep.key=key;
+    say(title(j.track)+": "+STEP_LINES[j.step],false,()=>turn===spokenStep.turn);     // an overtaken step is not read out late
+  }
+  spokenStep.track=j.track;
+}
+async function announce(s){
+  const was={...heard};
+  heard.state=s.state;heard.message=s.message;
+  if(s.state!==was.state){
+    if(s.state==="waiting"&&was.state==="idle")say("Ready. Lower the needle when you like.",true);
+    else if(s.state==="recording"){heard.log=1;say(s.live?"Recording side "+s.live.side+".":"Recording.",true)}
+    else if(was.state==="recording"){
+      const now=await api("state"), i=now.sides.length-1;
+      if(i>=0){
+        const n=now.sides[i].cuts.length+1;
+        say("Side "+sideName(i)+" saved. "+n+(n===1?" track.":" tracks.")+(s.state==="waiting"?" Flip the record, then lower the needle.":""),true);
+      }
+    }
+  }else if(s.message!==was.message&&/stopped|less than/i.test(s.message)&&s.message!=="Stopped.")say(s.message,true);
+  if(s.live&&s.state==="recording"){
+    if(s.live.log.length>Math.max(1,heard.log))say(s.live.log[s.live.log.length-1][1].replace(/ started$/,"").replace(/ \u201c(.*)\u201d/,", $1")+".");
+    heard.log=Math.max(heard.log,s.live.log.length);
+  }
+  const j=s.job, stage=!j?"":j.done?"done":j.text.startsWith("Making")?"surround":"saving";
+  if(stage!==was.job){
+    heard.job=stage;
+    if(stage==="saving")say("Saving "+j.count+" tracks.",true);
+    if(stage==="surround")say("Making the "+j.surround+" surround copies. This will take a while.");
+    if(stage==="done"&&was.job)say(j.error?j.error:"All tracks saved.",true);
+  }
+  sayStep(j);
+  const p=s.player?s.player.state:"";
+  if(p!==was.player){
+    heard.player=p;
+    if(p==="preparing")say("Preparing the album.",true);
+    if(p==="error")say(s.player.text,true);
+  }
+}
+
+// ---- playing saved albums on this PC: pieces are scheduled back to back, so there are no gaps
+let pc=null, pcVolume=80;
+async function pcStart(folder,at){
+  pcStop();
+  const me=pc={folder,ctx:new AudioContext(),state:"preparing",from:at,next:0,got:at,total:0,marks:[],titles:[],busy:false,began:null};
+  api("hush",{keep:myName},true).catch(()=>{});
+  me.gain=me.ctx.createGain();me.gain.gain.value=pcVolume/100;me.gain.connect(me.ctx.destination);
+  audio.pause();
+  await pcFill(me);
+}
+async function pcFill(me){
+  if(me!==pc||me.busy||(me.total&&me.got>=me.total-0.05))return;
+  me.busy=true;
+  try{
+    const r=await api("pc",{folder:me.folder,at:me.got});
+    if(me!==pc)return;
+    const bytes=Uint8Array.from(atob(r.audio),c=>c.charCodeAt(0));
+    const sound=await me.ctx.decodeAudioData(bytes.buffer);
+    if(me!==pc)return;
+    const node=me.ctx.createBufferSource();node.buffer=sound;node.connect(me.gain);
+    if(me.began===null){me.began=me.ctx.currentTime+0.1;me.next=me.began;if(me.state!=="paused")me.state="playing"}
+    me.next=Math.max(me.next,me.ctx.currentTime);
+    node.start(me.next);me.next+=sound.duration;me.got+=sound.duration;
+    me.total=r.total;me.marks=r.marks;me.titles=r.titles;
+  }catch(e){if(me===pc)pcStop()}
+  finally{me.busy=false}
+}
+function pcStop(){if(pc){pc.ctx.close();pc=null}}
+function hush(){                            // the other window, or a speaker, has taken over
+  if(!pc&&audio.paused&&!preview)return;
+  clip.token++;audio.pause();preview=null;pcStop();markRows();
+}
+function pcStatus(){
+  if(!pc)return null;
+  const me=pc, at=me.began===null?me.from:me.from+Math.max(0,me.ctx.currentTime-me.began);
+  if(me.began!==null&&me.next-me.ctx.currentTime<12)pcFill(me);
+  if(me.total&&at>=me.total-0.1){pcStop();return null}
+  if(!audio.paused&&me.state==="playing")pcControl("pause");     // a recording is being listened to
+  return {state:me.state,text:me.state==="preparing"?"Loading…":"",titles:me.titles,seconds:at,total:me.total,marks:me.marks,
+          index:Math.max(0,me.marks.filter(m=>m<=at+0.3).length-1),volume:pcVolume,pc:true};
+}
+function pcControl(action,value){
+  if(!pc)return;
+  if(action==="stop")return pcStop();
+  if(action==="pause"){pc.ctx.suspend();pc.state="paused"}
+  else if(action==="resume"){audio.pause();pc.ctx.resume();pc.state="playing"}
+  else if(action==="volume"){pcVolume=value;pc.gain.gain.value=value/100;keep({pc_volume:value})}
+  else{
+    const now=pcStatus();if(!now)return;
+    const i=Math.max(0,Math.min(pc.marks.length-1,action==="track"?value:now.index+(action==="next"?1:-1)));
+    pcStart(pc.folder,pc.marks[i]);
+  }
+}
+const playerDo=(action,value)=>pc?pcControl(action,value):api("player",{action,value});
+
+// ---- the play buttons beside the tracks follow the speaker chosen at the top
+let preview=null, sent=null;            // what a row started: on this PC, or on a speaker
+const playingNow=()=>!!playing_&&["playing","paused","preparing"].includes(playing_.state);
+const rowOn=b=>(!!preview&&preview.side===b.dataset.side&&preview.t===+b.dataset.t)
+  ||(playingNow()&&sent===S.saved?.folder&&playing_.index===+b.dataset.n);
+function markRows(){
+  for(const b of document.querySelectorAll("button.play")){
+    const on=rowOn(b);b.textContent=on?"■":"▶";b.title=on?"Stop":"Play";
+  }
+  $("stopall").hidden=!(preview||playingNow());
+  drawVersion();drawProgress();showDecks();
+}
+// Stereo or surround for the saved album, beside the speaker button
+function progressNow(){
+  if(preview){
+    const side=S.sides.find(x=>x.id===preview.side);
+    return {side:preview.side,t:preview.t,title:(side&&side.names[preview.t])||"Track "+(preview.n+1),
+            at:Math.max(0,Math.min(preview.to-preview.from,position()-preview.from)),length:preview.to-preview.from};
+  }
+  if(!playingNow())return null;
+  const p=playing_;
+  if(p.state==="preparing")return {title:"Preparing…",preparing:p.fraction||0};
+  const marks=p.marks||[], i=p.index, start=marks[i]||0, length=((i+1<marks.length?marks[i+1]:p.total)-start)||0;
+  const now={title:p.titles[i]||"",at:Math.max(0,Math.min(length,p.seconds-start)),length,paused:p.state==="paused"};
+  if(S.saved&&sent===S.saved.folder){                     // where that is on the waveforms
+    let n=i;
+    for(const side of S.sides){
+      if(n<=side.cuts.length){now.side=side.id;now.t=n;break}
+      n-=side.cuts.length+1;
+    }
+  }
+  return now;
+}
+function drawProgress(){
+  const now=S?progressNow():null;
+  $("nowbar").hidden=!now;
+  let part=0;
+  if(now){
+    part=now.preparing!==undefined?now.preparing:now.length?now.at/now.length:0;
+    $("nowtitle").textContent=(now.paused?"Paused: ":"")+now.title;
+    $("nowtime").textContent=now.preparing!==undefined?Math.round(part*100)+"%":clock(now.at)+" / "+clock(now.length);
+    $("nowtrack").firstChild.style.width=(part*100)+"%";
+    const v=$("nvol"), value=preview?Math.round(audio.volume*100):playing_?playing_.volume:null;
+    v.disabled=value===null||value===undefined||now.preparing!==undefined;
+    if(!v.disabled&&document.activeElement!==v&&!volumeDue)v.value=value;
+  }
+  for(const b of document.querySelectorAll("button.play")){           // shade the row as it plays
+    const row=b.closest("tr"), mine=!!now&&now.side===b.dataset.side&&now.t===+b.dataset.t;
+    const shade=mine?"linear-gradient(90deg,#f0a04b33 "+part*100+"%,transparent "+part*100+"%)":"";
+    if(row.style.backgroundImage!==shade)row.style.backgroundImage=shade;
+  }
+  // a cursor on the waveform while a speaker plays
+  const side=now&&!preview&&now.side?S.sides.find(x=>x.id===now.side):null;
+  const at=side?[side.start,...side.cuts,side.end][now.t]+now.at:null;
+  const key=side?side.id+":"+Math.floor(at):"";
+  if(key!==drawProgress.key){
+    drawProgress.key=key;remote=side?{side:side.id,at}:null;
+    for(const x of S?S.sides:[])if(x.canvas&&x.canvas.isConnected)paint(x.canvas,x);
+  }
+}
+let remote=null;
+// ---- the level meters during playback: the recording's own levels (20 a second) at the cursor
+let beat={seconds:null,when:0};
+function playbackLevel(){
+  let id=null,at=0;
+  if(!audio.paused&&playing){id=playing;at=position()}
+  else if(S&&!preview&&playing_&&playing_.state==="playing"){
+    const now=progressNow(),side=now&&now.side&&S.sides.find(x=>x.id===now.side);
+    if(side){        // a speaker reports its place now and then: count on from the last report
+      if(beat.seconds!==playing_.seconds)beat={seconds:playing_.seconds,when:performance.now()};
+      id=side.id;at=[side.start,...side.cuts,side.end][now.t]+now.at+Math.min(1.5,(performance.now()-beat.when)/1000);
+    }
+  }
+  const side=id&&S&&S.sides.find(x=>x.id===id), i=Math.floor(at*20);
+  return side?[side.left[i]||0,side.right[i]||0]:[0,0];
+}
+setInterval(()=>{if(state!=="idle")return;const [l,r]=playbackLevel();meter("L",l);meter("R",r)},50);
+function drawVersion(){
+  const v=$("topversion"), saved=S&&S.saved;
+  v.hidden=!saved||saved.versions.length<2;
+  if(v.hidden||document.activeElement===v)return;
+  const names=target==="pc"?["Stereo"]:saved.versions, key=names.join();
+  if(v.dataset.key!==key){
+    v.dataset.key=key;v.textContent="";
+    for(const n of names)v.append(el("option",{value:n,textContent:n==="Stereo"?"Stereo":n+" surround"}));
+  }
+  v.value=names.includes(S.settings.play_version)?S.settings.play_version:"Stereo";
+  v.disabled=target==="pc";v.title=v.disabled?"This PC plays in stereo":"How saved tracks are played";
+}
+$("topversion").onchange=()=>{
+  const version=$("topversion").value;
+  keep({play_version:version});$("topversion").blur();
+  if($("pversion").querySelector('option[value="'+version+'"]'))$("pversion").value=version;
+  if(target!=="pc"&&playingNow()&&sent===S.saved.folder)             // carry on from the same track
+    api("play",{folder:sent,version,device:target,track:playing_.index});
+};
+function stopAll(){
+  clip.token++;audio.pause();preview=null;
+  if(pc)pcStop();else if(playing_)api("player",{action:"stop"});
+  sent=null;showKind();markRows();
+}
+function rowButton(side,t,n,from,to){
+  const b=el("button",{className:"play",textContent:"▶"});
+  Object.assign(b.dataset,{side:side.id,t,n});
+  b.onclick=()=>{
+    if(rowOn(b))return stopAll();
+    const saved=S.saved;
+    if(target!=="pc"&&saved){                           // the saved track, on the chosen speaker
+      clip.token++;audio.pause();preview=null;
+      if(pc)pcStop();
+      const version=saved.versions.includes(S.settings.play_version)?S.settings.play_version:"Stereo";
+      if(playingNow()&&sent===saved.folder&&playing_.version===version&&playing_.state!=="preparing")api("player",{action:"track",value:n});
+      else api("play",{folder:saved.folder,version,device:target,track:n});
+      sent=saved.folder;$("kindnote").textContent="Playing on "+targetName()+".";
+    }else{                                              // the recording itself, on this PC
+      if(pc||playing_)stopAll();
+      preview={side:side.id,t,n,from,to};listen(side,from,to);
+      if(target!=="pc")$("kindnote").textContent="Playing on this PC: press Save Tracks (PC) first to hear it on "+targetName()+".";
+    }
+    markRows();
+  };
+  return b;
+}
+$("stopall").onclick=stopAll;
+
+// ---- playing on the TV or Sonos
+let shelf=[],playing_=null;
+const chosen=()=>shelf.find(a=>a.folder===$("palbum").value);
+function drawPlayList(){
+  const a=chosen(),box=$("plist");box.textContent="";
+  if(!a){return}
+  const titles=a.tracks[$("pversion").value]||[];
+  titles.forEach((t,i)=>{
+    const row=el("div",{textContent:t});
+    if(playing_&&playing_.titles[playing_.index]===t)row.className="on";
+    row.onclick=()=>playing_&&["playing","paused"].includes(playing_.state)&&playing_.titles.length===titles.length?playerDo("track",i):start(i);
+    box.append(row);
+  });
+}
+function drawVersions(){
+  const a=chosen(),v=$("pversion");v.textContent="";
+  for(const name of a?a.versions:[])v.append(el("option",{value:name,textContent:name==="Stereo"?"Stereo":name+" surround"}));
+  if(a&&a.versions.includes(S.settings.play_version))v.value=S.settings.play_version;
+  drawPlayList();
+}
+// where to play: this PC, a Sonos room or a Google TV, named as MiniDisc Manager names them
+let speakers=[{id:"pc",name:"This PC"}], target="pc";
+const targetName=()=>(speakers.find(x=>x.id===target)||{name:"This PC"}).name;
+function drawDevices(note){
+  const box=$("pdevice");box.textContent="";
+  for(const x of speakers){
+    const radio=el("input",{type:"radio",name:"speaker",checked:x.id===target});
+    radio.onchange=()=>choose(x.id);
+    box.append(el("label",null,radio,el("span",{textContent:x.name})));
+  }
+  if(note)box.append(el("span",{className:"dim",textContent:note}));
+  label();
+}
+function label(){if(!playing_||playing_.state!=="preparing")$("openplay").textContent="🔊 "+targetName();showDecks()}
+function choose(id){
+  if(pc)pcStop();else if(playing_)api("player",{action:"stop"});          // what is playing stops where it is
+  target=id;S.settings.speaker=id;api("settings",{changes:{speaker:id}});label();
+}
+async function findDevices(refresh){
+  drawDevices("Looking for Sonos rooms and Google TVs…");
+  let list=[];try{list=await api("devices",{refresh})}catch(e){}
+  speakers=[{id:"pc",name:"This PC"},...list];
+  target=speakers.some(x=>x.id===S.settings.speaker)?S.settings.speaker:"pc";
+  drawDevices(list.length?"":"No Sonos speakers or Google TVs answered.");
+}
+function start(track){
+  if(!chosen())return;
+  keep({play_album:$("palbum").value,play_version:$("pversion").value});
+  if(target==="pc"){
+    api("player",{action:"stop"});
+    const folder=$("palbum").value;
+    pcStart(folder,0).then(()=>{if(track&&pc&&pc.folder===folder)pcStart(folder,pc.marks[track])});
+    return;
+  }
+  pcStop();
+  sent=$("palbum").value;
+  api("play",{folder:$("palbum").value,version:$("pversion").value,device:target,track});
+}
+function showPlayer(p){
+  const key=p?p.state+p.index+p.titles.length:"",old=playing_?playing_.state+playing_.index+playing_.titles.length:"";
+  playing_=p;
+  const live=!!p&&["playing","paused"].includes(p.state);
+  const preparing=!!p&&p.state==="preparing"&&!p.pc;
+  $("pbar").hidden=!preparing;$("pgo").disabled=preparing;
+  if(preparing)$("pbar").firstChild.style.width=(p.fraction*100)+"%";
+  $("pstatus").textContent=!p?"":preparing&&p.fraction?(p.version==="Stereo"?"Preparing the album: ":"Preparing "+p.version+" surround: ")+Math.round(p.fraction*100)+"%"+(p.left?", about "+(p.left>90?Math.round(p.left/60)+" minutes":Math.max(5,Math.round(p.left/5)*5)+" seconds")+" left":""):p.text||(p.state==="paused"?"Paused":"Playing")+": "+p.titles[p.index]+"   "+clock(p.seconds)+" / "+clock(p.total);
+  for(const id of ["pprev","ppause","pnext","pvol"])$(id).disabled=!live;
+  $("pstop").disabled=!p;
+  $("ppause").textContent=p&&p.state==="paused"?"▶ Resume":"⏸ Pause";
+  if(p&&p.volume!==null&&document.activeElement!==$("pvol"))$("pvol").value=p.volume;
+  $("openplay").textContent=preparing?"⏳ Preparing "+Math.round((p.fraction||0)*100)+"%":"🔊 "+targetName();
+  if(key!==old)drawPlayList();
+  markRows();
+}
+$("openplay").onclick=async()=>{
+  $("play").show();
+  shelf=await api("library");
+  const a=$("palbum"),was=a.value;a.textContent="";
+  for(const x of shelf)a.append(el("option",{value:x.folder,textContent:x.artist+" – "+x.album}));
+  if(!shelf.length)a.append(el("option",{value:"",textContent:"Nothing saved yet"}));
+  const want=was||S.settings.play_album;
+  if(shelf.some(x=>x.folder===want))a.value=want;
+  drawVersions();
+  if(speakers.length<2)findDevices(false);else drawDevices();
+};
+$("palbum").onchange=()=>{keep({play_album:$("palbum").value});drawVersions()};
+$("pversion").onchange=()=>{keep({play_version:$("pversion").value});drawPlayList();markRows()};
+$("pfind").onclick=()=>findDevices(true);
+$("pgo").onclick=()=>start(0);
+$("pprev").onclick=()=>playerDo("previous");
+$("pnext").onclick=()=>playerDo("next");
+$("pstop").onclick=()=>playerDo("stop");
+$("ppause").onclick=()=>playerDo(playing_&&playing_.state==="paused"?"resume":"pause");
+// the volume follows the slider while it is dragged, a few steps a second
+let volumeDue=0;
+const sendVolume=()=>{volumeDue=0;playerDo("volume",+$("pvol").value)};
+$("pvol").oninput=()=>{if(!volumeDue)volumeDue=setTimeout(sendVolume,200)};
+$("pvol").onchange=()=>{clearTimeout(volumeDue);sendVolume();setTimeout(()=>$("pvol").blur(),600)};
+// the same control in the now playing bar
+const barVolume=()=>{
+  volumeDue=0;
+  const value=+$("nvol").value;
+  if(preview){audio.volume=value/100;return}
+  $("pvol").value=value;playerDo("volume",value);
+};
+$("nvol").oninput=()=>{if(!volumeDue)volumeDue=setTimeout(barVolume,200)};
+$("nvol").onchange=()=>{clearTimeout(volumeDue);barVolume();setTimeout(()=>$("nvol").blur(),600)};
+
+/*__CRATE__*/
+// remembered between sessions: the speaker, album, sound and this PC's volume
+const keep=changes=>{Object.assign(S.settings,changes);api("settings",{changes})};
+const begin=()=>load().then(()=>{
+  pcVolume=S.settings.pc_volume;$("pvol").value=pcVolume;
+  if(S.settings.speaker&&S.settings.speaker!=="pc")findDevices(false);      // show the chosen speaker straight away
+  poll();
+  if(!CRATEWIN)showInputs();
+  if(CRATEWIN)Crate.open();
+});
+if(location.protocol.startsWith("http"))begin();                      // opened in a browser (tests)
+else if(window.pywebview&&pywebview.api&&pywebview.api.call)begin();
+else addEventListener("pywebviewready",begin);
+</script>
+</body>
+</html>

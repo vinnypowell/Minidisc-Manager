@@ -682,7 +682,6 @@
   .jb-cell.full.k-store::after { z-index: 2; }
   .jb-paused .jb-cell.k-store::before { animation-play-state: paused; }
   @keyframes jbsparkle { 0% { background-position: 0 0, 0 0, 0 0, 100% 0; opacity: .35; } 35% { opacity: 1; } 60%, 100% { background-position: 0 0, 0 0, 0 0, 0 0; opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { .jb-cell.k-store::before { animation: none !important; display: none; } }
   @keyframes jbspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .jb-disc, .jb-art *, .jb-step[data-s="on"] .jb-dot { animation: none !important; } }
 </style>
@@ -771,6 +770,8 @@
 <script src="lang_es_p44.js"></script>
 <script src="lang_p45.js"></script>
 <script src="lang_es_p45.js"></script>
+<script src="lang_p46.js"></script>
+<script src="lang_es_p46.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -885,7 +886,7 @@
       <section class="card record-card" id="recordCard" data-card="record">
         <h2 class="card-title">Recording</h2>
         <div class="tool-group g-add rec-tools">
-          <div class="tool-buttons"><button id="add" data-ic="pc" class="primary" title="Add music files from this PC: ordinary stereo files, and also surround (multichannel) files, 5.1 / 7.1 and larger, which can keep their spatial version on a Hi-MD disc.">Add tracks from PC…<span class="mc-badge">also 5.1 · 7.1</span></button><button id="addSp" data-ic="pcsp" title="Add stereo music files from this PC and, at the same time, create a Spatial 5.1 or 7.1 version of each. It is made on this PC from the stereo sound, is stored on a Hi-MD disc beside the stereo track, and is an estimate rather than a real surround recording.">Add tracks from PC and create a Spatial 5.1 / 7.1 version…</button><div id="spNoteAdd" class="notice warn hidden" style="margin:4px 0 6px"><b>Spatial audio can’t be used with this recorder</b><div class="meta" style="white-space:normal;margin-top:4px">On a standard MiniDisc, spatial audio needs a recorder that can send audio back to the computer: an MZ-RH1, or a Hi-MD recorder that the download patch works on (with the patch allowed in Settings). On a Hi-MD disc it works as usual.</div></div><button id="rip" data-ic="cd" title="Copy an audio CD from this PC’s CD drive onto the disc">Rip CD…</button><div class="yoto-pair"><button id="yt" data-ic="card" title="Copy the card that is in your Yoto player onto the disc">Rip Yoto Card…</button><button id="yts" data-ic="cardup" title="Copy the ticked tracks (or every track) from the disc to a new playlist in your Yoto account, ready to link to a blank MYO card">Send to Yoto Card…</button></div><button id="bc" data-ic="note" title="Play music on Bandcamp and record it onto the disc as it plays">Add tracks from Bandcamp…</button><button id="sc" data-ic="cloud" title="Play music on SoundCloud and record it onto the disc as it plays">Add tracks from SoundCloud…</button><button id="rd" data-ic="radio" title="Record an internet radio station, song by song, onto the disc">Add tracks from Internet Radio…</button><button id="pod" data-ic="mic" title="Find a podcast, pick episodes and add them to the disc (works well with the 48 kbps format)">Add tracks from Podcasts…</button><button id="lv" data-ic="book" title="Find a free public-domain audiobook (LibriVox), pick chapters and add them to the disc (works well with the 48 kbps format)">Add tracks from Audiobooks…</button><div class="yoto-pair"><button id="wm" data-ic="playerin" title="Pick music on a Sony Walkman or another audio player that is plugged into this computer and add it to the disc">Add tracks from Walkman (Audio Player)…</button><button id="wms" data-ic="playerout" title="Copy the ticked tracks (or every track) of this disc to a Sony Walkman or another audio player that is plugged into this computer">Save tracks to Walkman (Audio Player)…</button></div></div>
+          <div class="tool-buttons"><button id="add" data-ic="pc" class="primary" title="Add music files from this PC: ordinary stereo files, and also surround (multichannel) files, 5.1 / 7.1 and larger, which can keep their spatial version on a Hi-MD disc.">Add tracks from PC…<span class="mc-badge">also 5.1 · 7.1</span></button><button id="addSp" data-ic="pcsp" title="Add stereo music files from this PC and, at the same time, create a Spatial 5.1 or 7.1 version of each. It is made on this PC from the stereo sound, is stored on a Hi-MD disc beside the stereo track, and is an estimate rather than a real surround recording.">Add tracks from PC and create a Spatial 5.1 / 7.1 version…</button><div id="spNoteAdd" class="notice warn hidden" style="margin:4px 0 6px"><b>Spatial audio can’t be used with this recorder</b><div class="meta" style="white-space:normal;margin-top:4px">On a standard MiniDisc, spatial audio needs a recorder that can send audio back to the computer: an MZ-RH1, or a Hi-MD recorder that the download patch works on (with the patch allowed in Settings). On a Hi-MD disc it works as usual.</div></div><button id="riplp" data-ic="cd" style="display:none" title="Record a vinyl LP with Needledrop, then send it to the disc">Rip LP…</button><button id="rip" data-ic="cd" title="Copy an audio CD from this PC’s CD drive onto the disc">Rip CD…</button><div class="yoto-pair"><button id="yt" data-ic="card" title="Copy the card that is in your Yoto player onto the disc">Rip Yoto Card…</button><button id="yts" data-ic="cardup" title="Copy the ticked tracks (or every track) from the disc to a new playlist in your Yoto account, ready to link to a blank MYO card">Send to Yoto Card…</button></div><button id="bc" data-ic="note" title="Play music on Bandcamp and record it onto the disc as it plays">Add tracks from Bandcamp…</button><button id="sc" data-ic="cloud" title="Play music on SoundCloud and record it onto the disc as it plays">Add tracks from SoundCloud…</button><button id="rd" data-ic="radio" title="Record an internet radio station, song by song, onto the disc">Add tracks from Internet Radio…</button><button id="pod" data-ic="mic" title="Find a podcast, pick episodes and add them to the disc (works well with the 48 kbps format)">Add tracks from Podcasts…</button><button id="lv" data-ic="book" title="Find a free public-domain audiobook (LibriVox), pick chapters and add them to the disc (works well with the 48 kbps format)">Add tracks from Audiobooks…</button><div class="yoto-pair"><button id="wm" data-ic="playerin" title="Pick music on a Sony Walkman or another audio player that is plugged into this computer and add it to the disc">Add tracks from Walkman (Audio Player)…</button><button id="wms" data-ic="playerout" title="Copy the ticked tracks (or every track) of this disc to a Sony Walkman or another audio player that is plugged into this computer">Save tracks to Walkman (Audio Player)…</button></div></div>
           <label id="grpNewRow" class="tool-text" style="display:flex;gap:7px;align-items:center;cursor:pointer" title="Hi-MD discs: after files, a CD, a Yoto card or an online recording have been added, the new tracks are put in one new group named after their album (a single new track is left ungrouped)"><input type="checkbox" id="grpNew"> Put each batch of added tracks in a new group</label>
           <div class="tool-text">Put music on the disc from files, CDs, Yoto cards or online recordings. Bandcamp, SoundCloud and radio are recorded in real time. <span class="mc-note">Surround (multichannel) files, 5.1 / 7.1 and larger, can also be added, and keep their spatial version on a Hi-MD disc.</span> <a href="#" class="help-link" data-help="add">ⓘ How it works…</a></div>
         </div>
@@ -1525,7 +1526,7 @@ function jbSurround(board, rowOf, nameOf, made) {            // making the spati
       : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
     if (m.step === 'spatial') upped.add(m.file);
     board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
-      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? (m.build ? 'starting the ' + m.build + ' build' : 'the stereo version') : 'the spatial version') + ')', picture);
+      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? (m.build ? 'starting the ' + m.build + ' build' : 'the stereo version') : made ? 'the spatial version' : 'encoding for the disc') + ')', picture);
   };
 }
 function jbStoring(board, rowOf) {                           // the spatial files onto the disc, each read back and checked
@@ -1833,23 +1834,25 @@ const VOICE_STEPS_NAMED = {
 const VOICE_TRACKS_NAMED = { reading: '“{title}” read. {n} of {m}.', surround: '“{title}”: surround done. {n} of {m}.', encode: '“{title}” encoded. {n} of {m}.', writing: '“{title}” written. {n} of {m}.', spatial: '“{title}”: spatial audio written. {n} of {m}.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
   const card = voiceCard, current = {};
-  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null, sent = null, held = 0, clock = null, surround = false;
+  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null, sent = null, held = 0, clock = null, surround = false, ready = false;
   const steps = {};                                                          // per track: which steps of its spatial version have been said
   voiceStop();
   let titles = [], spTitles = [];                                            // the tracks' titles: all of them, and those that get a spatial version (their own numbering)
   const titleOf = (kind, i) => ((kind === 'surround' || kind === 'spatial' ? spTitles : titles)[i] || '').trim();
-  const track = (kind, i, m, last) => { const title = titleOf(kind, i); say((title ? VOICE_TRACKS_NAMED : VOICE_TRACKS)[kind], { title, n: i + 1, m }, { min: 'track', kind: last ? undefined : 'track', card }); };      // the last of a stage is never dropped for a newer line
+  const track = (kind, i, m, last) => { const title = titleOf(kind, i); say(ready && kind === 'surround' ? (title ? '“{title}” encoded. {n} of {m}.' : 'Encoded {n} of {m}.') : (title ? VOICE_TRACKS_NAMED : VOICE_TRACKS)[kind], { title, n: i + 1, m }, { min: 'track', kind: last ? undefined : 'track', card }); };      // the last of a stage is never dropped for a newer line
   const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m, true); delete current[kind]; } };
   const end = () => { over = true; voiceNow = null; voiceAfterProgress = false; voiceMuteUntil = Date.now() + 2500; };
   const job = {
     clock(left) { clock = left; },                                            // where the time left comes from: the window on screen
     titles(all, spatial) { titles = all; spTitles = spatial || all; },
+    ready() { ready = true; },                                                // the surround files exist already (Rip LP, real 5.1 / 7.1): nothing is being created
     stage(name) {
       if (over || name === stage) return;
       if (name === 'surround') surround = true;
       if (stage) complete(stage);                                            // the last track of the stage before
       stage = name; since = Date.now(); lastTold = 0;
-      say(spTitles.length === 1 ? VOICE_STAGES[name].replace('versions', 'version') : VOICE_STAGES[name], null, { min: 'stages', card });
+      const line = ready && name === 'surround' ? 'Now preparing the spatial audio.' : VOICE_STAGES[name];
+      say(spTitles.length === 1 ? line.replace('versions', 'version') : line, null, { min: 'stages', card });
     },
     tick(kind, i, m) {                                                       // work on item i (from 0) of m: the one before it is finished
       if (over) return;
@@ -1876,6 +1879,8 @@ function voiceJob() {                                                        // 
       else if (m.step === 'spatial' && st.smart) key = 'encode-spatial';       // the spatial file is made after the parts are placed
       else if (m.step === 'spatial' && smart) return;                          // Smart: the steps below say it better
       if (key === 'stereo' && m.build) key = 'build';                          // a 5.1 / 7.1 build is starting: no new stereo version is made
+      if (ready && key === 'stereo') return;
+      if (ready && key === 'spatial') key = 'encode-spatial';
       if (st.said[key] || !VOICE_STEPS[key]) return;
       st.said[key] = true;
       const title = titleOf('surround', m.file);
@@ -5358,6 +5363,7 @@ const helpText = () => ({
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 or Dolby Atmos to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
     ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
     ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “PC Cleanup”.'],
+    ...($('riplp') && $('riplp').style.display !== 'none' ? [['Rip LP (vinyl)', ['Records a vinyl record with Needledrop, which opens in its own window (Windows only).', '• Press “Rip LP…”, record each side, check the track splits and the album, then press “Save Tracks (PC & MD)”.', '• Needledrop then closes and the Add window opens here, with the disc name and album picture already ticked.', '• The Sony PS-HX500 (with the Sony Turntable Driver) is supported. Other USB turntables, and line or microphone inputs, are EXPERIMENTAL.']]] : []),  // lp-help
     ['Rip CD', [
       "Copies an audio CD from this PC’s drive onto the disc.",
       "• Put the CD in the drive and press “Rip CD…”.",
@@ -8613,6 +8619,9 @@ async function startAdd(paths, meta, opts) {                                  //
   // Spatial (multichannel) sources: Hi-MD only. The recorder gets a stereo version; the spatial one is kept in a hidden file on the disc for this program.
   const spInfo = {}, upInfo = {};                                                     // path -> probe result, for the files with 6 or more channels / for stereo files that can be given a pseudo surround version
   if (!p.netmd) { try { const pr = await api().spatial_probe(good.map(f => f.path)); for (const x of (pr && pr.files) || []) { if (x.spatial) spInfo[x.path] = x; else if (x.upmix && opts && opts.upmix) upInfo[x.path] = x; } } catch (e) { /* no spatial files */ } }
+  const premade = (opts && opts.premade) || {};                                       // stereo file -> the surround file already made for it (Rip LP)
+  const hasPremade = Object.keys(premade).length > 0;
+  if (hasPremade && !p.netmd) { try { const pr = await api().spatial_probe(Object.values(premade)); for (const x of (pr && pr.files) || []) { const stereo = Object.keys(premade).find(k => premade[k] === x.path); if (stereo && x.spatial) spInfo[stereo] = Object.assign({}, x, { premade: x.path }); } } catch (e) { /* stereo only */ } }
   let smartOK = false;                                                                // Smart surround (splitting the audio components first) is set up on this computer
   if (opts && opts.upmix && !p.netmd) { try { const st = await api().smart_status(); smartOK = !!(st && st.ready); } catch (e) { /* not available */ } }
   try { api().log('Add: the confirm window was ready ' + ((performance.now() - tPlan) / 1000).toFixed(1) + ' s after the files were picked (' + good.length + ' files; the rest of that time was the spatial and Smart checks)'); } catch (e) { /* log only */ }
@@ -8620,6 +8629,7 @@ async function startAdd(paths, meta, opts) {                                  //
   const spLayout = {};                                                                // path -> layout chosen
   let spKeep = true, spCodec = 'opus', spQuality = 'medium';
   try { spKeep = localStorage.getItem('mdm.spatialKeep') !== '0'; const c = localStorage.getItem('mdm.spatialCodec'); if (c === 'lossless' || c === 'opus') spCodec = c; const q = localStorage.getItem('mdm.spatialQuality'); if (['low', 'medium', 'high'].includes(q)) spQuality = q; } catch (e) { /* no storage */ }
+  if (hasPremade) spKeep = true;
   const upFiles = () => rows.filter(r => upInfo[r.f.path]);
   let upMode = opts && opts.upmix ? '7.1' : '', upRear = 'auto';                         // the pseudo surround choice exists only after "Add tracks from PC and create a Spatial 5.1 / 7.1 version"                                                        // pseudo surround: '' (off, every time the window opens) | '5.1' | '7.1'; the rear boost in dB is remembered
   try { const m = localStorage.getItem('mdm.upmixMode'); if (opts && opts.upmix && (m === '5.1' || m === '7.1')) upMode = m; } catch (e) { /* no storage */ }
@@ -8712,31 +8722,32 @@ async function startAdd(paths, meta, opts) {                                  //
   const albumBox = el('input', { value: albumOf || '', maxLength: 120, placeholder: 'Album (empty: each file keeps its own)', style: wide });
   const hasName = !!(curDisc && curDisc.title);
   const nameText = el('input', { value: discNameFor(albumOf, oneArtist) || '', maxLength: 120, placeholder: hasName ? 'Disc name (now “' + curDisc.title + '”)' : 'Disc name', style: wide });
-  const nameBox = el('input', { type: 'checkbox', checked: !hasName && !!nameText.value, style: 'width:auto' });
+  const nameBox = el('input', { type: 'checkbox', checked: (lp || !hasName) && !!nameText.value, style: 'width:auto' });
   let nameEdited = false;
   nameText.addEventListener('input', () => { nameEdited = true; nameBox.checked = !!nameText.value.trim(); });
   const hasPic = !!(curDisc && (curDisc.cover || curDisc.pcCover));
+  const lp = !!(opts && opts.lp);                          // Rip LP: the disc takes the LP's name and picture without being asked
   const noArt = !!(opts && opts.noArt);
   const folderArt = (opts && opts.art) || '';                                            // a picture file in the Walkman album folder (cover.jpg, folder.jpg ...)
   let folderArtBox = null;
-  const artBox = el('input', { type: 'checkbox', checked: !hasPic && !noArt && !folderArt, onchange: () => { if (artBox.checked && folderArtBox) folderArtBox.checked = false; } });
+  const artBox = el('input', { type: 'checkbox', checked: (lp || !hasPic) && !noArt && !folderArt, onchange: () => { if (artBox.checked && folderArtBox) folderArtBox.checked = false; } });
   const artRow = el('label', { className: 'meta', style: 'display:flex;gap:8px;align-items:center;cursor:pointer', title: 'Looks the album up on MusicBrainz and Discogs (only an album that matches most of the tracks is used)' }, artBox,
     el('span', { textContent: 'Look up the album art online (MusicBrainz, Discogs) and ' + (p.netmd ? 'keep it on this PC' : 'store it as the disc picture') + (hasPic ? ' (replaces the current picture)' : '') }));
-  folderArtBox = folderArt ? el('input', { type: 'checkbox', checked: !hasPic, onchange: () => { if (folderArtBox.checked) artBox.checked = false; } }) : null;
+  folderArtBox = folderArt ? el('input', { type: 'checkbox', checked: lp || !hasPic, onchange: () => { if (folderArtBox.checked) artBox.checked = false; } }) : null;
   const folderArtRow = folderArt ? el('label', { className: 'meta', style: 'display:flex;gap:8px;align-items:center;cursor:pointer', title: folderArt }, folderArtBox,
-    el('span', { textContent: 'Use the album picture from the Walkman folder (' + folderArt.split(/[\\/]/).pop() + ') and ' + (p.netmd ? 'keep it on this PC' : 'store it as the disc picture') + (hasPic ? ' (replaces the current picture)' : '') })) : '';
+    el('span', { textContent: 'Use the album picture from ' + (opts.artFrom || 'the Walkman folder') + ' (' + folderArt.split(/[\\/]/).pop() + ') and ' + (p.netmd ? 'keep it on this PC' : 'store it as the disc picture') + (hasPic ? ' (replaces the current picture)' : '') })) : '';
   const detailsChanged = () => {
     const alb = albumBox.value.trim();
     if (!nameEdited) {                                                              // the disc name follows the album (and, on a standard disc, the artist) until it is typed in by hand
       const n = discNameFor(alb, artistAll.value.trim());
-      nameText.value = n; nameBox.checked = !!n && !hasName;
+      nameText.value = n; nameBox.checked = !!n && (lp || !hasName);
     }
     artRow.style.display = alb && !noArt ? '' : 'none';
   };
   albumBox.addEventListener('input', detailsChanged);
   artistAll.addEventListener('input', () => { const v = artistAll.value.trim(); if (v) rows.forEach(r => { r.artist.value = v; }); detailsChanged(); });
   detailsChanged();
-  nameBox.checked = !hasName && !!nameText.value.trim();
+  nameBox.checked = (lp || !hasName) && !!nameText.value.trim();
   const nameRow = el('div', { className: 'notice', style: 'display:grid;gap:8px' }, el('b', { textContent: 'Disc details' }),
     el('div', { className: 'sub', textContent: 'Filled in from the files when they have tags. Type here to set them for every track you add; leave a box empty to keep what each file has. Nothing is stored on the disc until you press Add.' }),
     inRow('Artist', artistAll), inRow('Album', albumBox),
@@ -8811,10 +8822,11 @@ async function startAdd(paths, meta, opts) {                                  //
       })());
     spRefresh = () => { const on = spOn(); spBody.style.display = on ? 'grid' : 'none'; spInfoLine.textContent = on ? 'The spatial copies need about ' + fmtSize(spExtra()) + ' on the disc, in addition to the tracks. The recorder ignores them.' : ''; };
     parts.push(el('div', { className: 'notice', style: 'display:grid;gap:6px' }, el('b', { textContent: 'Spatial audio' }),
-      ...(spFiles().length ? [el('div', { className: 'sub', textContent: spFiles().length + (spFiles().length === 1 ? ' file has' : ' files have') + ' more than two channels (a 5.1 / 7.1 / Atmos-style bed). The recorder plays a stereo version of each; this program can play the full spatial version in headphone surround.' })] : []),
+      ...(spFiles().length ? [el('div', { className: 'sub', textContent: hasPremade ? 'The surround versions made in Needledrop are used (' + spFiles().length + (spFiles().length === 1 ? ' track' : ' tracks') + '): they are not made again. The recorder plays your stereo tracks.' : spFiles().length + (spFiles().length === 1 ? ' file has' : ' files have') + ' more than two channels (a 5.1 / 7.1 / Atmos-style bed). The recorder plays a stereo version of each; this program can play the full spatial version in headphone surround.' })] : []),
       ...(upRow ? [upRow] : []),
       el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, keepBox, el('span', { textContent: 'Also keep the spatial version on the disc' })), spBody, helpLink('spatial')));
   }
+  if (hasPremade && p.netmd) parts.push(el('div', { className: 'notice warn', textContent: 'The surround versions are not sent to a standard disc yet: only the stereo tracks are added.' }));
   parts.push(nameRow, ...(gc ? [gc.row] : []), ...(artistRow ? [artistRow] : []), info, speedHint, longWarn, warn, fitBtn, noteEl, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   refresh();
   openFloat(...parts);
@@ -8851,6 +8863,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const spRows = rows.filter(isSp);
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
     voice.titles(rows.map(x => x.title.value), spRows.map(x => x.title.value));
+    if (spRows.every(x => spatial.info[x.f.path])) voice.ready();
     const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
     const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
@@ -8867,7 +8880,7 @@ async function startAdd(paths, meta, opts) {                                  //
       if (m.step === 'paused') { if (hold.paused) board.pause(true); return; }
       voice.stage('surround'); voice.tick('surround', m.file, m.count); voice.progress((m.file + (m.frac || 0)) / m.count); voice.step(m, !!(spatial.up && spatial.up.method === 'smart'));
       surround(m); };
-    const pr = await api().spatial_prepare(spRows.map(x => ({ path: x.f.path, layout: spatial.layouts[x.f.path] || '', title: nameOf(x), upmix: !spatial.info[x.f.path] && spatial.up ? spatial.up.mode : '', rear_db: spatial.up ? spatial.up.rear : 'auto', method: spatial.up ? spatial.up.method : 'standard' })), spatial.codec, spatial.quality);
+    const pr = await api().spatial_prepare(spRows.map(x => ({ path: x.f.path, layout: spatial.layouts[x.f.path] || '', title: nameOf(x), premade: (spatial.info[x.f.path] || {}).premade || '', upmix: !spatial.info[x.f.path] && spatial.up ? spatial.up.mode : '', rear_db: spatial.up ? spatial.up.rear : 'auto', method: spatial.up ? spatial.up.method : 'standard' })), spatial.codec, spatial.quality);
     window.onSpatialProgress = null;
     if (hold.paused && !hold.cancelled) board.pause(true);                       // it finished before it could stop: the writing still waits for Resume
     while (hold.paused && !hold.cancelled) await new Promise(done => setTimeout(done, 200));
@@ -8939,7 +8952,7 @@ async function startAdd(paths, meta, opts) {                                  //
         try {
           await load();                                                         // the app needs the new track list (a standard disc keeps the picture per disc)
           const a = await api().walkman_apply_art(current, folderArt);
-          art += a.error ? ' Album picture: ' + a.error : ' The album picture from the Walkman folder was ' + (a.where === 'pc' ? 'kept on this PC.' : 'stored on the disc.');
+          art += a.error ? ' Album picture: ' + a.error : ' The album picture was ' + (a.where === 'pc' ? 'kept on this PC.' : 'stored on the disc.');
           if (!a.error) await load();
         } catch (e) { art += ' The album picture could not be stored.'; }
       }
@@ -10084,6 +10097,24 @@ function paintIcons(rootEl) {
 }
 paintIcons();
 $('add').addEventListener('click', async () => { const r = await api().pick_files(); startAdd(r.paths); });
+// ---- lp-rip-begin
+$('riplp').addEventListener('click', async () => { const r = await api().lp_open(); if (r.error) toast(r.error, true, 6000); });
+function lpAdd(q) {                                                              // an album Needledrop has sent: the ordinary Add window, filled in
+  if (!curDisc) {
+    openFloat(el('h2', { textContent: 'An album is ready from Needledrop' }), el('div', { className: 'notice', textContent: q.artist + ' - ' + q.album + ', ' + q.tracks.length + ' tracks. Connect the recorder, put a disc in, then press Continue.' }),
+      el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), el('button', { className: 'primary', textContent: 'Continue', onclick: () => { closeSheet(); lpAdd(q); } })));
+    return;
+  }
+  const premade = {};
+  for (const t of q.tracks) if (t.surround) premade[t.path] = t.surround;
+  startAdd(q.tracks.map(t => t.path), undefined, { expanded: true, noVideo: true, folder: q.album, album: q.album, art: q.cover, artFrom: 'Needledrop', premade, lp: true });
+}
+async function lpPoll() {
+  try { const r = await api().lp_poll(!!uploading); if (r && r.request) lpAdd(r.request); } catch (e) { /* the window is closing */ }
+  setTimeout(lpPoll, 1500);
+}
+window.addEventListener('pywebviewready', async () => { try { const a = await api().lp_available(); if (a && a.ok) { $('riplp').style.display = ''; lpPoll(); } } catch (e) { /* no Rip LP */ } });
+// ---- lp-rip-end
 $('addSp').addEventListener('click', async () => {                              // stereo files that get a pseudo 5.1 / 7.1 version
   if (netmd && !(canFetchDev || canExploitDev)) { toast('On a standard MiniDisc this needs a recorder that can send audio back to the computer.', true, 6000); return; }
   if (uploading) return;

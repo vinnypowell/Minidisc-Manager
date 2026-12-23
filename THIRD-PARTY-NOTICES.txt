@@ -60,6 +60,24 @@ protobuf 7.36.2, flatbuffers 25.12.19   BSD-3-Clause, Apache-2.0 (parts of ONNX 
 numpy 2.5.3                BSD-3-Clause (and the licences of some bundled parts)   LICENSES\python\numpy.txt
 typing_extensions 4.16.0   PSF-2.0                           LICENSES\python\typing_extensions.txt
 
+Needledrop (the LP recorder behind Rip LP; its own folder, needledrop, with its own copy of ffmpeg, the Piper voices and the separation models listed above)
+Also bundled with it, each under its own licence:
+sounddevice 0.5.6           LICENSES\python\sounddevice.txt
+soundfile 0.14.0            LICENSES\python\soundfile.txt
+opencv-python-headless 5.1.0.95 LICENSES\python\opencv.txt
+zxing-cpp 3.2.2             LICENSES\python\zxing-cpp.txt
+mutagen 1.48.1              LICENSES\python\mutagen.txt
+Pillow 12.3.0               LICENSES\python\pillow.txt
+cffi 2.1.1                  LICENSES\python\cffi.txt
+cryptography 50.0.2         LICENSES\python\cryptography.txt
+matplotlib 3.11.2           LICENSES\python\matplotlib.txt
+tqdm 4.70.1                 LICENSES\python\tqdm.txt
+contourpy 1.4.0             LICENSES\python\contourpy.txt
+kiwisolver 1.5.1            LICENSES\python\kiwisolver.txt
+python-dateutil 2.9.0.post0 LICENSES\python\python-dateutil.txt
+pywin32 312                 LICENSES\python\pywin32.txt
+PortAudio (MIT, inside the sounddevice package) and libsndfile (LGPL-2.1, inside the soundfile package; licence: LICENSES\libsndfile-LGPL-2.1.txt), both unmodified.
+
 D. Not included, used or mentioned
 ----------------------------------
 Zadig (USB driver tool, GPL-3.0, libwdi LGPL) is NOT bundled. DRIVER-SETUP.html tells the user to download it from https://zadig.akeo.ie

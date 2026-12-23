@@ -104,8 +104,16 @@ class SpatialMixin:
                     raise spatial.SpatialError(info['error'])
                 fake = it.get('upmix') if it.get('upmix') in spatial.UPMIX_MODES and info.get('channels') == 2 else ''
                 src, layout, upinfo = it['path'], it.get('layout') or info['layout'], None
+                premade = it.get('premade') or ''                             # a surround file already made for this stereo track (Rip LP)
+                if premade:
+                    made = spatial.probe(premade)
+                    if 'error' in made or not made.get('spatial'):
+                        raise spatial.SpatialError(made.get('error') or 'The surround file of this track has no surround channels.')
                 self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='stereo', build=fake)
-                if fake:                                                  # pseudo surround: the recorder keeps the original stereo, the spatial copy is the upmix
+                if premade:                                               # the recorder gets the stereo track, the disc keeps the ready-made surround
+                    spatial.stereo_copy(it['path'], down)
+                    src, layout = premade, it.get('layout') or made['layout']
+                elif fake:                                                  # pseudo surround: the recorder keeps the original stereo, the spatial copy is the upmix
                     spatial.stereo_copy(it['path'], down)
                     src, layout = os.path.join(folder, '%02d-up.wav' % i), fake
                     self._sp_say(phase='prepare', file=i, count=len(items), name=os.path.basename(it['path']), step='spatial')

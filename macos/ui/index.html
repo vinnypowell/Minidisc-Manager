@@ -679,7 +679,6 @@
   .jb-cell.full.k-store::after { z-index: 2; }
   .jb-paused .jb-cell.k-store::before { animation-play-state: paused; }
   @keyframes jbsparkle { 0% { background-position: 0 0, 0 0, 0 0, 100% 0; opacity: .35; } 35% { opacity: 1; } 60%, 100% { background-position: 0 0, 0 0, 0 0, 0 0; opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { .jb-cell.k-store::before { animation: none !important; display: none; } }
   @keyframes jbspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .jb-disc, .jb-art *, .jb-step[data-s="on"] .jb-dot { animation: none !important; } }
 </style>
@@ -768,6 +767,8 @@
 <script src="lang_es_p44.js"></script>
 <script src="lang_p45.js"></script>
 <script src="lang_es_p45.js"></script>
+<script src="lang_p46.js"></script>
+<script src="lang_es_p46.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -1522,7 +1523,7 @@ function jbSurround(board, rowOf, nameOf, made) {            // making the spati
       : made && !smartRows.has(m.file) && !upped.has(m.file) ? 'place' : 'encode';          // Standard: placing the sound first, then encoding it
     if (m.step === 'spatial') upped.add(m.file);
     board.track('prep', r, m.step === 'smart' ? 0.05 + 0.85 * g : m.step === 'stereo' ? 0.02 : smartRows.has(m.file) ? 0.92 : 0.5,
-      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? (m.build ? 'starting the ' + m.build + ' build' : 'the stereo version') : 'the spatial version') + ')', picture);
+      'Track ' + (r + 1) + ': ' + nameOf(m) + ' (' + (m.step === 'smart' ? (JB_SMART_STEPS[m.detail] || 'working') + ', ' + Math.round(100 * g) + '%' : m.step === 'stereo' ? (m.build ? 'starting the ' + m.build + ' build' : 'the stereo version') : made ? 'the spatial version' : 'encoding for the disc') + ')', picture);
   };
 }
 function jbStoring(board, rowOf) {                           // the spatial files onto the disc, each read back and checked
@@ -1830,23 +1831,25 @@ const VOICE_STEPS_NAMED = {
 const VOICE_TRACKS_NAMED = { reading: '“{title}” read. {n} of {m}.', surround: '“{title}”: surround done. {n} of {m}.', encode: '“{title}” encoded. {n} of {m}.', writing: '“{title}” written. {n} of {m}.', spatial: '“{title}”: spatial audio written. {n} of {m}.' };
 function voiceJob() {                                                        // adding tracks and ripping a CD
   const card = voiceCard, current = {};
-  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null, sent = null, held = 0, clock = null, surround = false;
+  let stage = '', since = Date.now(), lastTold = 0, over = false, encoding = null, sent = null, held = 0, clock = null, surround = false, ready = false;
   const steps = {};                                                          // per track: which steps of its spatial version have been said
   voiceStop();
   let titles = [], spTitles = [];                                            // the tracks' titles: all of them, and those that get a spatial version (their own numbering)
   const titleOf = (kind, i) => ((kind === 'surround' || kind === 'spatial' ? spTitles : titles)[i] || '').trim();
-  const track = (kind, i, m, last) => { const title = titleOf(kind, i); say((title ? VOICE_TRACKS_NAMED : VOICE_TRACKS)[kind], { title, n: i + 1, m }, { min: 'track', kind: last ? undefined : 'track', card }); };      // the last of a stage is never dropped for a newer line
+  const track = (kind, i, m, last) => { const title = titleOf(kind, i); say(ready && kind === 'surround' ? (title ? '“{title}” encoded. {n} of {m}.' : 'Encoded {n} of {m}.') : (title ? VOICE_TRACKS_NAMED : VOICE_TRACKS)[kind], { title, n: i + 1, m }, { min: 'track', kind: last ? undefined : 'track', card }); };      // the last of a stage is never dropped for a newer line
   const complete = kind => { if (current[kind]) { track(kind, current[kind].i, current[kind].m, true); delete current[kind]; } };
   const end = () => { over = true; voiceNow = null; voiceAfterProgress = false; voiceMuteUntil = Date.now() + 2500; };
   const job = {
     clock(left) { clock = left; },                                            // where the time left comes from: the window on screen
     titles(all, spatial) { titles = all; spTitles = spatial || all; },
+    ready() { ready = true; },                                                // the surround files exist already: nothing is being created
     stage(name) {
       if (over || name === stage) return;
       if (name === 'surround') surround = true;
       if (stage) complete(stage);                                            // the last track of the stage before
       stage = name; since = Date.now(); lastTold = 0;
-      say(spTitles.length === 1 ? VOICE_STAGES[name].replace('versions', 'version') : VOICE_STAGES[name], null, { min: 'stages', card });
+      const line = ready && name === 'surround' ? 'Now preparing the spatial audio.' : VOICE_STAGES[name];
+      say(spTitles.length === 1 ? line.replace('versions', 'version') : line, null, { min: 'stages', card });
     },
     tick(kind, i, m) {                                                       // work on item i (from 0) of m: the one before it is finished
       if (over) return;
@@ -1873,6 +1876,8 @@ function voiceJob() {                                                        // 
       else if (m.step === 'spatial' && st.smart) key = 'encode-spatial';       // the spatial file is made after the parts are placed
       else if (m.step === 'spatial' && smart) return;                          // Smart: the steps below say it better
       if (key === 'stereo' && m.build) key = 'build';                          // a 5.1 / 7.1 build is starting: no new stereo version is made
+      if (ready && key === 'stereo') return;
+      if (ready && key === 'spatial') key = 'encode-spatial';
       if (st.said[key] || !VOICE_STEPS[key]) return;
       st.said[key] = true;
       const title = titleOf('surround', m.file);
@@ -8791,6 +8796,7 @@ async function startAdd(paths, meta, opts) {                                  //
     const spRows = rows.filter(isSp);
     spPos = rows.map((x, i) => isSp(x) ? i : -1).filter(i => i >= 0);
     voice.titles(rows.map(x => x.title.value), spRows.map(x => x.title.value));
+    if (spRows.every(x => spatial.info[x.f.path])) voice.ready();
     const made = !!spatial.up && spRows.some(x => !spatial.info[x.f.path]), all = rows.map((x, i) => i);
     const writeAs = format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [

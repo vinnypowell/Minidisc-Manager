@@ -266,6 +266,8 @@ class WalkmanMixin:
                         inside = True
                 except ValueError:                                         # another drive
                     continue
+            if real == getattr(self, '_lp_cover', None):              # or the sleeve picture of the album Needledrop has just sent
+                inside = True
             if not os.path.isfile(real) or not inside:
                 return {'error': 'That picture is no longer available.'}
             if os.path.getsize(real) > 20 * 1000 * 1000:

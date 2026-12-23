@@ -1,3 +1,8 @@
+0.73.0
+- The spoken prompts and progress wording no longer say surround is being created when the file already has it.
+- The spatial progress bar sparkles even when the Mac's animations are reduced.
+- (Rip LP, recording vinyl records, is new in this version on Windows only.)
+
 MiniDisc Manager for Mac - version 0.72.0
 ====================================================================
 
