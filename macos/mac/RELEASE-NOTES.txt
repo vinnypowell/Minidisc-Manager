@@ -1,3 +1,6 @@
+0.74.0
+- Changes in this version are to Rip LP, which is on Windows only.
+
 0.73.0
 - The spoken prompts and progress wording no longer say surround is being created when the file already has it.
 - The spatial progress bar sparkles even when the Mac's animations are reduced.

@@ -36,7 +36,7 @@ input[type=range]{padding:0;border:0;background:none}
 #log{max-height:170px;overflow:auto;margin-top:8px}
 #log div{display:flex;gap:12px;padding:3px 6px;border-top:1px solid var(--line)}
 #log span:first-child{width:42px;text-align:right}
-canvas{width:100%;height:120px;display:block;background:var(--well);border-radius:6px;cursor:pointer;touch-action:none}
+canvas{width:100%;height:136px;display:block;background:var(--well);border-radius:6px;cursor:pointer;touch-action:none}
 table{width:100%;border-collapse:collapse;margin-top:8px}
 td{padding:3px 6px;border-top:1px solid var(--line)}
 td input{width:100%}
@@ -53,6 +53,9 @@ td input{width:100%}
 #tracklist p{display:flex;gap:10px;margin:0;padding:3px 0;border-top:1px solid var(--line)}
 #tracklist p span:first-child{width:20px;text-align:right}
 #tracklist h2{margin-bottom:4px}
+#timesnote{margin-top:10px;padding:8px 12px;border:1px solid #f0a04b;border-left-width:5px;border-radius:6px}
+#tracklist input.tracktime{width:64px;padding:0 6px;text-align:right}
+#tracklist input.tracktime.bad{border-color:#e5484d}
 html,body{height:100%}
 body{display:grid;grid-template-columns:clamp(270px,24vw,360px) minmax(0,1fr);gap:12px;padding:12px;overflow:hidden}
 .card{margin:0;padding:12px}
@@ -74,7 +77,7 @@ body{display:grid;grid-template-columns:clamp(270px,24vw,360px) minmax(0,1fr);ga
 .scroll{flex:1;min-height:60px;overflow:auto}
 .scroll table{margin-top:4px}
 td{padding:2px 6px}td input,td button{padding:3px 8px}
-canvas{height:clamp(90px,17vh,190px);flex:none}
+canvas{height:clamp(106px,19vh,206px);flex:none}
 #wave{height:clamp(110px,26vh,260px)}
 #log{flex:1;min-height:0;max-height:none}
 .tab.on{border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -177,6 +180,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
 <select id="theme" title="Change the look of the app"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option><option value="midnight">Midnight</option><option value="orange">Orange</option><option value="forest">Forest</option><option value="sepia">Sepia</option></select>
 <button id="opencrate" title="Flick through your saved albums">💿 Record crate</button>
 <button id="openmusic">Music folder</button>
+<button id="openraw" title="See the raw recordings and remove the ones you no longer need">🗑 Recordings</button>
 <button id="opensettings">⚙ Settings</button>
 <button id="openhelp">? Help</button>
 </header>
@@ -204,6 +208,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
     </div>
   </div>
   <div id="results"></div>
+  <div id="timesnote" role="status" hidden></div>
   <div id="tracklist"></div>
 </div>
 
@@ -308,15 +313,15 @@ dialog h3{font-size:14px;margin:12px 0 4px}
   <header><h2>Help</h2><button data-close>Close</button></header>
   <section>
     <h3>Recording</h3>
-    <div>Type the artist and the album (or the single's title), choose the record's size if you like, and press <b>Look up</b>, or press <b>Scan barcode</b>: photograph the barcode with your linked phone, or hold it up to a webcam. Press <b>Ready to record</b>, then lower the needle. Recording starts by itself and stops at the run-out or when you lift the needle. Flip the record and lower the needle again for the next side.</div>
+    <div>Type the artist and the album (or the single's title), choose the record's size if you like, and press <b>Look up</b>, or press <b>Scan barcode</b>: photograph the barcode with your linked phone, or hold it up to a webcam. Press <b>Ready to record</b>, then lower the needle. Recording starts by itself and stops at the run-out or when you lift the needle. Flip the record and lower the needle again for the next side. If no track times are found, you can type them into the track list before recording.</div>
     <h3>Checking the tracks</h3>
-    <div>Click the waveform to listen. Drag a line to move it, double-click to add a split, right-click a line to remove it. Songs that run into each other with no silence need a split added by hand.</div>
+    <div>Click the waveform to listen, or type a time in <b>Go to</b> (minutes:seconds, as on the scale under the waveform). Drag a line to move it, double-click to add a split, right-click a line to remove it. Songs that run into each other with no silence need a split added by hand.</div>
     <h3>Discogs and Wikipedia</h3>
     <div>After a look-up, <b>Links</b> under the album details opens its Discogs and Wikipedia pages in a small window. If no page is clearly this album, the link searches for it instead.</div>
     <h3>Recorded albums</h3>
-    <div><b>Open album</b> brings back an album recorded earlier, with its waveforms, splits and names. Raw recordings are always kept.</div>
+    <div><b>Open album</b> brings back an album recorded earlier, with its waveforms, splits and names. Raw recordings are kept until you remove them yourself: <b>🗑 Recordings</b> at the top moves the ones you tick to the Recycle Bin.</div>
     <h3>Saving</h3>
-    <div><b>Turntables.</b> The Sony PS-HX500 records through Sony's own driver (Sony Turntable Driver), including DSD. <b>Other USB turntables, and a turntable on the line or microphone input, are EXPERIMENTAL</b>: pick it under <b>Turntable</b>; only the qualities it can record are offered, and DSD is not. Press <b>Stop</b> yourself if a side does not stop. Recordings are always kept. To report a problem, send the turntable's make and model with the file %LOCALAPPDATA%\Needledrop\app.log. Windows' Stereo Mix and virtual cables are not offered: this records records.</div>
+    <div><b>Turntables.</b> The Sony PS-HX500 records through Sony's own driver (Sony Turntable Driver), including DSD. <b>Other USB turntables, and a turntable on the line or microphone input, are EXPERIMENTAL</b>: pick it under <b>Turntable</b>; only the qualities it can record are offered, and DSD is not. Press <b>Stop</b> yourself if a side does not stop. To report a problem, send the turntable's make and model with the file %LOCALAPPDATA%\Needledrop\app.log. Windows' Stereo Mix and virtual cables are not offered: this records records.</div>
     <div><b>Save Tracks (PC &amp; MD)</b> and <b>Send to MD</b> appear while MiniDisc Manager is open (its <b>Rip LP</b> button opens Needledrop): the tracks, with any surround copies, go to its Add window. Needledrop then closes, so that you can carry on there. <b>Save Tracks (PC)</b> writes FLAC, WAV or MP3 (DSD recordings become DSF), with names and sleeve. <b>Raise</b> makes the saved tracks louder without clipping, either by one amount for the whole album or each side by its own; the recording itself is not changed. With a 16-bit <b>Quality</b> chosen, tracks are saved as 16-bit, including sides already recorded at a higher quality. <b>Also make 5.1 / 7.1</b> adds surround copies, which take a minute or two per song.</div>
     <h3>Record crate</h3>
     <div><b>Record crate</b> shows every saved album as a sleeve. Flick through with the mouse wheel, arrow keys or by dragging, pull one out, click the sleeve to turn it over (and again to turn it back), and play a side or the whole album. The crate has its own window, which you can resize; closing it stops the record.</div>
@@ -336,6 +341,14 @@ dialog h3{font-size:14px;margin:12px 0 4px}
 <dialog id="albumsbox">
   <header><h2>Open a recorded album</h2><button data-close>Close</button></header>
   <section><div id="albumlist"></div></section>
+</dialog>
+<dialog id="rawbox">
+  <header><h2>Raw recordings</h2><button data-close>Close</button></header>
+  <section>
+    <div class="dim">Tick the ones you no longer need. They go to the Recycle Bin, so you can restore them until you empty it. Tracks already saved in your music folder are not touched.</div>
+    <div id="rawlist"></div>
+    <div class="row"><span id="rawtotal" class="grow dim"></span><button id="rawremove" disabled>Move to Recycle Bin</button></div>
+  </section>
 </dialog>
 <audio id="audio" preload="none"></audio>
 
@@ -475,12 +488,52 @@ function drawLinks(box){
 // the looked-up track list, so you can see what is expected on each side
 function drawList(){
   const box=$("tracklist");box.textContent="";
-  let n=1;
-  for(const side of S.album.sides){
+  let n=1, before=0;                       // tracks listed ahead of this side
+  const recorded=tracksBefore(S.sides.length);
+  let wanted=0, listed=0;                  // times that can still be typed in, of all the tracks
+  S.album.sides.forEach((side,i)=>{
     const column=el("div",null,el("h2",{textContent:S.album.flat?"Tracks (sides not listed)":"Side "+side.name}));
-    for(const t of side.tracks)column.append(el("p",null,el("span",{className:"dim",textContent:n}),dot(n++-1),el("span",{className:"grow",textContent:t.title}),el("span",{className:"dim",textContent:t.length?clock(t.length):""})));
+    let asked=false;
+    side.tracks.forEach((t,k)=>{
+      // a missing time can be typed in until that part of the record has been recorded
+      const open=!CRATEWIN&&(!t.length||t.typed)&&(S.album.flat?before+k>=recorded:i>=S.sides.length);
+      asked=asked||(open&&!t.length);
+      listed++;if(open&&!t.length)wanted++;
+      const time=open?timeBox(t,i,k):el("span",{className:"dim",textContent:t.length?clock(t.length):""});
+      column.append(el("p",null,el("span",{className:"dim",textContent:n}),dot(n++-1),el("span",{className:"grow",textContent:t.title}),time));
+    });
+    before+=side.tracks.length;
+    if(asked)column.append(el("div",{className:"dim",textContent:"Type the missing times from the sleeve (such as 3:45). They predict the breaks once every track"+(S.album.flat?"":" on the side")+" has one."}));
     box.append(column);
-  }
+  });
+  const note=$("timesnote");
+  note.hidden=CRATEWIN||!wanted;
+  note.textContent=S.seeking?"Looking for the missing track times…"
+    :(wanted===listed?"Track times were not found for this album.":wanted===1?"One track time was not found.":wanted+" track times were not found.")+
+     " You can type "+(wanted===1?"it":"them")+" in below, from the sleeve or label, before you start recording. Recording works without "+(wanted===1?"it":"them")+" too.";
+}
+
+// "3:45", "3.45" or "345" are 3 minutes 45; empty is no time; anything else is null
+function readTime(text){
+  text=text.trim();
+  if(!text)return 0;
+  const m=text.match(/^(\d{1,2})[:.]?([0-5]\d)$/);
+  return m?Number(m[1])*60+Number(m[2]):null;
+}
+function timeBox(t,side,track){
+  const input=el("input",{value:t.length?clock(t.length):"",placeholder:"m:ss",className:"tracktime",title:"Track time, from the sleeve or label"});
+  input.setAttribute("aria-label","Time of "+t.title);
+  input.onchange=async()=>{
+    const seconds=readTime(input.value);
+    input.classList.toggle("bad",seconds===null);
+    if(seconds===null)return;
+    input.value=seconds?clock(seconds):"";
+    // no redraw here: it would take the cursor from the next box. The poll redraws once typing is done.
+    await api("length",{side,track,seconds});
+    t.length=seconds||null;t.typed=!!seconds;
+  };
+  input.onkeydown=e=>{if(e.key==="Enter")input.blur()};
+  return input;
 }
 
 let tab=0, sideCount=0;
@@ -503,7 +556,7 @@ function drawSides(){
     S.sides.forEach((side,i)=>{
       const canvas=el("canvas",{title:"Click to listen. Drag a line to move it. Double-click to split. Right-click a line to remove it."});
       side.first=tracksBefore(i);side.canvas=canvas;
-      waves.push({side,canvas,label:el("div",{className:"dim",textContent:label(i),style:"margin:6px 0 2px"})});
+      waves.push({side,canvas,label:el("div",{className:"dim",textContent:label(i),style:"margin:6px 0 2px"}),jump:jumpBox(side)});
       const edges=[side.start,...side.cuts,side.end];
       const head=el("td",{colSpan:4,className:"dim",textContent:label(i)});head.style.paddingTop="8px";
       table.append(el("tr",null,head));
@@ -520,7 +573,7 @@ function drawSides(){
     const music=S.sides.reduce((t,x)=>t+x.end-x.start,0);
     box.append(el("div",{className:"card"},
       el("div",{className:"row"},tabs(),el("span",{className:"dim",textContent:clock(music)+" of music"}),stopIt),
-      el("div",{className:"scroll"},...waves.flatMap(w=>[w.label,w.canvas]),table)));
+      el("div",{className:"scroll"},...waves.flatMap(w=>[el("div",{className:"row"},w.label,w.jump),w.canvas]),table)));
     for(const w of waves){wire(w.canvas,w.side);paint(w.canvas,w.side)}      // once they are on the page and have a size
     return;
   }
@@ -543,7 +596,8 @@ function drawSides(){
     box.append(el("div",{className:"card"},
       el("div",{className:"row"},
         el("div",{className:"row grow"},tabs(),
-          el("span",{className:"dim",textContent:clock(side.seconds)+(side.dsd?" · DSD":"")})),
+          el("span",{className:"dim",textContent:clock(side.seconds)+(side.dsd?" · DSD":"")}),
+          jumpBox(side)),
         button("Stop playback",stopAll),
         button("Find tracks again",async()=>{await api("redetect",{id:side.id});load()}),
         button("↑",async()=>{await api("move",{id:side.id,step:-1});load()}),
@@ -573,18 +627,50 @@ function lane(g,values,w,top,height,x0,count,colour,max){
   }
 }
 
+// the time scale along the bottom of a waveform: a labelled mark every so often, small ones between
+const rulerHeight=()=>16*devicePixelRatio;
+function ruler(g,w,h,span){
+  const d=devicePixelRatio, top=h-rulerHeight(), room=55*d;
+  const step=[5,10,15,30,60,120,300,600].find(s=>s/span*w>=room)||1200;
+  const small=step/(step===15||step===30?3:step===120?4:5);
+  g.fillStyle=css("--line");g.fillRect(0,top,w,d);
+  g.font=11*d+"px Segoe UI";g.fillStyle="#9a93a6";
+  for(let n=0;n*small<=span;n++){
+    const s=n*small, at=s/span*w, major=Math.abs(s/step-Math.round(s/step))<1e-6;
+    g.fillRect(at,top,d,(major?6:3)*d);
+    if(major&&at+g.measureText(clock(s)).width+3*d<=w)g.fillText(clock(s),at+3*d,h-2*d);
+  }
+}
+// "3:54" (or 3.54, or plain seconds) as seconds; null if it is not a time
+function parseTime(text){
+  const m=/^\s*(?:(\d+)\s*[:.]\s*([0-5]?\d)|(\d+))\s*$/.exec(text);
+  return m?(m[3]!==undefined?+m[3]:60*+m[1]+ +m[2]):null;
+}
+function jumpBox(side){
+  const input=el("input",{placeholder:"m:ss",title:"A time on this side: press Enter or Go to play from there"});
+  input.style.cssText="width:70px;flex:none";
+  const go=()=>{
+    const t=parseTime(input.value);
+    if(t===null||t>=side.seconds){alert("Type a time on this side as minutes:seconds, before "+clock(side.seconds)+".");return}
+    preview=null;listen(side,t,null);
+  };
+  input.onkeydown=e=>{if(e.key==="Enter")go()};
+  return el("span",{style:"display:inline-flex;gap:6px;align-items:center"},el("span",{className:"dim",textContent:"Go to"}),input,el("button",{textContent:"Go",onclick:go}));
+}
+
 function paint(c,side){
   const w=c.width=c.clientWidth*devicePixelRatio, h=c.height=c.clientHeight*devicePixelRatio, g=c.getContext("2d");
   const x=s=>s/side.seconds*w;
   const colour=i=>{const t=i/w*side.seconds;
     return t>=side.start&&t<=side.end?trackColour(side.first+side.cuts.filter(c=>c<=t).length):"#4a4553"};
-  const max=scaleOf(side.left,side.right);
-  lane(g,side.left,w,0,h/2,0,w,colour,max);lane(g,side.right,w,h/2,h/2,0,w,colour,max);
-  g.fillStyle=css("--line");g.fillRect(0,h/2,w,1);
+  const max=scaleOf(side.left,side.right), tall=h-rulerHeight();
+  lane(g,side.left,w,0,tall/2,0,w,colour,max);lane(g,side.right,w,tall/2,tall/2,0,w,colour,max);
+  g.fillStyle=css("--line");g.fillRect(0,tall/2,w,1);
+  ruler(g,w,h,side.seconds);
   g.font=12*devicePixelRatio+"px Segoe UI";
   [side.start,...side.cuts,side.end].forEach((s,i,a)=>{
     g.fillStyle=i===0?"#5bb974":i===a.length-1?"#e5484d":"#f0a04b";
-    g.fillRect(x(s)-devicePixelRatio,0,2*devicePixelRatio,h);
+    g.fillRect(x(s)-devicePixelRatio,0,2*devicePixelRatio,tall);
     if(i<a.length-1){
       const colour=g.fillStyle;g.fillStyle=css("--bg");g.fillRect(x(s)+3,2,18*devicePixelRatio,15*devicePixelRatio);
       g.fillStyle=colour;g.fillText(String(side.first+i+1),x(s)+6,14*devicePixelRatio);
@@ -675,17 +761,18 @@ function drawWave(){
   const seconds=take.left.length/20, span=Math.max(info.span||0,seconds,info.span?0:240), x=s=>s/span*w;
   const colour=i=>{const t=i/w*span;
     return info.start&&t>=info.start?trackColour(take.first+info.breaks.filter(b=>b<=t).length):"#4a4553"};
-  const max=scaleOf(take.left,take.right);
-  lane(g,take.left,w,0,h/2,0,Math.max(1,x(seconds)),colour,max);
-  lane(g,take.right,w,h/2,h/2,0,Math.max(1,x(seconds)),colour,max);
-  g.fillStyle=css("--line");g.fillRect(0,h/2,w,1);
+  const max=scaleOf(take.left,take.right), tall=h-rulerHeight();
+  lane(g,take.left,w,0,tall/2,0,Math.max(1,x(seconds)),colour,max);
+  lane(g,take.right,w,tall/2,tall/2,0,Math.max(1,x(seconds)),colour,max);
+  g.fillStyle=css("--line");g.fillRect(0,tall/2,w,1);
+  ruler(g,w,h,span);
   g.font=12*devicePixelRatio+"px Segoe UI";
-  g.fillStyle="#9a93a6";g.fillText("L",4,13*devicePixelRatio);g.fillText("R",4,h/2+13*devicePixelRatio);
-  info.breaks.forEach((s,i)=>{g.fillStyle="#f0a04b";g.fillRect(x(s),0,2*devicePixelRatio,h);g.fillStyle=css("--bg");g.fillRect(x(s)+3,2,15*devicePixelRatio,15*devicePixelRatio);g.fillStyle="#f0a04b";g.fillText(String(i+2),x(s)+6,14*devicePixelRatio)});
+  g.fillStyle="#9a93a6";g.fillText("L",4,13*devicePixelRatio);g.fillText("R",4,tall/2+13*devicePixelRatio);
+  info.breaks.forEach((s,i)=>{g.fillStyle="#f0a04b";g.fillRect(x(s),0,2*devicePixelRatio,tall);g.fillStyle=css("--bg");g.fillRect(x(s)+3,2,15*devicePixelRatio,15*devicePixelRatio);g.fillStyle="#f0a04b";g.fillText(String(i+2),x(s)+6,14*devicePixelRatio)});
   g.fillStyle="#7a7286";
   info.expected.forEach((s,i)=>{
-    for(let y=0;y<h;y+=10*devicePixelRatio)g.fillRect(x(s),y,devicePixelRatio,5*devicePixelRatio);
-    g.fillText(String(info.breaks.length+i+2)+"?",x(s)+4,h-5);
+    for(let y=0;y<tall;y+=10*devicePixelRatio)g.fillRect(x(s),y,devicePixelRatio,5*devicePixelRatio);
+    g.fillText(String(info.breaks.length+i+2)+"?",x(s)+4,tall-5);
   });
   g.fillStyle=css("--text");g.fillRect(x(seconds),0,devicePixelRatio,h);
 }
@@ -809,6 +896,7 @@ async function poll(){
     $("tomd").hidden=!s.mdm||CRATEWIN;$("tomd").disabled=state!=="idle"||busy||!S||!S.sides.length;
     $("new").disabled=state!=="idle";
     $("openalbum").disabled=state!=="idle";
+    $("openraw").disabled=state!=="idle"||busy;
     go.disabled=false;
     showJob(s.job);
     if(s.sent&&s.player)sent=s.sent;            // what a speaker plays, whichever window sent it
@@ -956,6 +1044,37 @@ $("openalbum").onclick=async()=>{
   }
   $("albumsbox").show();
 };
+// raw recordings: nothing is ticked for you, and each one is named before it goes
+const size=b=>b>=1e9?(b/1e9).toFixed(1)+" GB":Math.max(1,Math.round(b/1e6))+" MB";
+async function drawRaw(){
+  const list=$("rawlist"), found=await api("recordings"), ticked=new Map();
+  list.textContent=found.length?"":"There are no recordings.";
+  const total=()=>{
+    const all=[...ticked.values()], bytes=all.reduce((n,r)=>n+r.bytes,0);
+    $("rawremove").disabled=!all.length;
+    $("rawtotal").textContent=all.length?all.length+" ticked, "+size(bytes):found.length?found.length+" recordings, "+size(found.reduce((n,r)=>n+r.bytes,0))+" in all":"";
+  };
+  for(const r of found){
+    const tick=el("input",{type:"checkbox"});
+    r.label=(r.album?r.album+", side "+r.side:"Not part of any album")+" · "+(r.seconds===null?"unfinished":clock(r.seconds))+" · "+r.date;
+    tick.onchange=()=>{tick.checked?ticked.set(r.id,r):ticked.delete(r.id);total()};
+    list.append(el("label",{className:"row",style:"flex-wrap:nowrap"},tick,
+      el("span",{className:"grow"},el("b",{textContent:r.album?r.album+", side "+r.side:"Not part of any album"}),
+        el("div",{className:"dim",textContent:(r.seconds===null?"unfinished":clock(r.seconds))+" · recorded "+r.date+" · "+size(r.bytes)+
+          (r.open?" · open now":"")+(r.saved?" · tracks saved":" · tracks NOT saved")}))));
+  }
+  total();
+  $("rawremove").onclick=async()=>{
+    const all=[...ticked.values()], unsaved=all.filter(r=>!r.saved).length;
+    if(!confirm("Move "+(all.length===1?"this recording":"these "+all.length+" recordings")+" to the Recycle Bin?\n\n"+all.map(r=>r.label).join("\n")+
+      (unsaved?"\n\n"+(unsaved===1?"One has":unsaved+" have")+" no saved tracks: emptying the Recycle Bin would lose that music.":"")))return;
+    $("rawremove").disabled=true;
+    stopAll();clearView();
+    try{await api("remove_recordings",{ids:all.map(r=>r.id)})}
+    finally{sideCount=0;await load();await drawRaw()}
+  };
+}
+$("openraw").onclick=async()=>{await drawRaw();$("rawbox").show()};
 $("new").onclick=async()=>{
   if(!confirm("Start a new album?\n\nThis one is kept: Open album brings it back."))return;
   clearView();

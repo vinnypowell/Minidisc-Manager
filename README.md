@@ -2,7 +2,15 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.73.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.74.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.74.0: better Rip LP
+
+- **No track times?** If the album look-up finds none, you are told, and you can type them in from the sleeve before recording, so the track breaks can still be predicted.
+- **Clear out old recordings:** a new **Recordings** button lists every raw recording with its album and size. The ones you tick go to the Recycle Bin, so they can be restored. Saved tracks are not touched.
+- A time scale under each recorded side, with a **Go to** box.
+
+These are in Needledrop, so they are for Windows.
 
 ## New in 0.73.0: Rip LP (vinyl to MiniDisc)
 
@@ -10,7 +18,7 @@ Press **Rip LP…** (Windows only) to record a vinyl record with Needledrop, whi
 
 - The needle drop starts the recording and the run-out groove stops it; tracks are split for you and the album is looked up, by name or by a photo of the barcode.
 - **Save Tracks (PC)** saves FLAC, WAV or MP3, with optional 5.1 / 7.1 copies. **Save Tracks (PC & MD)** also sends the album to MiniDisc Manager, with its disc name, cover and surround copies ready to write.
-- The **Sony PS-HX500** (with the Sony Turntable Driver) is supported, including DSD. **Other USB turntables, and line or microphone inputs, are experimental**: I have none to test with. If yours misbehaves, please report its make and model and attach `%LOCALAPPDATA%\Needledrop\app.log`. Recordings are always kept.
+- The **Sony PS-HX500** (with the Sony Turntable Driver) is supported, including DSD. **Other USB turntables, and line or microphone inputs, are experimental**: I have none to test with. If yours misbehaves, please report its make and model and attach `%LOCALAPPDATA%\Needledrop\app.log`.
 
 Also fixed: spoken prompts and progress wording no longer say surround is being created when the file already has it, and the spatial progress bar sparkles even with Windows animations off.
 

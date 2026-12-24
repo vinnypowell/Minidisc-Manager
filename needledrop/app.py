@@ -44,6 +44,19 @@ def music_folder():
     return Path(buf.value or Path.home() / "Music") / "Needledrop"
 
 
+def to_recycle_bin(path):
+    """Move a folder to the Recycle Bin. Windows asks first if it is too big to go there."""
+    class Operation(ctypes.Structure):
+        _fields_ = [("hwnd", ctypes.c_void_p), ("func", ctypes.c_uint), ("source", ctypes.c_void_p),
+                    ("target", ctypes.c_void_p), ("flags", ctypes.c_ushort), ("aborted", ctypes.c_int),
+                    ("mappings", ctypes.c_void_p), ("title", ctypes.c_wchar_p)]
+    source = ctypes.create_unicode_buffer(str(Path(path).resolve()) + "\0")       # the list ends with two nulls
+    # delete, undoable, no "are you sure" (the window has asked), but do warn before destroying anything for good
+    op = Operation(func=3, source=ctypes.addressof(source), flags=0x40 | 0x10 | 0x4000)
+    if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) or op.aborted or Path(path).exists():
+        raise RuntimeError("A recording could not be moved to the Recycle Bin. It has been left where it is.")
+
+
 class App:
     DEFAULTS = {"format": "pcm96", "input": "auto", "kind": "flac", "auto_stop": 30, "min_gap": 1.2,
                 "folder": "", "auto_next": True, "surround": "", "level": "", "theme": "dark",
@@ -72,6 +85,7 @@ class App:
         self.voice = voice.Voice(DATA)
         self.webcam = barcode.Webcam()
         self.scanned = set()                 # photos already looked at
+        self.seeking = None                  # the listing whose track times are being fetched
         self.tracking = None                 # (side id, track lengths, gap) -> live tracker
         self.track_lock = threading.Lock()
         self.recorder = engine.Recorder(DATA / "captures", self._side_done, self._capture)
@@ -154,24 +168,97 @@ class App:
         sides = self.state["sides"]
         if not sides:
             return
-        entry = DATA / "albums" / sides[0]
+        entry, binned = DATA / "albums" / sides[0], {}
+        for folder, data in self._entries():
+            if set(sides) & {*data["sides"], *data.get("binned", {})}:
+                entry, binned = folder, data.get("binned", {})
+                break
         entry.mkdir(parents=True, exist_ok=True)
-        (entry / "album.json").write_text(json.dumps({"album": self.state["album"], "sides": sides}), "utf-8")
+        (entry / "album.json").write_text(
+            json.dumps({"album": self.state["album"], "sides": sides, "binned": binned}), "utf-8")
         if self.cover_path().exists():
             shutil.copyfile(self.cover_path(), entry / "cover.img")
         else:
             (entry / "cover.img").unlink(missing_ok=True)
 
-    def _filed(self):
-        """(folder, album, sides) for every filed album whose recordings are all still there."""
+    def _entries(self):
         for entry in sorted((DATA / "albums").glob("*"), reverse=True):
             try:
                 data = json.loads((entry / "album.json").read_text("utf-8"))
-                sides = data["sides"]
-                if sides and all((DATA / "captures" / s / "meta.json").exists() for s in sides):
-                    yield entry, data["album"], sides
+                data["sides"], data["album"]
             except (OSError, ValueError, KeyError):
                 continue
+            yield entry, data
+
+    def _filed(self):
+        """(folder, album, sides) for every filed album with recordings still there."""
+        there = lambda s: (DATA / "captures" / s / "meta.json").exists()
+        for entry, data in self._entries():
+            sides = [s for s in data["sides"] if there(s)]
+            for sid, at in sorted(data.get("binned", {}).items(), key=lambda x: x[1]):
+                if there(sid) and sid not in sides:          # restored from the Recycle Bin
+                    sides.insert(at, sid)
+            if sides:
+                yield entry, data["album"], sides
+
+    # ---- the raw recordings on disk, and clearing out the ones no longer wanted
+    def _saved_tracks(self, album):
+        root = Path(self.state["settings"]["folder"] or music_folder())
+        root = root / export.safe(album.get("artist", "").strip() or "Unknown artist") \
+                    / export.safe(album.get("title", "").strip() or "Unknown album")
+        return player.version_dir(root, "Stereo").is_dir() and bool(player.track_files(player.version_dir(root, "Stereo")))
+
+    def api_recordings(self):
+        with self.lock:
+            self._file_album()
+            owner = {}
+            for album, sides in [(self.state["album"], self.state["sides"]), *((a, s) for _, a, s in self._filed())]:
+                for number, sid in enumerate(sides):
+                    owner.setdefault(sid, (album, number))
+            busy_with = self.recorder.side.id if self.recorder.status()["state"] == "recording" else ""
+            out = []
+            for folder in sorted((DATA / "captures").glob("*"), reverse=True):
+                if not folder.is_dir() or folder.name == busy_with:
+                    continue
+                try:
+                    seconds = engine.Side.load(DATA / "captures", folder.name).seconds
+                except (OSError, ValueError, KeyError):
+                    seconds = None                            # cut off before it was finished
+                album, number = owner.get(folder.name, ({}, 0))
+                day, clock = folder.name[:8], folder.name[9:15]
+                named = f'{album.get("artist") or "Unknown artist"} \u2013 {album.get("title") or "Unknown album"}'
+                out.append({"id": folder.name, "album": named if folder.name in owner else "",
+                            "side": chr(65 + number) if folder.name in owner else "",
+                            "open": folder.name in self.state["sides"],
+                            "saved": folder.name in owner and self._saved_tracks(album),
+                            "date": f"{day[6:8]}/{day[4:6]}/{day[:4]} {clock[:2]}:{clock[2:4]}", "seconds": seconds,
+                            "bytes": sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())})
+            return out
+
+    def api_remove_recordings(self, ids):
+        self._idle_only()
+        if self.recorder.status()["state"] != "idle":
+            raise RuntimeError("Stop recording first.")
+        with self.lock:
+            self._file_album()
+            there = {f.name for f in (DATA / "captures").glob("*") if f.is_dir()}
+            chosen = [sid for sid in ids if sid in there]              # only names that are really recordings
+            gone = []
+            try:
+                for sid in chosen:
+                    to_recycle_bin(DATA / "captures" / sid)
+                    gone.append(sid)
+            finally:                                                    # whatever did go is taken off its albums
+                for entry, data in list(self._entries()):
+                    binned = data.get("binned", {})
+                    for sid in [s for s in data["sides"] if s in gone]:
+                        binned[sid] = data["sides"].index(sid)
+                    if any(s in gone for s in data["sides"]):
+                        data.update(sides=[s for s in data["sides"] if s not in gone], binned=binned)
+                        (entry / "album.json").write_text(json.dumps(data), "utf-8")
+                self.state["sides"] = [s for s in self.state["sides"] if s not in gone]
+                self._save()
+            return len(gone)
 
     def api_albums(self):
         with self.lock:
@@ -285,6 +372,7 @@ class App:
             settings["folder"] = settings["folder"] or str(music_folder())
             return {"settings": settings, "album": self.state["album"], "sides": sides,
                     "cover": self.cover_path().exists(), "version": self.version,
+                    "seeking": bool(self.seeking) and self.seeking == self.state["album"]["release"],
                     "saved": self._saved_as(sum(len(s["cuts"]) + 1 for s in sides))}
 
     def api_level(self):
@@ -459,10 +547,19 @@ class App:
         except (OSError, ValueError) as e:
             logging.info("track lengths not fetched: %s", e)
             return
+        finally:
+            with self.lock:
+                if self.seeking == info["id"]:
+                    self.seeking = None
+                    self.version += 1        # so the window looks again, found or not
         with self.lock:
             album = self.state["album"]
             if album["release"] != info["id"] or not any(t["length"] for s in info["sides"] for t in s["tracks"]):
                 return
+            for old, new in zip(album["sides"], info["sides"]):       # times typed while these were being fetched stay
+                for had, got in zip(old["tracks"], new["tracks"]):
+                    if had.get("typed"):
+                        got.update(length=had["length"], typed=True)
             album["sides"] = info["sides"]
             for i, sid in enumerate(self.state["sides"]):
                 if sid in before and not self.busy():
@@ -489,9 +586,11 @@ class App:
                 self.cover_path().unlink(missing_ok=True)
             for i, sid in enumerate(self.state["sides"]):
                 self._apply(self.side(sid), i)
+            seek = id.startswith("d:") and any(t["length"] is None for s in info["sides"] for t in s["tracks"])
+            self.seeking = info["id"] if seek else None
             self._save()
             before = {sid: self._splits(self.side(sid)) for sid in self.state["sides"]}
-        if id.startswith("d:") and any(t["length"] is None for s in info["sides"] for t in s["tracks"]):
+        if seek:
             threading.Thread(target=self._lengths, args=(json.loads(json.dumps(info)), before), daemon=True).start()
 
     def api_links(self):
@@ -608,6 +707,19 @@ class App:
     def api_album(self, artist, title, year):
         with self.lock:
             self.state["album"].update(artist=artist, title=title, year=year)
+            self._save()
+
+    def api_length(self, side, track, seconds):
+        """A track time typed from the sleeve where the look-up had none. 0 takes it away again."""
+        with self.lock:
+            album = self.state["album"]
+            item = album["sides"][int(side)]["tracks"][int(track)]
+            if item["length"] and not item.get("typed"):
+                raise RuntimeError("That track already has a listed time.")
+            seconds = float(seconds)
+            if not 0 <= seconds <= 3600:
+                raise RuntimeError("Give a time of up to an hour.")
+            item.update(length=seconds or None, typed=bool(seconds))
             self._save()
 
     def api_edit(self, id, start, end, cuts, names):
