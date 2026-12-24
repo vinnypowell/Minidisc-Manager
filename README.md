@@ -12,6 +12,8 @@ Version 0.74.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LI
 
 These are in Needledrop, so they are for Windows.
 
+Needledrop is also available on its own, without MiniDisc Manager: https://github.com/vinnypowell/needledrop
+
 ## New in 0.73.0: Rip LP (vinyl to MiniDisc)
 
 Press **Rip LP…** (Windows only) to record a vinyl record with Needledrop, which now comes with the program:
