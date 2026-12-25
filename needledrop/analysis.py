@@ -84,11 +84,12 @@ def silences(env, start, end, min_gap=1.2, resumed=False):
                 c = max(s, e - FPS // 2)
                 found[c] = found.get(c, False) or long
     cuts = []
-    for c in sorted(found):
+    # the long silences are placed first: a brief dip in a fade-out must not push out the real gap just after it
+    for c in sorted(found, key=lambda c: (not found[c], c)):
         apart = MIN_TRACK if found[c] else 3 * MIN_TRACK       # a brief dip must be well clear
-        if c >= apart and (resumed or body.size - c >= apart) and (not cuts or c - cuts[-1] >= apart):
+        if c >= apart and (resumed or body.size - c >= apart) and all(abs(c - other) >= apart for other in cuts):
             cuts.append(c)
-    return [start + c for c in cuts]
+    return [start + c for c in sorted(cuts)]
 
 
 def lengths_fit(durations, seconds):

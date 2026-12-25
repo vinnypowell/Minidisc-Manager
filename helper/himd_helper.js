@@ -360,6 +360,7 @@ const TRACKLIST = '/TRACKS.CSV';           // the track list (a spreadsheet file
 const LABEL = '/LABEL.JPG';              // the printed-sticker label picture (JPEG), written when the user presses "Save to disc" in Disc labelling
 const JCARD = '/JCARD.PDF';              // the printable J-card page (PDF), written when the user presses "Save to disc" in Disc J-Cards
 const GROUPART = '/GROUPART.JSN';          // the pictures of the groups (JSON text), written when the user presses "Save group pictures to the disc"
+const GENRE = '/GENRE.JSN';              // the genre of the disc (JSON text)
 const WIKI = '/WIKI.JSN';                // the albums' Wikipedia links (JSON text)
 const LYRICS = '/LYRICS.TXT';              // the lyrics of the tracks (JSON text), written when the user presses "Save lyrics to disc"
 
@@ -595,6 +596,18 @@ const commands = {
         return putRootFile(GROUPART, data, 'group pictures', { simulate, backupDir });
     },
 
+    // WRITES A FILE TO THE DISC (unless simulate): stores the JSON `file` as /GENRE.JSN, replacing the earlier one.
+    async genre_set({ file, simulate = false, backupDir = null }) {
+        const data = fs.readFileSync(file);
+        if (data.length < 10 || data.length > 20000) throw new Error('The genre file has an unexpected size.');
+        return putRootFile(GENRE, data, 'genre', { simulate, backupDir });
+    },
+
+    // WRITES TO THE DISC (unless simulate): removes /GENRE.JSN.
+    async genre_remove({ simulate = false, backupDir = null }) {
+        return removeRootFile(GENRE, { simulate, backupDir });
+    },
+
     // WRITES TO THE DISC (unless simulate): removes /GROUPART.JSN.
     async groupart_remove({ simulate = false, backupDir = null }) {
         return removeRootFile(GROUPART, { simulate, backupDir });
@@ -702,7 +715,7 @@ const commands = {
     // disc has tracks (a rehearsal may be run on any disc), so a wrong or changed disc cannot lose anything.
     async leftover_remove({ name, simulate = false, backupDir = null }) {
         name = String(name || '').toUpperCase();
-        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV|WIKI\.JSN)$/.test(name)) throw new Error('That is not one of the program’s files.');
+        if (!/^(SP[0-9A-Z]{1,6}\.HMS|SPATIAL\.JSN|COVER\.JPG|LABEL\.JPG|GROUPART\.JSN|JCARD\.PDF|LYRICS\.TXT|TRACKS\.CSV|WIKI\.JSN|GENRE\.JSN)$/.test(name)) throw new Error('That is not one of the program’s files.');
         return removeRootFile('/' + name, { simulate, backupDir, onlyIfEmpty: !simulate });
     },
 

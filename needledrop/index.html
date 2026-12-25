@@ -218,7 +218,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
   <div class="row">
     <button id="go" class="primary">Ready to record</button>
     <button id="now" hidden>Start now</button>
-    <div class="grow"><div id="msg">Press “Ready to record”, then lower the needle.</div><div class="dim" id="time"></div></div>
+    <div class="grow"><div id="msg">Press “Ready to record”, then lower the needle.</div><div class="dim" id="time"></div><div class="dim" id="provnote" hidden style="color:var(--accent)">Track splits are provisional: they are adjusted when the whole side has finished.</div></div>
     <label class="dim">Turntable <select id="input" style="max-width:260px"></select></label>
     <label class="dim">Quality <select id="format">
       <option value="pcm44_16">44.1 kHz / 16-bit</option><option value="pcm48_16">48 kHz / 16-bit</option>
@@ -257,6 +257,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
     <span style="display:flex;gap:10px;margin-left:auto">
     <button id="export" class="primary">Save Tracks (PC)</button>
     <button id="again" class="primary" hidden>Save again (PC)…</button>
+    <button id="mdonly" class="primary" hidden title="Straight to the disc: nothing is kept in your music folder (the recordings are kept)">Save Tracks (MD)</button>
     <button id="tomd" class="primary" hidden>Save Tracks (PC &amp; MD)</button>
     </span>
   </div>
@@ -289,6 +290,8 @@ dialog h3{font-size:14px;margin:12px 0 4px}
     <div class="row"><span id="folder2" class="grow dim"></span><button id="browse">Change folder</button></div>
     <h3>Album look-up</h3>
     <div id="dgstate" class="dim"></div>
+    <div class="row"><input id="dgtoken" type="password" class="grow" placeholder="Paste your Discogs access token" autocomplete="off" spellcheck="false"><button id="dgsave">Save</button><button id="dgremove">Remove</button></div>
+    <div class="row"><span class="grow dim">A token is free with a Discogs account: press Get a token, then “Generate new token” and paste it here. MiniDisc Manager uses the same one.</span><button id="dgpage">Get a token</button></div>
     <h3>Raw recordings</h3>
     <div class="row"><span id="storage" class="grow dim"></span></div>
   </section>
@@ -313,21 +316,21 @@ dialog h3{font-size:14px;margin:12px 0 4px}
   <header><h2>Help</h2><button data-close>Close</button></header>
   <section>
     <h3>Recording</h3>
-    <div>Type the artist and the album (or the single's title), choose the record's size if you like, and press <b>Look up</b>, or press <b>Scan barcode</b>: photograph the barcode with your linked phone, or hold it up to a webcam. Press <b>Ready to record</b>, then lower the needle. Recording starts by itself and stops at the run-out or when you lift the needle. Flip the record and lower the needle again for the next side. If no track times are found, you can type them into the track list before recording.</div>
+    <div>Type the artist and the album (or the single's title), choose the record's size if you like, and press <b>Look up</b>, or press <b>Scan barcode</b>: photograph the barcode with your linked phone, or hold it up to a webcam. Press <b>Ready to record</b>, then lower the needle. Recording starts by itself and stops at the run-out or when you lift the needle. Flip the record and lower the needle again for the next side. The track splits shown while a side plays are provisional: they are adjusted when the side has finished. A listing that does not say which side each track is on is shared out as Side A, Side B and so on as you record. If no track times are found, you can type them into the track list before recording.</div>
     <h3>Checking the tracks</h3>
-    <div>Click the waveform to listen, or type a time in <b>Go to</b> (minutes:seconds, as on the scale under the waveform). Drag a line to move it, double-click to add a split, right-click a line to remove it. Songs that run into each other with no silence need a split added by hand.</div>
+    <div>Click the waveform to listen, or type a time in <b>Go to</b> (minutes:seconds, as on the scale under the waveform). Drag a line to move it, double-click to add a split, right-click a line to remove it. Songs that run into each other with no silence need a split added by hand. To place a split exactly, zoom in with <b>+</b> or the mouse wheel; <b>◀ ▶</b> (or Shift and the wheel) move along, and <b>Whole side</b> goes back.</div>
     <h3>Discogs and Wikipedia</h3>
     <div>After a look-up, <b>Links</b> under the album details opens its Discogs and Wikipedia pages in a small window. If no page is clearly this album, the link searches for it instead.</div>
     <h3>Recorded albums</h3>
     <div><b>Open album</b> brings back an album recorded earlier, with its waveforms, splits and names. Raw recordings are kept until you remove them yourself: <b>🗑 Recordings</b> at the top moves the ones you tick to the Recycle Bin.</div>
     <h3>Saving</h3>
     <div><b>Turntables.</b> The Sony PS-HX500 records through Sony's own driver (Sony Turntable Driver), including DSD. <b>Other USB turntables, and a turntable on the line or microphone input, are EXPERIMENTAL</b>: pick it under <b>Turntable</b>; only the qualities it can record are offered, and DSD is not. Press <b>Stop</b> yourself if a side does not stop. To report a problem, send the turntable's make and model with the file %LOCALAPPDATA%\Needledrop\app.log. Windows' Stereo Mix and virtual cables are not offered: this records records.</div>
-    <div><b>Save Tracks (PC &amp; MD)</b> and <b>Send to MD</b> appear while MiniDisc Manager is open (its <b>Rip LP</b> button opens Needledrop): the tracks, with any surround copies, go to its Add window. Needledrop then closes, so that you can carry on there. <b>Save Tracks (PC)</b> writes FLAC, WAV or MP3 (DSD recordings become DSF), with names and sleeve. <b>Raise</b> makes the saved tracks louder without clipping, either by one amount for the whole album or each side by its own; the recording itself is not changed. With a 16-bit <b>Quality</b> chosen, tracks are saved as 16-bit, including sides already recorded at a higher quality. <b>Also make 5.1 / 7.1</b> adds surround copies, which take a minute or two per song.</div>
+    <div><b>Save Tracks (MD)</b>, <b>Save Tracks (PC &amp; MD)</b> and <b>Send to MD</b> appear while MiniDisc Manager is open (its <b>Rip LP</b> button opens Needledrop): the tracks, with any surround copies, go to its Add window, with the sleeve and the album’s Discogs and Wikipedia links. Once any spoken prompt has finished, Needledrop closes, so that you can carry on there. <b>Save Tracks (MD)</b> keeps nothing in your music folder: its files are temporary and are removed once they are on the disc (your recordings are kept). <b>Save Tracks (PC)</b> writes FLAC, WAV or MP3 (DSD recordings become DSF), with names and sleeve. <b>Raise</b> makes the saved tracks louder without clipping, either by one amount for the whole album or each side by its own; the recording itself is not changed. With a 16-bit <b>Quality</b> chosen, tracks are saved as 16-bit, including sides already recorded at a higher quality. <b>Also make 5.1 / 7.1</b> adds surround copies, which take a minute or two per song.</div>
     <h3>Record crate</h3>
     <div><b>Record crate</b> shows every saved album as a sleeve. Flick through with the mouse wheel, arrow keys or by dragging, pull one out, click the sleeve to turn it over (and again to turn it back), and play a side or the whole album. The crate has its own window, which you can resize; closing it stops the record.</div>
     <h3>Playing</h3>
     <div>The <b>🔊</b> button at the top plays anything you have saved, on this PC, a Sonos room or a Google TV. Windows may ask to allow Needledrop on your network the first time: choose Allow. Surround needs a TV or a Sonos soundbar.</div>
-    <div class="dim">Needledrop 1.0</div>
+    <div class="dim">Needledrop 1.1.0</div>
   </section>
 </dialog>
 <dialog id="board">
@@ -488,21 +491,34 @@ function drawLinks(box){
 // the looked-up track list, so you can see what is expected on each side
 function drawList(){
   const box=$("tracklist");box.textContent="";
-  let n=1, before=0;                       // tracks listed ahead of this side
+  let n=1;
   const recorded=tracksBefore(S.sides.length);
   let wanted=0, listed=0;                  // times that can still be typed in, of all the tracks
-  S.album.sides.forEach((side,i)=>{
-    const column=el("div",null,el("h2",{textContent:S.album.flat?"Tracks (sides not listed)":"Side "+side.name}));
+  // a listing without sides is shown as Side A, Side B... as each is recorded, then what is still to come
+  let columns=S.album.sides.map((side,i)=>({title:"Side "+side.name,i,first:0,tracks:side.tracks}));
+  if(S.album.flat&&S.album.sides.length){
+    const all=S.album.sides[0].tracks;
+    let first=0;
+    columns=[];
+    S.sides.forEach((side,i)=>{
+      const count=Math.min(side.cuts.length+1,all.length-first);
+      if(count>0)columns.push({title:"Side "+String.fromCharCode(65+i),i:0,first,tracks:all.slice(first,first+count)});
+      first+=Math.max(0,count);
+    });
+    if(first<all.length)columns.push({title:first?"Still to record":"Tracks (sides not listed)",i:0,first,tracks:all.slice(first)});
+  }
+  columns.forEach(({title,i,first,tracks})=>{
+    const column=el("div",null,el("h2",{textContent:title}));
     let asked=false;
-    side.tracks.forEach((t,k)=>{
+    tracks.forEach((t,at)=>{
+      const k=first+at;
       // a missing time can be typed in until that part of the record has been recorded
-      const open=!CRATEWIN&&(!t.length||t.typed)&&(S.album.flat?before+k>=recorded:i>=S.sides.length);
+      const open=!CRATEWIN&&(!t.length||t.typed)&&(S.album.flat?k>=recorded:i>=S.sides.length);
       asked=asked||(open&&!t.length);
       listed++;if(open&&!t.length)wanted++;
       const time=open?timeBox(t,i,k):el("span",{className:"dim",textContent:t.length?clock(t.length):""});
       column.append(el("p",null,el("span",{className:"dim",textContent:n}),dot(n++-1),el("span",{className:"grow",textContent:t.title}),time));
     });
-    before+=side.tracks.length;
     if(asked)column.append(el("div",{className:"dim",textContent:"Type the missing times from the sleeve (such as 3:45). They predict the breaks once every track"+(S.album.flat?"":" on the side")+" has one."}));
     box.append(column);
   });
@@ -556,7 +572,7 @@ function drawSides(){
     S.sides.forEach((side,i)=>{
       const canvas=el("canvas",{title:"Click to listen. Drag a line to move it. Double-click to split. Right-click a line to remove it."});
       side.first=tracksBefore(i);side.canvas=canvas;
-      waves.push({side,canvas,label:el("div",{className:"dim",textContent:label(i),style:"margin:6px 0 2px"}),jump:jumpBox(side)});
+      waves.push({side,canvas,label:el("div",{className:"dim",textContent:label(i),style:"margin:6px 0 2px"}),jump:el("span",{style:"display:inline-flex;gap:12px;flex-wrap:wrap"},jumpBox(side),zoomButtons(side))});
       const edges=[side.start,...side.cuts,side.end];
       const head=el("td",{colSpan:4,className:"dim",textContent:label(i)});head.style.paddingTop="8px";
       table.append(el("tr",null,head));
@@ -597,7 +613,7 @@ function drawSides(){
       el("div",{className:"row"},
         el("div",{className:"row grow"},tabs(),
           el("span",{className:"dim",textContent:clock(side.seconds)+(side.dsd?" · DSD":"")}),
-          jumpBox(side)),
+          jumpBox(side),zoomButtons(side)),
         button("Stop playback",stopAll),
         button("Find tracks again",async()=>{await api("redetect",{id:side.id});load()}),
         button("↑",async()=>{await api("move",{id:side.id,step:-1});load()}),
@@ -629,14 +645,14 @@ function lane(g,values,w,top,height,x0,count,colour,max){
 
 // the time scale along the bottom of a waveform: a labelled mark every so often, small ones between
 const rulerHeight=()=>16*devicePixelRatio;
-function ruler(g,w,h,span){
+function ruler(g,w,h,span,from=0){
   const d=devicePixelRatio, top=h-rulerHeight(), room=55*d;
-  const step=[5,10,15,30,60,120,300,600].find(s=>s/span*w>=room)||1200;
-  const small=step/(step===15||step===30?3:step===120?4:5);
+  const step=[1,2,5,10,15,30,60,120,300,600].find(s=>s/span*w>=room)||1200;
+  const small=step/(step===15||step===30?3:step===120?4:step===2?2:5);
   g.fillStyle=css("--line");g.fillRect(0,top,w,d);
   g.font=11*d+"px Segoe UI";g.fillStyle="#9a93a6";
-  for(let n=0;n*small<=span;n++){
-    const s=n*small, at=s/span*w, major=Math.abs(s/step-Math.round(s/step))<1e-6;
+  for(let n=Math.ceil(from/small);n*small<=from+span;n++){
+    const s=n*small, at=(s-from)/span*w, major=Math.abs(s/step-Math.round(s/step))<1e-6;
     g.fillRect(at,top,d,(major?6:3)*d);
     if(major&&at+g.measureText(clock(s)).width+3*d<=w)g.fillText(clock(s),at+3*d,h-2*d);
   }
@@ -658,15 +674,39 @@ function jumpBox(side){
   return el("span",{style:"display:inline-flex;gap:6px;align-items:center"},el("span",{className:"dim",textContent:"Go to"}),input,el("button",{textContent:"Go",onclick:go}));
 }
 
+// what part of each side is on screen: {from, span} in seconds; no entry means the whole side
+const views={};
+const viewOf=side=>views[side.id]||{from:0,span:side.seconds};
+// zoom by a factor about a time on the side (which stays where it is on screen), or slide by a share of what is shown
+function zoomSide(side,factor,about,slide){
+  const v=viewOf(side), span=Math.min(side.seconds,Math.max(Math.min(8,side.seconds),v.span*factor));
+  const mid=about===undefined?v.from+v.span/2:about, share=(mid-v.from)/v.span;
+  const from=Math.min(side.seconds-span,Math.max(0,mid-share*span+(slide||0)*span));
+  if(span>=side.seconds-0.01)delete views[side.id];else views[side.id]={from,span};
+  if(side.canvas)paint(side.canvas,side);
+}
+function zoomButtons(side){
+  const b=(text,title,fn)=>el("button",{textContent:text,title,onclick:fn});
+  const centre=()=>{const v=viewOf(side), at=remote&&remote.side===side.id?remote.at:playing===side.id?position():null;
+    return at!==null&&at>=v.from&&at<=v.from+v.span?at:undefined};
+  return el("span",{style:"display:inline-flex;gap:4px;align-items:center"},el("span",{className:"dim",textContent:"Zoom"}),
+    b("−","Zoom out",()=>zoomSide(side,2,centre())),b("+","Zoom in (or use the mouse wheel on the waveform)",()=>zoomSide(side,0.5,centre())),
+    b("◀","Move earlier (or Shift and the mouse wheel)",()=>zoomSide(side,1,undefined,-0.5)),b("▶","Move later",()=>zoomSide(side,1,undefined,0.5)),
+    b("Whole side","Show the whole side again",()=>{delete views[side.id];if(side.canvas)paint(side.canvas,side)}));
+}
+
 function paint(c,side){
   const w=c.width=c.clientWidth*devicePixelRatio, h=c.height=c.clientHeight*devicePixelRatio, g=c.getContext("2d");
-  const x=s=>s/side.seconds*w;
-  const colour=i=>{const t=i/w*side.seconds;
+  const {from,span}=viewOf(side);
+  const x=s=>(s-from)/span*w;
+  const colour=i=>{const t=from+i/w*span;
     return t>=side.start&&t<=side.end?trackColour(side.first+side.cuts.filter(c=>c<=t).length):"#4a4553"};
-  const max=scaleOf(side.left,side.right), tall=h-rulerHeight();
-  lane(g,side.left,w,0,tall/2,0,w,colour,max);lane(g,side.right,w,tall/2,tall/2,0,w,colour,max);
+  // the loudest level is worked out once for a side, not on every repaint while it plays
+  const max=side.max||(side.max=scaleOf(side.left,side.right)), tall=h-rulerHeight();
+  const all=w*side.seconds/span, off=-from/side.seconds*all;
+  lane(g,side.left,w,0,tall/2,off,all,colour,max);lane(g,side.right,w,tall/2,tall/2,off,all,colour,max);
   g.fillStyle=css("--line");g.fillRect(0,tall/2,w,1);
-  ruler(g,w,h,side.seconds);
+  ruler(g,w,h,span,from);
   g.font=12*devicePixelRatio+"px Segoe UI";
   [side.start,...side.cuts,side.end].forEach((s,i,a)=>{
     g.fillStyle=i===0?"#5bb974":i===a.length-1?"#e5484d":"#f0a04b";
@@ -682,10 +722,10 @@ function paint(c,side){
 
 function wire(c,side){
   let drag=null, moved=false;
-  const at=e=>Math.min(side.seconds,Math.max(0,(e.clientX-c.getBoundingClientRect().left)/c.clientWidth*side.seconds));
+  const at=e=>{const v=viewOf(side);return Math.min(side.seconds,Math.max(0,v.from+(e.clientX-c.getBoundingClientRect().left)/c.clientWidth*v.span))};
   const near=e=>{
     const t=at(e), edges=[side.start,...side.cuts,side.end];
-    let best=null,d=6*side.seconds/c.clientWidth;
+    let best=null,d=6*viewOf(side).span/c.clientWidth;
     edges.forEach((s,i)=>{if(Math.abs(s-t)<d){d=Math.abs(s-t);best=i}});
     return best;
   };
@@ -702,6 +742,13 @@ function wire(c,side){
     const d=drag;drag=null;
     if(d!==null&&moved){save(side);return}
     listen(side,d===null?at(e):Math.max(0,[side.start,...side.cuts,side.end][d]-3),null);
+  };
+  c.onwheel=e=>{
+    const zoomed=!!views[side.id];
+    if(!zoomed&&(e.shiftKey||e.deltaY>0))return;                 // nothing to move or zoom out of: the page scrolls
+    e.preventDefault();
+    if(e.shiftKey)zoomSide(side,1,undefined,Math.sign(e.deltaY||e.deltaX)*0.2);
+    else zoomSide(side,e.deltaY<0?0.8:1.25,at(e));
   };
   c.ondblclick=e=>{
     const t=at(e);
@@ -878,10 +925,11 @@ function showJob(j){
   else if(j&&jobWas!==false){
     const open=el("button",{textContent:"Open folder"});open.onclick=()=>api("open",{folder:j.folder});
     $("done").textContent=j.error||("Saved "+j.count+" tracks"+(j.surround?" and their "+j.surround+" copies":"")+" to "+j.folder+(j.md?". Sent to MiniDisc Manager.":""));
-    $("done").append("  ",open);
+    if(j.temporary&&!j.error)$("done").textContent="Sent "+j.count+" tracks to MiniDisc Manager.";
+    else $("done").append("  ",open);
   }
   jobWas=j?!j.done:null;
-  for(const id of ["export","again","tomd","new","openalbum","go"])if(busy)$(id).disabled=true;
+  for(const id of ["export","again","tomd","mdonly","new","openalbum","go"])if(busy)$(id).disabled=true;
 }
 async function poll(){
   try{
@@ -890,9 +938,11 @@ async function poll(){
     go.textContent=state==="idle"?"Ready to record":state==="waiting"?"Cancel":"Stop";
     go.className=state==="recording"?"rec":"primary";
     $("now").hidden=state!=="waiting";
+    $("provnote").hidden=state!=="recording";
     $("format").disabled=$("input").disabled=state!=="idle";
     $("export").disabled=$("again").disabled=state!=="idle"||busy;
     // only while MiniDisc Manager is running to take the album
+    $("mdonly").hidden=!s.mdm||CRATEWIN||!!(S&&S.saved);$("mdonly").disabled=state!=="idle"||busy||!S||!S.sides.length;
     $("tomd").hidden=!s.mdm||CRATEWIN;$("tomd").disabled=state!=="idle"||busy||!S||!S.sides.length;
     $("new").disabled=state!=="idle";
     $("openalbum").disabled=state!=="idle";
@@ -902,7 +952,7 @@ async function poll(){
     if(s.sent&&s.player)sent=s.sent;            // what a speaker plays, whichever window sent it
     if(s.message)$("msg").textContent=s.message;
     $("time").textContent=state==="recording"?clock(s.seconds)+(s.clipped?"  ·  level clipped":""):"";
-    if(state!=="idle"){meter("L",s.left);meter("R",s.right)}showLive(s);showPlayer(pc?pcStatus():s.player);if(!CRATEWIN)announce(s);
+    if(state!=="idle"){meter("L",s.left);meter("R",s.right)}showLive(s);showPlayer(pc?pcStatus():s.player);if(!CRATEWIN){announce(s);if(s.job&&!s.job.done)toTell=!!s.job.md;else if(toTell&&s.job){toTell=false;tellSpoken()}}
     const rec=state==="recording", was=$("work").classList.contains("recording");
     $("work").classList.toggle("recording",rec);
     if(was&&!rec&&S)drawSides();             // the waveforms were out of sight: draw them again
@@ -1015,9 +1065,10 @@ $("search").onclick=()=>search();
 for(const k of ["artist","title"])$(k).onkeydown=e=>{if(e.key==="Enter"){e.target.blur();search()}};
 $("export").onclick=()=>{$("export").disabled=$("again").disabled=true;jobWas=true;api("export")};
 $("tomd").onclick=async()=>{
-  if(S.saved){await api("send_md");$("done").textContent="Sent to MiniDisc Manager.";return}
+  if(S.saved){await api("send_md");$("done").textContent="Sent to MiniDisc Manager.";tellSpoken();return}
   $("export").disabled=$("tomd").disabled=true;jobWas=true;api("export",{md:true});
 };
+$("mdonly").onclick=()=>{$("export").disabled=$("tomd").disabled=$("mdonly").disabled=true;jobWas=true;api("export",{only:true})};
 $("again").onclick=()=>{
   const chosen=id=>$(id).selectedOptions[0].textContent;
   if(confirm("Save this album again?\n\n"+[chosen("kind"),$("level").disabled?"Level as recorded":chosen("level"),chosen("surround")].join("\n")+
@@ -1096,7 +1147,8 @@ $("openhelp").onclick=()=>$("help").show();
 $("openmusic").onclick=()=>api("open",{folder:S.settings.folder});
 async function drawInfo(){
   const i=await api("info");
-  $("dgstate").textContent=i.discogs?"Discogs: using the token saved by MiniDisc Manager.":"Discogs: not linked (link it in MiniDisc Manager). MusicBrainz is still searched.";
+  $("dgstate").textContent=i.discogs?"Discogs: linked with the token saved on this PC.":"Discogs: not linked. MusicBrainz is still searched.";
+  $("dgremove").hidden=!i.discogs;
   $("storage").textContent="Using "+i.all_gb.toFixed(1)+" GB. Needledrop always keeps them.";
 }
 $("opensettings").onclick=async()=>{
@@ -1110,6 +1162,20 @@ $("opensettings").onclick=async()=>{
     $("voice").value=S.settings.voice||"en_GB-jenny_dioco-medium";
   }
 };
+async function setDiscogs(text){
+  $("dgsave").disabled=$("dgremove").disabled=true;
+  if(text)$("dgstate").textContent="Checking the token with Discogs…";
+  try{
+    const r=await api("discogs_token",{text});
+    $("dgtoken").value="";await drawInfo();
+    if(r.user)$("dgstate").textContent="Discogs: linked as "+r.user+".";
+  }catch(e){await drawInfo()}
+  $("dgsave").disabled=$("dgremove").disabled=false;
+}
+$("dgsave").onclick=()=>{const t=$("dgtoken").value.trim();if(t)setDiscogs(t)};
+$("dgtoken").onkeydown=e=>{if(e.key==="Enter")$("dgsave").click()};
+$("dgremove").onclick=()=>{if(confirm("Remove the Discogs token from this PC? MiniDisc Manager uses the same one."))setDiscogs("")};
+$("dgpage").onclick=()=>api("discogs_page");
 $("voicetest").onclick=()=>say("Ready. Lower the needle when you like.",true);
 
 // ---- spoken prompts: one at a time, never over a recording being listened to
@@ -1151,6 +1217,9 @@ function doze(){
   clearTimeout(rest);
   rest=setTimeout(()=>{if(hiss&&!waiting){hiss.stop();hiss=null}},2000);
 }
+// after a hand-over to MiniDisc Manager the window waits for the last spoken line before it closes
+let toTell=false;
+function tellSpoken(){speech.then(()=>api("spoken",{},true)).catch(()=>{})}
 function say(text,urgent,still){             // still(): is a line that had to wait still worth saying?
   if(!S||!S.settings.voice_on)return;
   if(urgent){spoken++}

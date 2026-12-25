@@ -1,4 +1,4 @@
-"""Discogs look-up, using the access token already saved by MiniDisc Manager on this PC.
+"""Discogs look-up, using the user's own access token, kept in the file MiniDisc Manager uses too.
 
 Discogs lists vinyl pressings with their A and B sides. Track lengths are often missing there.
 """
@@ -12,20 +12,48 @@ API = "https://api.discogs.com/"
 AGENT = "Needledrop/1.0 (vinyl recording app)"
 
 
+def _token_file():
+    return os.path.join(os.environ.get("LOCALAPPDATA", ""), "MiniDiscManager", "discogs-token.txt")
+
+
 def token():
-    path = os.path.join(os.environ.get("LOCALAPPDATA", ""), "MiniDiscManager", "discogs-token.txt")
     try:
-        with open(path, encoding="ascii") as f:
+        with open(_token_file(), encoding="ascii") as f:
             text = f.read(200).strip()
     except (OSError, ValueError):
         return ""
     return text if re.fullmatch(r"[A-Za-z0-9]{20,100}", text) else ""
 
 
-def _get(url):
+def set_token(text):
+    """Checks a token with Discogs and keeps it on this PC ("" removes it). Returns the Discogs user name."""
+    text = str(text or "").strip()
+    if not text:
+        try:
+            os.remove(_token_file())
+        except FileNotFoundError:
+            pass
+        return ""
+    if not re.fullmatch(r"[A-Za-z0-9]{20,100}", text):
+        raise RuntimeError("That does not look like a Discogs access token. It is one long string of letters and "
+                           "numbers, with no spaces.")
+    try:
+        name = str(json.loads(_get(API + "oauth/identity", text)).get("username") or "")[:60]
+    except (OSError, ValueError):
+        name = ""
+    if not name:
+        raise RuntimeError("Discogs did not accept that token, or could not be reached. Check it and the internet "
+                           "connection.")
+    os.makedirs(os.path.dirname(_token_file()), exist_ok=True)
+    with open(_token_file(), "w", encoding="ascii") as f:
+        f.write(text)
+    return name
+
+
+def _get(url, key=""):
     headers = {"User-Agent": AGENT}
     if url.startswith(API):              # the token goes to Discogs' API and nowhere else
-        headers["Authorization"] = "Discogs token=" + token()
+        headers["Authorization"] = "Discogs token=" + (key or token())
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=25) as r:
         return r.read(8_000_000)
 

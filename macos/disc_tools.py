@@ -328,7 +328,7 @@ class DiscToolsMixin:
     _leftovers = ()
     _LEFTOVER_NAMES = {'COVER.JPG': 'the disc picture', 'LABEL.JPG': 'the disc label', 'GROUPART.JSN': 'group pictures', 'JCARD.PDF': 'the J-card',
                        'LYRICS.TXT': 'lyrics', 'TRACKS.CSV': 'the track list',
-                       'WIKI.JSN': 'Wikipedia links'}
+                       'WIKI.JSN': 'Wikipedia links', 'GENRE.JSN': 'the genre'}
 
     def _leftovers_find(self, fs):
         """For a Hi-MD disc with no tracks: {'bytes', 'files'} of this program's files still on it, or None. A picture or label on its own is not

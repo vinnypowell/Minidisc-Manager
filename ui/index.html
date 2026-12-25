@@ -194,6 +194,9 @@
                 display: flex; align-items: center; gap: 10px;
                 font-size: 16px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase;
                 background: linear-gradient(90deg, var(--accent), var(--accent-2) 220px); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .genre-badge { display: inline-flex; align-items: center; gap: 5px; margin-left: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; color: #fff; background: hsl(var(--gh, 200) 55% 40%); }
+  button.genre-badge { border: 0; cursor: pointer; }
+  .genre-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
   .card-title::before { content: ''; flex: none; width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(180deg, var(--accent), var(--accent-2)); }
   /* collapsible cards: only the title is left when folded */
   .fold-title { cursor: pointer; user-select: none; }
@@ -772,6 +775,8 @@
 <script src="lang_es_p45.js"></script>
 <script src="lang_p46.js"></script>
 <script src="lang_es_p46.js"></script>
+<script src="lang_p47.js"></script>
+<script src="lang_es_p47.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -869,6 +874,7 @@
         <div class="disc-info">
           <h1 id="discTitle">-</h1>
           <div class="sub" id="discSub">-</div>
+          <div class="genre-row" id="genreRow" style="display:none"><label for="genreSel">Genre</label><select id="genreSel"></select><a href="#" class="help-link" data-help="genre">ⓘ How it works…</a></div>
           <div class="sub" id="discLookup" style="display:none" role="status"></div>
           <div id="groupLegend" class="sub" style="display:none;flex-wrap:wrap;gap:4px 14px;font-size:12px" aria-label="Groups on the disc"></div>
           <div id="colourBy" title="Colour the disc picture by track, or by the format each track was recorded in"></div>
@@ -2147,6 +2153,7 @@ async function loadDisc(noSync) {
   $('discSub').textContent = (nGroups ? nGroups + (nGroups === 1 ? ' group · ' : ' groups · ') : '') + d.tracks.length + ' tracks · ' + len(d.seconds) + ' of audio' + (netmd ? ' · standard MiniDisc' : '') + (netmd && d.spData && d.spData.hidden ? ' · spatial audio in a silent data track (' + len(d.spData.seconds) + ' LP2)' : '');
   const amount = n => netmd ? len(Math.round(n / d.perSecond)) + ' SP' : mb(n);       // a standard disc is measured in minutes of SP
   drawTimeLeft(d, netmd);
+  genreDraw(d.genre);
   $('used').textContent = amount(used); $('free').textContent = amount(d.free); $('total').textContent = amount(d.total);
   $('useSum').textContent = amount(used) + ' of ' + amount(d.total) + ' used';       // still readable when the list is folded
   const sp = $('sizeSplit'), vals = $('sizeVals'), ex = d.extras || {};          // Hi-MD: audio, lyrics, picture and track list sizes, with the track count
@@ -4263,7 +4270,7 @@ function drawDisc(d) {
     const dot = document.createElement('span');
     dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:' + gColour[n];
     const secs = ts.reduce((s, t) => s + (t.seconds || 0), 0);
-    item.append(dot, (ts[0].groupTitle || 'untitled group') + ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(secs) + ')'); legend.append(item);
+    item.append(dot, (ts[0].groupTitle || 'untitled group') + ' (' + ts.length + (ts.length === 1 ? ' track, ' : ' tracks, ') + len(secs) + ')' + (groupGenre(ts[0].groupTitle) ? ' \u266B ' + groupGenre(ts[0].groupTitle) : '')); legend.append(item);
   });
   legend.style.display = gOrder.length ? 'flex' : 'none';
   if (d.netmd && d.spData && d.spData.hidden) {                                // the silent data tracks that hold the songs' surround get one block of their own
@@ -5363,7 +5370,7 @@ const helpText = () => ({
     ['Spatial audio (surround files)', 'If a file you add has more than two channels (5.1, 7.1 or an Atmos-style bed such as 7.1.4), the Add window shows a Spatial audio box. Leave “Also keep the spatial version on the disc” ticked to store the surround version next to the stereo track on a Hi-MD disc: Compact (Opus) is small and quick, Lossless (WavPack) keeps every channel exactly but is large and slow to write. The recorder plays the stereo track; this program plays the spatial one in headphone surround or sends it as 5.1 or Dolby Atmos to a Google TV with a soundbar. Not available on a standard disc. See the Spatial audio help for details.'],
     ['Video files (MKV)', 'If you add an MKV or M2TS video file (a concert, an album video or any other file with the music in its sound track), the program looks inside it and opens a window where you choose the audio stream (the best surround one is chosen for you), tick “One track per chapter” to cut it at its chapter marks, and press “Look up track names” to fill in the names from the online release when the album has as many tracks as the file has chapters. Then it takes that audio out, one lossless file per track, and opens the normal Add window with them: a surround stream (5.1 / 7.1) is also kept as the spatial copy on a Hi-MD disc. The video file is never changed. “Add it as it is” skips all this and adds the first audio stream as one track.'],
     ['Video files: progress and the extracted audio', 'The progress bar follows the whole length of the file, and closing the program stops the extraction. Audio left in the Temp folder is cleared at the next extraction, unless you tick Keep for it under “PC Cleanup”.'],
-    ...($('riplp') && $('riplp').style.display !== 'none' ? [['Rip LP (vinyl)', ['Records a vinyl record with Needledrop, which opens in its own window (Windows only).', '• Press “Rip LP…”, record each side, check the track splits and the album, then press “Save Tracks (PC & MD)”.', '• Needledrop then closes and the Add window opens here, with the disc name and album picture already ticked.', '• The Sony PS-HX500 (with the Sony Turntable Driver) is supported. Other USB turntables, and line or microphone inputs, are EXPERIMENTAL.']]] : []),  // lp-help
+    ...($('riplp') && $('riplp').style.display !== 'none' ? [['Rip LP (vinyl)', ['Records a vinyl record with Needledrop, which opens in its own window (Windows only).', '• Press “Rip LP…”, record each side, check the track splits and the album, then press “Save Tracks (PC & MD)”, or “Save Tracks (MD)” to keep nothing in your music folder.', '• Needledrop then closes and the Add window opens here, with the disc name and album picture already ticked.', '• On a Hi-MD disc, when the tracks go into a new group, the sleeve becomes the group’s picture too.', '• Needledrop’s own Discogs and Wikipedia links for the album come across with it.', '• The Sony PS-HX500 (with the Sony Turntable Driver) is supported. Other USB turntables, and line or microphone inputs, are EXPERIMENTAL.']]] : []),  // lp-help
     ['Rip CD', [
       "Copies an audio CD from this PC’s drive onto the disc.",
       "• Put the CD in the drive and press “Rip CD…”.",
@@ -5656,6 +5663,16 @@ const helpText = () => ({
       '• Lyrics are the property of their writers; use them for your own listening.',
     ]],
   ]],
+  genre: ['Genres', [
+    ['Disc genre', [
+      'Give a disc a genre in Disc Information. It shows as a badge beside the Disc Information title whenever that disc is loaded.',
+      '• Choose from the list, or pick “Add your own…” and type one. To take one of your own out of the list, select it and choose “Remove … from my list”.',
+      '• “None” takes the genre away.',
+      '• On a Hi-MD disc the genre is also stored on the disc (GENRE.JSN), so another computer shows it. The recorder ignores the file and no titles are changed.',
+      '• A standard disc cannot hold it, so it is kept on this computer. The disc is recognised by its track lengths and then by its title.',
+    ]],
+    ['Group genre', 'On a Hi-MD disc each group can have its own genre: press “♫ Genre” in the group’s heading in the track list, then choose one or type your own. A group needs a name first. The genre follows the group when you rename it here.'],
+  ]],
   groups: ['Groups', [
     ['What a group is', [
       'A group is a named run of tracks that sit next to each other on the disc, for example one album on a disc that holds several. The recorder can then play one group on its own, skip from group to group, and shuffle within a group. Tracks in no group show as “Group --” on the recorder.',
@@ -5669,6 +5686,7 @@ const helpText = () => ({
       '• If a ticked track already belongs to a group, that whole group must be ticked too; it is folded into the new group. A group cannot be cut in half.',
       '• The name starts as the tracks’ shared album, if they have one. A group can be given no name.',
       '• To rename a group later, double-click its name in the Group column.',
+      '• Each group can have its own genre (“♫ Genre” in its heading), and its own picture.',
     ]],
     ['Playing groups', [
       'Every group header has a “▶ Play group” button. It plays the group from its first track and stays inside it: when the last track ends, playback stops, as on the recorder.',
@@ -8722,11 +8740,11 @@ async function startAdd(paths, meta, opts) {                                  //
   const albumBox = el('input', { value: albumOf || '', maxLength: 120, placeholder: 'Album (empty: each file keeps its own)', style: wide });
   const hasName = !!(curDisc && curDisc.title);
   const nameText = el('input', { value: discNameFor(albumOf, oneArtist) || '', maxLength: 120, placeholder: hasName ? 'Disc name (now “' + curDisc.title + '”)' : 'Disc name', style: wide });
+  const lp = !!(opts && opts.lp);                          // Rip LP: the disc takes the LP's name and picture without being asked
   const nameBox = el('input', { type: 'checkbox', checked: (lp || !hasName) && !!nameText.value, style: 'width:auto' });
   let nameEdited = false;
   nameText.addEventListener('input', () => { nameEdited = true; nameBox.checked = !!nameText.value.trim(); });
   const hasPic = !!(curDisc && (curDisc.cover || curDisc.pcCover));
-  const lp = !!(opts && opts.lp);                          // Rip LP: the disc takes the LP's name and picture without being asked
   const noArt = !!(opts && opts.noArt);
   const folderArt = (opts && opts.art) || '';                                            // a picture file in the Walkman album folder (cover.jpg, folder.jpg ...)
   let folderArtBox = null;
@@ -8929,6 +8947,8 @@ async function startAdd(paths, meta, opts) {                                  //
     board.begin('finish', 'Putting the new tracks in order…');
   }
   const gn = await groupNew(before, albumAll || commonAlbum(rows.map(x => x.f.album)), group);
+  let lpArt = null;                                               // Rip LP: the sleeve is the new group's picture too
+  if (lp && opts.art && gn && gn.name && !gn.warn) { lpArt = await api().groupart_set(gn.name, opts.art); if (lpArt && !lpArt.error) gaApply(lpArt); }
   let named = '', art = '', nameWarn = false;
   if (discTitle || wantArt || folderArt) {
     uploading = true;
@@ -8968,11 +8988,21 @@ async function startAdd(paths, meta, opts) {                                  //
       await load(); wiki = await wikiAuto();
     } catch (e) { /* the tracks are on the disc; the link can be found later */ } finally { uploading = false; }
   }
+  if (lp && opts.links && (opts.links.wiki || opts.links.discogs)) {            // the exact pages Needledrop found, in place of anything searched for
+    uploading = true;
+    try {
+      await load();
+      const first = [...trackMap.keys()].filter(n => n > before).sort((a, b) => a - b)[0];
+      if (first && opts.links.wiki) await api().wiki_set(current, first, opts.links.wiki, 'album');
+      if (first && opts.links.discogs) await api().discogs_set(current, first, opts.links.discogs);
+    } catch (e) { /* the searched links stay */ } finally { uploading = false; }
+  }
   let links = [];                                                               // what the summary says about Wikipedia and Discogs
   try { links = await linkLines(before); } catch (e) { links = wiki ? [{ text: wiki }] : []; }
   let extras = [];                                                              // lyrics and YouTube videos of the new tracks
   uploading = true;
   try { extras = await autoExtras(before, voice, (f, text) => { if (board) board.frac('finish', FIN_LOOKUPS + (1 - FIN_LOOKUPS) * f, text); }); } catch (e) { /* they can be found later */ } finally { uploading = false; }
+  if (lp) { try { await api().lp_done(); } catch (e) { /* cleared next time */ } }
   if (board) { board.done('finish'); board.stop(); }
   voice.done(r.result.added, !!(gn && gn.warn) || nameWarn || /Spatial audio:|could not/.test(spNote));
   try { await load(); } catch (e) { /* the summary does without the new picture */ }
@@ -8985,6 +9015,7 @@ async function startAdd(paths, meta, opts) {                                  //
       spatial ? { text: spNote, kind: spBad ? 'warn' : 'ok' } : null,
       made && !spBad ? { text: spatial.up.method === 'smart' ? 'Surround made with the Smart method.' : 'Surround made with the Standard method. ' + spUpNote + '.' } : null,
       gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
+      lpArt ? { text: lpArt.error ? 'The LP sleeve could not be set as the group’s picture: ' + lpArt.error : 'The LP sleeve is now the picture of the group. “Save group pictures to the disc…” (Groups tab) copies it onto the disc.', kind: lpArt.error ? 'warn' : 'ok' } : null,
       { text: named, kind: nameWarn ? 'warn' : 'ok' },
       { text: art, kind: /No matching album/.test(art) ? 'info' : /Album art:|Album picture:|failed|could not/.test(art) ? 'warn' : 'ok' },
       ...links, ...extras],
@@ -8995,6 +9026,75 @@ async function startAdd(paths, meta, opts) {                                  //
 // The CD in the PC's drive is read (every chunk twice, to temporary files), its album and track titles come from the disc itself (CD-Text),
 // MusicBrainz or what you type, and the tracks are then written to the disc like "Add tracks". An approximate MusicBrainz match is only a
 // suggestion: it is shown with how far its track lengths are from this disc, and is never applied without asking.
+// ---- Disc genre: chosen in Disc Information, shown as a badge beside its title (genre.py) ----
+function genreDraw(g) {
+  const title = document.querySelector('.disc-card > .card-title'), sel = $('genreSel');
+  title.querySelector('.genre-badge')?.remove();
+  if (!g) { $('genreRow').style.display = 'none'; return; }
+  $('genreRow').style.display = '';
+  if (g.genre) {
+    const b = el('span', { className: 'genre-badge', title: g.onDisc ? 'Genre, stored on this disc' : 'Genre, kept on this computer', textContent: '\u266B ' + g.genre });
+    b.style.setProperty('--gh', [...g.genre].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
+    title.append(b);
+  }
+  sel.textContent = '';
+  const add = (value, text) => sel.append(el('option', { value, textContent: text || value }));
+  add('', 'None');
+  for (const n of g.list) add(n);
+  if (g.genre && !g.list.includes(g.genre)) add(g.genre);          // one that came with the disc, made on another computer
+  add('\n+', 'Add your own\u2026');
+  if (g.custom.includes(g.genre)) add('\n-', 'Remove \u201C' + g.genre + '\u201D from my list');
+  sel.value = g.genre || '';
+  sel.onchange = async () => {
+    const v = sel.value;
+    if (v === '\n-') { await api().genre_forget(g.genre); g.custom = g.custom.filter(c => c !== g.genre); g.list = g.list.filter(c => c !== g.genre); genreDraw(g); return; }
+    if (v !== '\n+') { genreSave(g, v); return; }
+    sel.value = g.genre || '';
+    const name = textBox(''); name.maxLength = 30; name.placeholder = 'Your genre';
+    const ok = el('button', { className: 'primary', textContent: 'Add', onclick: () => { const n = name.value.trim(); if (!n) return; closeSheet(); genreSave(g, n); } });
+    name.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); });
+    openFloat(el('h2', { textContent: 'Add your own genre' }), name, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), ok));
+    name.focus();
+  };
+}
+const groupGenre = t => (t && curDisc && curDisc.genre && (curDisc.genre.groups || {})[t]) || '';
+function genreColour(node, name) { node.style.setProperty('--gh', [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)); }
+function openGroupGenre(g) {
+  const title = (g.title || '').trim(), state = curDisc && curDisc.genre;
+  if (!state) return;
+  if (!title) { toast('Give the group a name first (double-click its name); its genre is kept under that name.', true); return; }
+  const now = groupGenre(title), sel = el('select', {});
+  const add = (value, text) => sel.append(el('option', { value, textContent: text || value }));
+  add('', 'None');
+  for (const n of state.list) add(n);
+  if (now && !state.list.includes(now)) add(now);
+  sel.value = now;
+  const own = textBox(''); own.maxLength = 30; own.placeholder = 'Or type your own';
+  const ok = el('button', { className: 'primary', textContent: 'Save', onclick: async () => { const v = own.value.trim() || sel.value; closeSheet(); await genreSave(state, v, title); } });
+  own.addEventListener('keydown', e => { if (e.key === 'Enter') ok.click(); });
+  openFloat(el('h2', { textContent: 'Genre for group \u201C' + title + '\u201D' }), sel, own, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), ok));
+}
+async function genreSave(g, name, group) {
+  if (uploading) { toast('Wait for the current job to finish first.', true); $('genreSel').value = g.genre || ''; return; }
+  const disc = curDisc; uploading = true; $('genreSel').disabled = true;
+  try {
+    const r = await api().genre_set(current, name, group || '');
+    if (r.error) toast(r.error, true, 6000);
+    if (disc === curDisc) genreApply(r);
+  } finally { uploading = false; $('genreSel').disabled = false; }
+}
+function genreApply(r) {                                           // the disc's card, the group headings and the group key all show it
+  if (!curDisc || !r) return;
+  curDisc.genre = r; genreDraw(r);
+  document.querySelectorAll('#rows tr.grp-head[data-group] .grp-genre').forEach(b => genreButton(b, b.dataset.title));
+  drawDisc(curDisc);
+}
+function genreButton(b, title) {
+  const name = groupGenre(title);
+  b.textContent = name ? '\u266B ' + name : '\u266B Genre';
+  b.classList.toggle('genre-badge', !!name); b.classList.toggle('grp-play', !name);
+  if (name) genreColour(b, name);
+}
 let curDisc = null;           // the disc in the recorder, as load() last saw it
 $('rip').addEventListener('click', openRip);
 async function openRip() {
@@ -10107,7 +10207,7 @@ function lpAdd(q) {                                                             
   }
   const premade = {};
   for (const t of q.tracks) if (t.surround) premade[t.path] = t.surround;
-  startAdd(q.tracks.map(t => t.path), undefined, { expanded: true, noVideo: true, folder: q.album, album: q.album, art: q.cover, artFrom: 'Needledrop', premade, lp: true });
+  startAdd(q.tracks.map(t => t.path), undefined, { expanded: true, noVideo: true, folder: q.album, album: q.album, art: q.cover, artFrom: 'Needledrop', premade, lp: true, links: q.links || {} });
 }
 async function lpPoll() {
   try { const r = await api().lp_poll(!!uploading); if (r && r.request) lpAdd(r.request); } catch (e) { /* the window is closing */ }
@@ -10654,10 +10754,12 @@ function groupHeadRow(g, discKey) {
   editable(name, g.title, v => renameGroupKeepArt(g.index, g.title, v));
   const art = el('img', { className: 'grp-art hidden', alt: '', title: 'This group’s picture (click to change it)', onclick: () => openGroupArt(g) }); art.dataset.title = g.title || '';
   const artBtn = el('button', { className: 'grp-play', textContent: '🖼 Picture', title: 'Choose a picture for this group, or find one online; it can be saved on the disc', onclick: () => openGroupArt(g) });
+  const genreBtn = el('button', { className: 'grp-genre', title: 'The genre of this group (click to change it)', onclick: () => openGroupGenre(g) });
+  genreBtn.dataset.title = g.title || ''; genreButton(genreBtn, g.title);
   const secs = g.nums.reduce((s, n) => s + ((trackMap.get(n) || {}).seconds || 0), 0);
   const play = el('button', { className: 'grp-play', textContent: '▶ Play group', title: 'Play this group and stay inside it (switch the mode next to the player controls to shuffle it)' });
   play.onclick = () => playGroup(g);
-  cell.append(arrow, box, art, name, el('span', { className: 'grp-meta', textContent: g.nums.length + (g.nums.length === 1 ? ' track' : ' tracks') + ' · ' + len(secs) }), play, artBtn);
+  cell.append(arrow, box, art, name, el('span', { className: 'grp-meta', textContent: g.nums.length + (g.nums.length === 1 ? ' track' : ' tracks') + ' · ' + len(secs) }), play, artBtn, genreBtn);
   const u = gaArt(g.title); if (u) { art.src = u; art.classList.remove('hidden'); }
   return tr;
 }
@@ -10681,6 +10783,7 @@ function gaButtons() {                                                     // th
 async function renameGroupKeepArt(index, oldTitle, value) {
   const r = await api().rename_group(current, index, value);
   if (r && !r.error && oldTitle && oldTitle !== value) { try { gaApply(await api().groupart_rename(oldTitle, value)); } catch (e) { /* the picture just stays under the old name */ } }
+  if (r && !r.error && oldTitle && oldTitle !== value) { try { const g = await api().genre_rename(current, oldTitle, value); if (g.error) toast(g.error, true); genreApply(g); } catch (e) { /* the genre stays under the old name */ } }
   return r;
 }
 async function saveGroupArt() {

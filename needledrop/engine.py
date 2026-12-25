@@ -179,7 +179,8 @@ class Side:
 class Recorder:
     """idle -> waiting (for the needle) -> recording -> idle (or waiting for the next side)."""
 
-    PREROLL = 4 * FPS
+    PREROLL = 15 * FPS                 # kept from before the music is noticed, so that a quiet opening is all there
+    ONSET_WINDOW = int(1.2 * FPS)      # sound must fill half of this: a knock or a bump is over too soon
 
     def __init__(self, root, on_side, source=asio.Capture):
         self.root, self.on_side, self.source = Path(root), on_side, source
@@ -275,6 +276,7 @@ class Recorder:
         self.pre = deque()
         self.pre_frames = 0
         self.history = deque(maxlen=10 * FPS)
+        self.heard = deque(maxlen=self.ONSET_WINDOW)          # which of the latest frames were above the trigger
         self.quiet_for = 0
         self.need_quiet = need_quiet
         self.message = ("Side saved. Flip the record, then lower the needle."
@@ -320,13 +322,15 @@ class Recorder:
                 continue
             trigger = min(max(self._floor() + 12, -60.0), -45.0)
             self.history.append(db)
+            self.heard.append(db >= trigger)
             if db < trigger:
                 self.quiet_for += 1
                 if self.need_quiet and self.quiet_for >= 3 * FPS:
                     self.need_quiet = False
+                    self.heard.clear()
             else:
                 self.quiet_for = 0
-                if not self.need_quiet:
+                if not self.need_quiet and sum(self.heard) >= self.ONSET_WINDOW // 2:
                     self._begin()
                     return
 

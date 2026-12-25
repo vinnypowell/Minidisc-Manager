@@ -89,11 +89,18 @@ class Fat16:
             size = struct.unpack_from('<I', e, 28)[0]
             yield {'name': name, 'short': short, 'dir': bool(attr & 0x10), 'first': first, 'size': size}
 
+    keep_root, _root = False, None      # True while a disc is being loaded (nothing is written then): the main folder is read once
+
     def listdir(self, path='/'):
         parts = [p for p in path.replace('\\', '/').split('/') if p]
         if not parts:
+            if self._root is not None:
+                return self._root
             raw = self.sectors(self.root_start, self.root_sectors)
-            return list(self._entries(raw))
+            entries = list(self._entries(raw))
+            if self.keep_root:
+                self._root = entries
+            return entries
         cur = self.listdir('/')
         for i, p in enumerate(parts):
             hit = next((e for e in cur if e['name'].lower() == p.lower() or e['short'].lower() == p.lower()), None)

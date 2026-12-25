@@ -2,7 +2,21 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.74.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.75.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.75.0: genres, and a better Rip LP
+
+**Fixed:** in 0.74.0 on Windows the Add window never opened, so tracks could not be added from the PC. If you have 0.74.0, please update.
+
+- **Genres:** give a disc a genre in Disc Information and it shows as a badge whenever that disc is loaded. Pick from the list or add your own. On a Hi-MD disc each group can have its own, and genres are stored on the disc too.
+- **Rip LP, on to the disc:** the sleeve becomes the group’s picture, and the album’s Discogs and Wikipedia links come across.
+- **Save Tracks (MD):** write an LP to MiniDisc without keeping a copy in your music folder.
+- **Better track splits:** a brief dip in a fade-out no longer hides the real gap, and the splits shown while a side records are marked as provisional.
+- **Turning the record over** no longer starts the next side recording before the needle is down.
+- **Zoom** into the waveform to place a split exactly, and sides are listed as Side A, B, C and so on.
+- Many missing French, German, Dutch and Spanish texts have been added.
+
+The Rip LP changes are in Needledrop, so they are for Windows. Genres are on Windows and Mac.
 
 ## New in 0.74.0: better Rip LP
 

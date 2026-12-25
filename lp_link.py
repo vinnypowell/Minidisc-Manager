@@ -5,6 +5,7 @@ LpRipMixin is mixed into himd_app.Api."""
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -37,7 +38,9 @@ def usable(request):
     if not tracks:
         return None
     cover = request.get('cover')
-    return {'artist': str(request.get('artist') or '')[:120], 'album': str(request.get('album') or '')[:120], 'tracks': tracks,
+    pages = request.get('links') if isinstance(request.get('links'), dict) else {}
+    return {'links': {k: str(v) for k, v in pages.items() if k in ('discogs', 'wiki') and str(v).startswith('https://')},
+            'temporary': str(request.get('temporary') or ''), 'artist': str(request.get('artist') or '')[:120], 'album': str(request.get('album') or '')[:120], 'tracks': tracks,
             'cover': cover if isinstance(cover, str) and cover.lower().endswith(('.jpg', '.png')) and os.path.isfile(cover) else ''}
 
 
@@ -120,6 +123,7 @@ class LpRipMixin:
         if not request:
             return {}
         self._lp_cover = os.path.abspath(request['cover']) if request['cover'] else None
+        self._lp_temp = request['temporary']
         self.log('Rip LP: %d tracks of %s - %s received' % (len(request['tracks']), request['artist'], request['album']))
         try:                                                          # to the front (Needledrop has allowed it)
             handle = self._window.native.Handle.ToInt64()
@@ -129,3 +133,14 @@ class LpRipMixin:
         except Exception:
             pass
         return {'request': request}
+
+    def lp_done(self):
+        """The album is on the disc: removes the temporary files of "Save Tracks (MD)". Only a folder inside Needledrop's md-only is touched."""
+        temp, self._lp_temp = getattr(self, '_lp_temp', ''), ''
+        if temp:
+            root = os.path.realpath(os.path.join(data_dir(), 'md-only'))
+            path = os.path.realpath(temp)
+            if os.path.dirname(path) == root:
+                shutil.rmtree(path, ignore_errors=True)
+                self.log('Rip LP: temporary tracks removed')
+        return {'ok': True}

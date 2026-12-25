@@ -9,4 +9,4 @@ I18N.add([
   ["• The Sony PS-HX500 (with the Sony Turntable Driver) is supported. Other USB turntables, and line or microphone inputs, are EXPERIMENTAL.", "• Se admite el Sony PS-HX500 (con el Sony Turntable Driver). Otros tocadiscos USB y las entradas de línea o micrófono son EXPERIMENTALES."],
   ["An album is ready from Needledrop", "Hay un álbum listo desde Needledrop"],
   ["Now preparing the spatial audio.", "Preparando ahora el audio espacial."],
-]);
+], 'es');

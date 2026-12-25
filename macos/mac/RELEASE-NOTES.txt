@@ -1,3 +1,7 @@
+0.75.0
+- A genre for each disc, shown as a badge in Disc Information, and for each group on a Hi-MD disc.
+- Many missing French, German, Dutch and Spanish texts added.
+
 0.74.0
 - Changes in this version are to Rip LP, which is on Windows only.
 

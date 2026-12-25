@@ -36,6 +36,7 @@ import app_settings
 import cast_copies
 import update_check
 import lp_to_sp
+import genre
 import groupart
 import copies
 import cover_search
@@ -79,7 +80,7 @@ import video_links
 from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (APPDATA, BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, open_path, PLAY_DIR, REC_DIR, USER_DIR, WEBVIEW_DIR)
 
-APP_VERSION = '0.74.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.75.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}       # Hi-MD recorders in NetMD mode (MZ-NH700...): can be made to send a track back with a firmware
@@ -152,7 +153,7 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_netmd.SpatialNetMdMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_netmd.SpatialNetMdMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, genre.GenreMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
     def __init__(self):
         self._window = None
@@ -314,6 +315,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                     return out
                 try:
                     fs = himd_fs.Fat16(dev)
+                    fs.keep_root = True                            # loading only reads: ask the recorder for the main folder once, not for every file looked for
                     disc = himd_disc.Disc(fs)
                 except (himd_fs.FatError, himd_dev.HiMDError) as exc:
                     out['discState'] = 'unreadable'
@@ -416,6 +418,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
                 self._hd_disc_title = disc.disc_title() or ''                    # what the album lookup compares with before it names the disc
                 out['disc'] = {'title': disc.disc_title(), 'total': total, 'free': free,
                                'tracks': tracks, 'seconds': sum(t['seconds'] for t in tracks), 'leftovers': leftovers,
+                               'genre': self._genre_on_load(('himd-' + self._disc_key) if self._disc_key else '', disc.disc_title(), fs),
                                'blockSize': 16384, 'cover': cover, 'label': label, 'tracklist': tracklist, 'hasTracklist': has_list, 'groupArt': {'pc': self._ga_state()['pc'], 'disc': self._ga_disc}, 'lyricsStale': lyrics_stale,
                                'audioBytes': getattr(disc, 'audio_bytes', None), 'extras': extras, 'spatialOrphans': sp_orphans,
                                'key': ('himd-' + self._disc_key) if self._disc_key else None}       # stable disc id: the page keeps equalizer settings per disc
@@ -481,6 +484,7 @@ class Api(natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.Dis
         out['discState'] = 'ok'
         out['disc'] = {'title': d['discTitle'] or '', 'total': d['total'], 'free': d['left'], 'tracks': tracks,
                        'seconds': sum(t['seconds'] for t in tracks), 'blockSize': 1, 'netmd': True,
+                       'genre': self._genre_on_load(self._netmd_disc_key(tracks), d['discTitle']),
                        'writeProtected': d['writeProtected'], 'perSecond': UNITS_PER_SECOND, 'commercial': self._netmd_commercial, 'spData': sp_data,
                        'key': self._netmd_disc_key(tracks),                  # the page keeps equalizer settings per disc
                        'pcCover': self._dl_cover_url(self._netmd_disc_key(tracks))}       # album art found online, kept on this PC (not on the disc)

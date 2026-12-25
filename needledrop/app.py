@@ -94,6 +94,7 @@ class App:
         self.crate_window = None   # the record crate's own window
         self.quitting = False
         self.sent = None           # the saved album last sent to a speaker
+        self.spoken = threading.Event()      # set once the window has finished speaking, before a hand-over
 
     @staticmethod
     def _blank():
@@ -365,7 +366,7 @@ class App:
                 m = side.meta
                 sides.append({"id": sid, "seconds": side.seconds, "dsd": m["dsd"],
                               "format": m["format"], "start": m["start"], "end": m["end"],
-                              "cuts": m["cuts"], "names": m["names"], "peak": m["peak"],
+                              "cuts": m["cuts"], "names": m["names"],
                               "note": self._mismatch(side, len(sides)),
                               "left": m.get("left") or m["peak"], "right": m.get("right") or m["peak"]})
             settings = dict(self.state["settings"])
@@ -775,21 +776,39 @@ class App:
         except OSError:
             return False
 
-    def _to_md(self, artist, album, folder, tracks, surround_files):
+    def _to_md(self, artist, album, folder, tracks, surround_files, temporary=""):
         cover = Path(folder) / "cover.jpg"
         request = {"time": time.time(), "artist": artist, "album": album, "cover": str(cover) if cover.exists() else "",
                    "tracks": [{"path": str(path), "surround": str(wide or "")} for path, wide in zip(tracks, surround_files)]}
+        # the album's own Discogs and Wikipedia pages (not a search page), so they need not be looked for again
+        found = self.state["album"].get("links") or {}
+        if found.get("for") == links.key(self.state["album"]):
+            request["links"] = {k: found[k] for k in ("discogs", "wiki") if found.get(k) and found.get(k + "_kind") != "search"}
+        if temporary:
+            request["temporary"] = temporary          # MiniDisc Manager removes these once they are on the disc
+        if not getattr(self, "window", None):
+            self._write_md(request)
+            return
+        self.spoken.clear()
+        threading.Thread(target=self._hand_over, args=(request,), daemon=True).start()
+
+    def api_spoken(self):
+        """The window has nothing more to say: it may hand over and close."""
+        self.spoken.set()
+
+    def _write_md(self, request):
         ctypes.windll.user32.AllowSetForegroundWindow(-1)          # so that MiniDisc Manager may come to the front
+        request["time"] = time.time()
         temp = DATA / "to-md.tmp"
         temp.write_text(json.dumps(request), "utf-8")
         temp.replace(DATA / "to-md.json")
-        logging.info("sent to MiniDisc Manager: %d tracks of %s - %s", len(tracks), artist, album)
-        if getattr(self, "window", None):
-            threading.Thread(target=self._hand_over, daemon=True).start()
+        logging.info("sent to MiniDisc Manager: %d tracks of %s - %s", len(request["tracks"]), request["artist"], request["album"])
 
-    def _hand_over(self):
+    def _hand_over(self, request):
         """Once MiniDisc Manager has taken the album: bring it to the front and close, so it is
         plain where to carry on. If it has not taken it (busy with something else), stay open."""
+        self.spoken.wait(45)                          # the last spoken prompt is not cut off
+        self._write_md(request)
         deadline = time.time() + 8
         while (DATA / "to-md.json").exists() or self.busy():
             if time.time() > deadline:
@@ -825,7 +844,7 @@ class App:
         self._to_md(album["artist"].strip() or "Unknown artist", album["title"].strip() or "Unknown album", folder,
                     tracks, [by_name.get(p.stem) for p in tracks])
 
-    def api_export(self, md=False):
+    def api_export(self, md=False, only=False):
         """Start saving the tracks in the background; progress shows up in api_status."""
         with self.lock:
             self._idle_only()
@@ -833,6 +852,17 @@ class App:
             artist = album["artist"].strip() or "Unknown artist"
             title = album["title"].strip() or "Unknown album"
             folder = Path(s["folder"] or music_folder()) / export.safe(artist) / export.safe(title)
+            temporary = ""
+            if only:                      # for the disc alone: nothing goes into the music folder
+                if not self._mdm_there():
+                    raise RuntimeError("Open MiniDisc Manager first.")
+                md = True
+                temporary = DATA / "md-only" / time.strftime("%Y%m%d-%H%M%S")
+                for old in (DATA / "md-only").glob("*"):          # left by a write that never happened
+                    if time.time() - old.stat().st_mtime > 24 * 3600:
+                        shutil.rmtree(old, ignore_errors=True)
+                folder = temporary / export.safe(artist) / export.safe(title)
+                temporary = str(temporary)
             cover = self.cover_path().read_bytes() if self.cover_path().exists() else None
             found = (export.suggest([self.side(sid) for sid in self.state["sides"]])
                      if s["level"] in ("up", "each") else None)
@@ -854,7 +884,7 @@ class App:
                       for n, (side, a, b, name) in enumerate(jobs, 1)]
             self.cancel.clear()
             self.job = {"done": False, "text": "Saving…", "fraction": 0.0, "error": "",
-                        "folder": str(folder), "md": bool(md), "count": len(tracks), "surround": s["surround"], "gain": max(gains),
+                        "folder": str(folder), "md": bool(md), "temporary": temporary, "count": len(tracks), "surround": s["surround"], "gain": max(gains),
                         # for the progress window
                         "names": [t[3]["title"] for t in tracks], "stage": "save", "track": 0, "step": "", "part": 0.0}
             threading.Thread(target=self._save_tracks, daemon=True,
@@ -891,7 +921,7 @@ class App:
             files, wide = export.replace_older(files), export.replace_older(wide)
             if job.get("md"):
                 first = tracks[0][3]
-                self._to_md(first["artist"], first["album"], folder, files, wide if mode else [None] * len(files))
+                self._to_md(first["artist"], first["album"], folder, files, wide if mode else [None] * len(files), job.get("temporary", ""))
             job.update(done=True, fraction=1.0)
             with self.lock:
                 self._save()                    # so the window learns the album is now saved
@@ -975,6 +1005,12 @@ class App:
         used = sum(f.stat().st_size for f in captures.rglob("*") if f.is_file()) if captures.is_dir() else 0
         return {"discogs": bool(discogs.token()), "all_gb": used / 1e9}
 
+    def api_discogs_token(self, text):
+        return {"user": discogs.set_token(text)}
+
+    def api_discogs_page(self):
+        webbrowser.open("https://www.discogs.com/settings/developers")
+
     def api_cancel(self):
         self.cancel.set()
 
@@ -995,8 +1031,8 @@ class App:
 def dispatch(app, name, args):
     """Run one request from the window. Always returns {"ok": ...} or {"error": text}."""
     fn = getattr(app, "api_" + name, None)
-    if name not in ("status", "state", "clip", "cover", "scan", "webcam", "speak", "voices", "pc", "level", "crate", "hush"):
-        logging.info("request %s %s", name, "" if name == "edit" else args)
+    if name not in ("status", "state", "spoken", "clip", "cover", "scan", "webcam", "speak", "voices", "pc", "level", "crate", "hush"):
+        logging.info("request %s %s", name, "" if name in ("edit", "discogs_token") else args)     # never the token
     try:
         if not fn:
             raise RuntimeError(f"Unknown request {name}")

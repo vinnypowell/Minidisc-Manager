@@ -63,8 +63,8 @@ assert len(sides) == 1, rec.message
 s = sides[0]; m = s.meta
 pre = len(x)/96000 - len(x)/96000
 offset = 5.0 - (starts[0]-4.2 - 0) if False else 0
-# the capture begins up to 4 s before the needle drop
-shift = max(0, 5.0 - 4.0)
+# the capture keeps 15 s from before the music is noticed: here, everything
+shift = 0.0
 close([m["start"]+shift, m["end"]+shift], [starts[0], end], 1.6, "start/end")
 close([c+shift for c in m["cuts"]], starts[1:], 1.6, "cuts")
 print(f"  auto-stopped {at-end:.0f} s after the music ended")
@@ -100,6 +100,16 @@ noise = lambda s, db: rng.standard_normal(int(s*rate))*10**(db/20)
 rec, sides, _ = run("pcm44", np.concatenate([noise(5,-73), noise(0.2,-15), noise(75,-73)]))
 assert not sides and "Ready" in rec.message or "Stopped" in rec.message
 assert not sides
+
+print("Knocks while the record is turned over do not start the side")
+knocks = [noise(5,-73)] + [p for _ in range(6) for p in (noise(0.2,-15), noise(1.5,-73))]
+rec, sides, _ = run("pcm44", np.concatenate(knocks))
+assert not sides and rec.side is None and "Stopped" in rec.message, rec.message
+
+print("A brief dip in a fade-out does not push out the real gap after it")
+env = np.r_[np.full(200,-70.), np.full(6000,-25.), np.full(20,-40.), np.full(3,-65.), np.full(200,-40.), np.full(70,-68.), np.full(6000,-25.), np.full(400,-60.)]
+cuts = analysis.find_tracks(env)[2]
+close(cuts, [(6423+70)/20 - .5], 1.0, "cut")
 
 print("DSD: stored bits survive a cut at an odd position")
 d = work/"cap"
