@@ -650,8 +650,9 @@ class SpatialNetMdMixin:
                 'already': 0,
                 'pcFree': shutil.disk_usage(SPATIAL_DIR).free, 'rates': self.spatial_rates()['rates']}
 
-    def spn_add_make(self, path, title, mode, codec, quality, method, k=0, count=1):
-        """Makes the surround version of one file from the PC, from the file itself. WRITES NOTHING TO THE DISC."""
+    def spn_add_make(self, path, title, mode, codec, quality, method, k=0, count=1, premade=''):
+        """Makes the surround version of one file from the PC, from the file itself. WRITES NOTHING TO THE DISC.
+        `premade`: a surround file already made for this stereo file (Rip LP), stored as it is instead of making one."""
         self._sp_state()
         job = self._sp_disc_job
         if not job:
@@ -668,14 +669,20 @@ class SpatialNetMdMixin:
                 return {'cancelled': True}
             up, hms = os.path.join(folder, 'up.wav'), os.path.join(folder, 'new.hms')
             self._sp_say(phase='prepare', file=k, count=count, step='stereo', name=title, build=mode)
-            if method == 'smart':
+            layout = mode
+            if premade:
+                made = spatial.probe(premade)
+                if 'error' in made or not made.get('spatial'):
+                    return {'error': made.get('error') or 'The surround file of this track has no surround channels.'}
+                up, layout = premade, made['layout']
+            elif method == 'smart':
                 self._smart_run(path, up, mode, lambda st, fr: (self._sp_say(phase='prepare', file=k, count=count, step='smart', detail=st, frac=fr, name=title), gate.is_set()), gate)
             else:
                 spatial.upmix(path, up, mode, 'auto')
             if gate.is_set():
                 return {'cancelled': True}
             self._sp_say(phase='prepare', file=k, count=count, step='spatial', name=title)
-            r = spatial.encode(up, hms, codec, quality, mode, title, cancel=gate)
+            r = spatial.encode(up, hms, codec, quality, layout, title, cancel=gate)
             if gate.is_set():
                 return {'cancelled': True}
             kept = os.path.join(job['folder'], '%02d.hms' % k)

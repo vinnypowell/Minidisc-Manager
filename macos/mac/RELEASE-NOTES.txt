@@ -1,3 +1,9 @@
+0.77.0
+- A Stereo | 5.1 / 7.1 switch on the player bar and in the Pop Out window, for the Mac and for a TV or soundbar.
+- Edit lyrics from the Lyrics card or the Pop Out window.
+- Fixed: adding songs to a standard disc with spatial audio left the "Spatial data" tracks showing.
+- Fixed: a slow online search no longer says the recorder may have stopped answering.
+
 0.76.0
 - Fixed: turning a Hi-MD disc back into a standard disc did not work on the Mac.
 - Fixed: choosing only some of a disc's tracks to save to a Walkman.

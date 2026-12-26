@@ -83,7 +83,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.76.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.77.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -971,7 +971,9 @@ class Api(second_tab.SecondTabMixin, lp_link.LpRipMixin, natural_voice.NaturalVo
                 self._save_copies((res.get('result') or {}).get('copies'), fmt)
             except OSError:
                 pass                                       # the tracks are on the disc; only playing them here is affected
-            return res
+        if getattr(self, '_spn', None):                    # the disc has silent spatial data tracks: the new songs go in front of them, so they stay last (and hidden)
+            self._spn_order(0)
+        return res
 
 
 

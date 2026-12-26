@@ -110,6 +110,7 @@
   #tabBar.hidden { display: none; }
   /* only shown with two recorders: it glows to be noticed (no movement, so it also runs with Windows animation effects off) */
   button.sidebtn.useboth, #tabBar button.rectab.close { background: #ff7a3d; border-color: #ff9a5c; color: #1a0f08; font-weight: 800; animation: bothPulse 1.6s ease-in-out infinite; }      /* the orange of the other announcements */
+  button.sidebtn.useboth { align-self: center; height: 46px; }                                  /* a button, not a third card: no need to be as tall as the recorders */
   button.sidebtn.useboth:hover, #tabBar button.rectab.close:hover { background: #ff9a5c; }
   @keyframes bothPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 122, 61, 0); } 50% { box-shadow: 0 0 0 5px rgba(255, 122, 61, .45), 0 0 18px 3px rgba(255, 122, 61, .45); } }
   .tint1 { --tint: var(--accent); } .tint2 { --tint: var(--accent-2); }
@@ -142,6 +143,12 @@
   .reclight { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--muted); }
   .reclight.ok { background: #3ecf8e; box-shadow: 0 0 12px #3ecf8e; }
   .reclight.warn { background: #ffb020; box-shadow: 0 0 12px #ffb020; }
+  .svseg { display: inline-flex; flex: none; }
+  .svseg button { border-radius: 0; }
+  .svseg button:first-child { border-radius: 8px 0 0 8px; }
+  .svseg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  .svseg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .svseg.hidden { display: none; }
   .sidebtn { white-space: nowrap; padding: 0 22px; border-radius: 14px; border: 2px solid var(--line); font-weight: 650; }
   #sideView { flex: 1; overflow: auto; padding: 16px 28px; display: flex; flex-direction: column; gap: 14px; }
   #sideView.hidden, main.hidden { display: none; }
@@ -807,8 +814,10 @@ if (window.IS_TAB2) {
 <script src="lang_es_p46.js"></script>
 <script src="lang_p47.js"></script>
 <script src="lang_p48.js"></script>
+<script src="lang_p49.js"></script>
 <script src="lang_es_p47.js"></script>
 <script src="lang_es_p48.js"></script>
+<script src="lang_es_p49.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -946,7 +955,7 @@ if (window.IS_TAB2) {
       <section class="card lyrics-card" id="lyricsCard" data-card="lyrics">
         <h2 class="card-title">Lyrics</h2>
         <div id="lyrics" class="hidden">
-          <div class="lyr-head"><span class="sp" id="lyrSrc"></span><button id="lyrAlign" title="The lines come early or late? Listen to the start of this track and set the lyric timing to match what is sung">Fine-tune timing</button><button id="lyrRemove" title="Remove the lyrics of this track from this PC (wrong lyrics, or a different version of the song)">Remove lyrics</button></div>
+          <div class="lyr-head"><span class="sp" id="lyrSrc"></span><button id="lyrAlign" title="The lines come early or late? Listen to the start of this track and set the lyric timing to match what is sung">Fine-tune timing</button><button id="lyrEditNow" title="Correct wrong words or line times in the lyrics of this track">Edit lyrics</button><button id="lyrRemove" title="Remove the lyrics of this track from this PC (wrong lyrics, or a different version of the song)">Remove lyrics</button></div>
           <div class="lyr-lines" id="lyrLines"><div id="lyrTrack" style="padding:0"></div></div>
         </div>
         <div class="lyr-empty">The lyrics of the track that is playing appear here, in time with the music. Play a track that has lyrics, or find them with Lyrics… in Disc Extras.</div>
@@ -1190,7 +1199,7 @@ if (window.IS_TAB2) {
   <button id="lyrBtn"title="Show or hide the lyrics of this track (opens the Lyrics sheet when it has none)">♪</button>
   <button id="eqBtn" title="Open the equalizer (it opens in its own window)">EQ</button>
   <button id="chBtn" class="hidden" title="The volume of each channel of a spatial (HMSA) track: for the headphone mix on this PC and for the sound sent to a Google TV. Opens in its own window.">🎚 Channels</button>
-  <button id="svBtn" class="hidden" title="">🎧 Surround</button>
+  <span id="svBtn" class="svseg hidden"><button type="button" data-v="0">Stereo</button><button type="button" data-v="1">7.1</button></span>
   <button id="tvlBtn" class="hidden" title="">📺 Lyrics</button>
   <button id="castBtn" title="Choose where to play: this PC or a Sonos room">🔊 This PC</button>
   <input type="range" id="vol" min="0" max="100" value="80" title="Volume">
@@ -1489,7 +1498,10 @@ function jobBoard(names, secs, steps, keep, layout) {          // keep: the wind
     draw();
     const s = on();
     if (s && !pausedAt && Date.now() - noted >= 60000) { noted = Date.now(); const spent = (noted - s.start) / 1000; jbLog('Job: "' + s.title + '" ' + Math.round(100 * s.f) + '% after ' + Math.round(spent) + ' s; shows ' + Math.round(jbNeed(s, noted)) + ' s left'); }
-    if (s && s.stall && !pausedAt && stallBox.style.display === 'none' && Date.now() - beat > s.stall * 60000) { stallBox.replaceChildren(...stallHelp(Math.round((Date.now() - beat) / 60000), s.writing)); stallBox.style.display = ''; }
+    if (s && s.stall && !pausedAt && stallBox.style.display === 'none' && Date.now() - beat > s.stall * 60000) {
+      stallBox.replaceChildren(...(s.online ? [el('div', { textContent: 'The tracks are written. The online searches are taking a while, so please wait. Do not unplug the recorder.' })] : stallHelp(Math.round((Date.now() - beat) / 60000), s.writing)));
+      stallBox.style.display = '';
+    }
   }, 1000);
   const end = (s, ok) => {
     if (!s || s.state === 'done' || s.state === 'bad') return;
@@ -1518,6 +1530,7 @@ function jobBoard(names, secs, steps, keep, layout) {          // keep: the wind
       root.classList.toggle('jb-paused', !!on); draw(); jbLog('Job: ' + (on ? 'paused' : 'carried on'));
     },
     note(text) { const s = steps.find(x => x.state === 'on'); if (s) s.text.textContent = text; },
+    online() { const s = steps.find(x => x.state === 'on'); if (s) s.online = true; },          // from here on the step waits for online services, not for the recorder
     took: () => (Date.now() - t0) / 1000,
     left() { const s = steps.find(x => x.state === 'on'); return s ? jbNeed(s, pausedAt || Date.now()) : 0; },     // seconds, as the step shows
     frac(key, f, text, name) {                                                  // a step with no track list: how far it has got
@@ -3215,28 +3228,41 @@ function dbg(text) { try { api().log(text); } catch (e) { /* page not ready */ }
   dbg('audio ' + ev + ' track=' + nowNum + ' broken=' + broken + ' paused=' + audio.paused + ' t=' + audio.currentTime.toFixed(1) +
       ' ready=' + audio.readyState + (e ? ' err=' + e.code + ' ' + (e.message || '') : ''));
 }));
-// ---- Surround / Stereo quick switch (player bar): the same switch as in Settings, for the PC and Bluetooth output --------------------------------
-function svRefresh() {
-  const b = $('svBtn'); if (!b) return;
-  const has = [...trackMap.values()].some(t => t.spatial);        // only when this disc has a track with a spatial version
-  b.classList.toggle('hidden', !has);
-  const on = appSettings.spatialBinaural !== false;
-  b.textContent = on ? '🎧 Surround' : '🎧 Stereo';
-  b.title = on ? 'Tracks that have a spatial version play it here, mixed for headphones (also over Bluetooth). Click to play only the normal stereo track instead.'
-               : 'Only the normal stereo track plays here. Click to play the spatial (surround) version of tracks that have one.';
-}
-$('svBtn').addEventListener('click', async () => {
-  const want = appSettings.spatialBinaural === false;                         // true: switch to the spatial version
-  if (!(await appSettingSet('spatialBinaural', want))) return;
-  svRefresh();
+// ---- Stereo or surround, chosen at the player (main window and pop-out). On this PC it is the headphone mix; on a TV or soundbar the real surround ----
+function svState() {                                                        // {on, name} or null when there is nothing to choose
+  const spatial = [...trackMap.values()].filter(t => t.spatial);
+  if (!spatial.length || (playingRemote && !castTarget)) return null;          // (the recorder itself can only play the stereo track)
   const t = nowNum ? trackMap.get(nowNum) : null;
-  if (t && t.spatial && !castTarget && !playingRemote && !audio.paused) {          // a spatial track is playing now: carry on in the other version from the same place
+  if (t && !t.spatial) return null;
+  return { on: castTarget ? appSettings.spatialTvSurround === true : appSettings.spatialBinaural !== false,
+           name: String((t || spatial[0]).spatial.layout || '').startsWith('5.') ? '5.1' : '7.1' };
+}
+function svRefresh() {
+  const box = $('svBtn'); if (!box) return;
+  const s = svState();
+  box.classList.toggle('hidden', !s);
+  if (!s) return;
+  const [stereo, wide] = box.querySelectorAll('button');
+  stereo.classList.toggle('on', !s.on); wide.classList.toggle('on', s.on);
+  if (wide.textContent !== s.name) wide.textContent = s.name;
+  box.title = castTarget ? 'What the TV or speaker is sent: the normal stereo track, or the surround version (for a soundbar or receiver).'
+                         : 'What plays here: the normal stereo track, or the surround version mixed for headphones (also over Bluetooth).';
+}
+async function svSet(want) {
+  const s = svState();
+  if (!s || s.on === want) return;
+  if (!(await appSettingSet(castTarget ? 'spatialTvSurround' : 'spatialBinaural', want))) return;
+  svRefresh(); popPush();
+  const t = nowNum ? trackMap.get(nowNum) : null, what = want ? 'Switched to the surround version.' : 'Switched to the stereo track.';
+  if (t && t.spatial && castTarget && playingRemote && (remote.state === 'playing' || remote.state === 'paused')) { toast(what); await tvRestartHere(t); }
+  else if (t && t.spatial && !castTarget && !playingRemote && !audio.paused) {          // carry on in the other version from the same place
     const pos = audio.currentTime;
     audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = pos; } catch (e) { /* not seekable yet */ } }, { once: true });
-    nowNum = 0; playTrack(t);
-    toast(want ? 'Switched to the spatial version.' : 'Switched to the stereo track.');
-  } else toast(want ? 'The next track you play will use its spatial version.' : 'The next track you play will use the normal stereo track.');
-});
+    nowNum = 0; playTrack(t); toast(what);
+  } else toast(want ? 'The next track you play will use its surround version.' : 'The next track you play will use the normal stereo track.');
+  svRefresh(); popPush();
+}
+$('svBtn').querySelectorAll('button').forEach(b => b.addEventListener('click', () => svSet(b.dataset.v === '1')));
 // ---- Lyrics on a Google TV during 5.1 surround (player bar): the same switch as in Settings ----------------------------------------------------
 function tvlRefresh() {
   const b = $('tvlBtn'); if (!b) return;
@@ -3588,7 +3614,7 @@ $('castBtn').addEventListener('click', async () => {
   const status = el('div', { className: 'notice', textContent: 'Searching for Sonos speakers and Google TVs on your network…' });
   const choose = room => {
     if (nowNum) stopPlayer();                                // whatever is playing stops where it is
-    castTarget = room;
+    castTarget = room; setTimeout(svRefresh, 0);
     saveCastTarget();
     castLabel();
     if (room && room.kind === 'cast') {                       // a Google TV: show how it should play (picture / 5.1 surround / sound only) before closing
@@ -3826,7 +3852,8 @@ async function autoExtras(before, told, show) {
   const showL = (f, text) => show(both ? 0.6 * f : f, text), showV = (f, text) => show(both ? 0.6 + 0.4 * f : f, text);
   if (appSettings.autoLyrics === false && appSettings.autoVideo === false) return lines;
   try { await load(true); } catch (e) { return lines; }
-  const fresh = () => ((curDisc && curDisc.tracks) || []).filter(t => t.number > before && t.title && t.title !== '(untitled)');
+  const fresh = () => ((curDisc && curDisc.tracks) || []).filter(t => t.number > before && t.title && t.title !== '(untitled)'
+    && !(netmd && t.codec === 'LP2' && t.title.startsWith('Spatial data')));                   // never look up lyrics or videos for the silent data tracks
   const of = (text, n, m) => text.replace('{n}', n).replace('{m}', m);
   const all = fresh().length;
   if (!all) return lines;
@@ -8816,6 +8843,7 @@ async function startAdd(paths, meta, opts) {                                  //
   const kbpsPick = el('select', { onchange: () => { kbps = Number(kbpsPick.value); try { localStorage.setItem('hmdMp3Kbps', String(kbps)); } catch (e) { /* no storage */ } refresh(); } },
     ...[128, 192, 256, 320].map(k => el('option', { value: k, textContent: k + ' kbps', selected: k === kbps })));
   let spRefresh = null;
+  let mdSur = null, mdFit = null;                    // Rip LP on a standard disc: the ready-made surround goes into silent data tracks
   const refresh = () => {
     if (p.netmd) {
       info.textContent = 'The disc has ' + len(p.leftSeconds[chosen]) + ' of ' + chosen.toUpperCase() + ' free (' + p.trackCountNow + ' tracks now). The ' + picked().length + ' ticked ' + (picked().length === 1 ? 'file needs ' : 'files need ') + len(needNet()) + '.';
@@ -8852,6 +8880,7 @@ async function startAdd(paths, meta, opts) {                                  //
     fitBtn.style.display = picked().length && !fits(chosen) && !p.writeProtected ? '' : 'none';
     go.disabled = !fits(chosen);
     go.textContent = 'Add ' + picked().length + (picked().length === 1 ? ' track' : ' tracks') + ' to the disc';
+    if (mdFit) mdFit();
   };
   go.textContent = 'Add ' + good.length + (good.length === 1 ? ' track' : ' tracks') + ' to the disc';
   const gc = p.netmd ? null : groupChoice((opts && opts.folder) || '');       // a dropped folder: its name is the group name offered
@@ -8902,7 +8931,7 @@ async function startAdd(paths, meta, opts) {                                  //
     inRow('Artist', artistAll), inRow('Album', albumBox),
     el('label', { style: 'display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;cursor:pointer' }, el('span', { style: 'display:flex;gap:6px;align-items:center' }, nameBox, el('span', { className: 'meta', textContent: hasName ? 'Rename the disc' : 'Name the disc' })), nameText),
     artRow, folderArtRow);
-  go.onclick = () => runUpload(picked(), chosen, kbps, { opts, spatial: spOn() ? { info: spInfo, layouts: spLayout, codec: spCodec, quality: spQuality, up: upSel() ? { info: upInfo, mode: upMode, rear: upRear, method: upMethod } : null } : null, group: gc && gc.get(), artistInTitle: p.netmd && artistBox.checked, discTitle: nameBox.checked ? nameText.value.trim() : '', wantArt: !!albumBox.value.trim() && artBox.checked, folderArt: folderArtBox && folderArtBox.checked ? folderArt : '', albumAll: albumBox.value.trim() });
+  go.onclick = () => runUpload(picked(), chosen, kbps, { opts, mdSur: mdSur && mdSur.on.checked ? { premade, mode: mdSur.mode, quality: mdSur.qual.value } : null, spatial: spOn() ? { info: spInfo, layouts: spLayout, codec: spCodec, quality: spQuality, up: upSel() ? { info: upInfo, mode: upMode, rear: upRear, method: upMethod } : null } : null, group: gc && gc.get(), artistInTitle: p.netmd && artistBox.checked, discTitle: nameBox.checked ? nameText.value.trim() : '', wantArt: !!albumBox.value.trim() && artBox.checked, folderArt: folderArtBox && folderArtBox.checked ? folderArt : '', albumAll: albumBox.value.trim() });
   let psInfo = null;                                                                  // one file: it might be a whole album in one piece
   if (good.length === 1) { try { const q = await api().presplit_probe(good[0].path); if (q && !q.error && q.seconds > 60) psInfo = q; } catch (e) { /* the option is simply not offered */ } }
   const parts = [el('h2', { textContent: opts && opts.upmix ? 'Add to disc and create a Spatial surround version' : 'Add to disc' }), el('div', { className: 'sub', textContent: 'Edit the titles if you like, and untick any file you do not want to add. Nothing has been written yet.' + (opts && opts.upmix ? ' Choose 5.1 or 7.1 below. A Spatial version is made from each stereo file you leave ticked; the recorder still plays the original stereo.' : '') }), list, ...(psInfo ? [splitFirstRow(good[0].path, psInfo, meta, opts)] : [])];
@@ -8975,11 +9004,42 @@ async function startAdd(paths, meta, opts) {                                  //
       ...(upRow ? [upRow] : []),
       el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, keepBox, el('span', { textContent: 'Also keep the spatial version on the disc' })), spBody, helpLink('spatial')));
   }
-  if (hasPremade && p.netmd) parts.push(el('div', { className: 'notice warn', textContent: 'The surround versions are not sent to a standard disc yet: only the stereo tracks are added.' }));
+  if (hasPremade && p.netmd) {
+    const wide = good.filter(f => premade[f.path]);
+    let why = '', layout = '7.1';
+    try {
+      if (wide.length !== good.length) why = 'Not every track has a surround version.';
+      else {
+        const s = await api().spn_add_list(current, wide.map(f => f.path)); why = s.error || (s.bad || []).join(' ');
+        const pr = await api().spatial_probe(Object.values(premade)); layout = ((pr && pr.files && pr.files[0]) || {}).layout || '7.1';
+      }
+    } catch (e) { why = String((e && e.message) || e); }
+    if (why) parts.push(el('div', { className: 'notice warn', textContent: 'The surround versions cannot go on this disc, so only the stereo tracks are added. ' + why }));
+    else {
+      const mode = /^5\./.test(layout) ? '5.1' : '7.1';
+      const on = el('input', { type: 'checkbox', checked: true, style: 'width:auto', onchange: () => refresh() });
+      const qual = el('select', { onchange: () => refresh() }, ...[['low', 'Opus, Low (smallest)'], ['medium', 'Opus, Medium'], ['high', 'Opus, High']].map(([k, n]) => el('option', { value: k, textContent: n, selected: k === 'medium' })));
+      const room = el('div', { className: 'meta', style: 'white-space:normal' });
+      let asked = 0;
+      mdSur = { on, qual, mode };
+      mdFit = async () => {
+        const my = ++asked, list = picked();
+        qual.disabled = !on.checked;
+        if (!on.checked || !list.length) { room.textContent = on.checked ? '' : 'Only the stereo tracks will be added.'; return; }
+        go.disabled = true;
+        const fit = await api().spn_fit(mode, qual.value, list.map(r => r.f.seconds), true, chosen);
+        if (my !== asked) return;
+        room.textContent = fit.text; go.disabled = !(fit.ok && fits(chosen));
+      };
+      parts.push(el('div', { className: 'notice', style: 'display:grid;gap:6px' }, el('b', { textContent: 'Spatial audio' }),
+        el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer' }, on, el('span', { textContent: 'Put the ' + mode + ' versions made in Needledrop on this disc too' })),
+        el('label', {}, 'Quality ', qual), room));
+    }
+  }
   parts.push(nameRow, ...(gc ? [gc.row] : []), ...(artistRow ? [artistRow] : []), info, speedHint, longWarn, warn, fitBtn, noteEl, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   refresh();
   openFloat(...parts);
-}async function runUpload(rows, format, kbps, { opts, spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
+}async function runUpload(rows, format, kbps, { opts, mdSur, spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
   const lp = !!(opts && opts.lp);                               // Rip LP: its sleeve and links go on the disc after the tracks
   uploading = true; stopPlayer();
   const voice = voiceJob();
@@ -9003,8 +9063,11 @@ async function startAdd(paths, meta, opts) {                                  //
   let spToken = null, spPaths = {}, spPos = [], spUpNote = '';                                  // spatial: the stereo versions that are written in place of the originals
   if (!spatial) {                                                               // an ordinary add: writing, then finishing
     const writeAs = netmd ? 'md.' + (format || 'sp') : format === 'auto' ? (rows.every(x => x.f.kind === 'mp3') ? 'mp3' : 'pcm') : format;
+    const every = rows.map((x, i) => i), music = rows.reduce((a, x) => a + (x.f.seconds || 0), 0);
     board = jobBoard(rows.map(x => nameOf(x)), rows.map(x => x.f.seconds || 0), [
-      { key: 'write', title: rows.length === 1 ? 'Write the track to the disc' : 'Write the tracks to the disc', col: 'Written', rows: rows.map((x, i) => i), rate: 'write.' + writeAs, stall: 6, writing: true },
+      ...(mdSur ? [{ key: 'prep', title: 'Prepare the spatial audio', col: 'Prepared', rows: every, est: music / 10, stall: 10 }] : []),
+      { key: 'write', title: rows.length === 1 ? 'Write the track to the disc' : 'Write the tracks to the disc', col: 'Written', rows: every, rate: 'write.' + writeAs, stall: 6, writing: true },
+      ...(mdSur ? [{ key: 'store', title: 'Write the spatial audio to the disc', col: 'Spatial', rows: every, est: 40 * rows.length + music / 3, stall: 15, writing: true }] : []),
       { key: 'finish', title: 'Finish off the disc', est: finishEst(), stall: 2 }]);
     openFloat(head, board.el, board.stallBox, headNote);
   }
@@ -9047,8 +9110,47 @@ async function startAdd(paths, meta, opts) {                                  //
   head.textContent = 'Writing to the disc'; headNote.textContent = WRITING_NOTE; 
   writing = jbWriting(board, rows.length, m => (rows[m.file] && rows[m.file].title.value.trim()) || m.name, head);
   if (['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(format)) head.textContent = 'Encoding audio';                    // these are encoded on this PC first
-  board.begin('write', 'Starting to write to the disc…', ['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(format) ? 'encode' : 'disc');
-  const r = await api().upload(rows.map(x => ({ path: spPaths[x.f.path] || x.f.path, title: nameOf(x), artist: x.artist.value.trim(), album: albumAll || x.f.album })), format || 'sp', kbps || 192);
+  let r, mdNote = '';
+  if (mdSur) {                                                      // standard disc: the stereo songs, then each one's surround in a silent data track
+    head.textContent = 'Preparing the spatial audio';
+    await api().disc_spatial_begin();
+    if (appSettings.skipWriteCheck) await api().spn_skip_check(true);
+    let c = null;
+    try {
+      for (let i = 0; i < rows.length && !c; i++) {
+        const x = rows[i];
+        board.track('prep', i, 0.3, 'Track ' + (i + 1) + ' of ' + rows.length + ': ' + nameOf(x), 'encode');
+        const m = await api().spn_add_make(x.f.path, nameOf(x), mdSur.mode, 'opus', mdSur.quality, 'standard', i, rows.length, mdSur.premade[x.f.path]);
+        if (m.error || m.cancelled) c = { error: m.error || 'Cancelled.', added: 0 };
+        else board.track('prep', i, 1, 'Track ' + (i + 1) + ' of ' + rows.length + ': ' + nameOf(x) + ' (done)', 'encode');
+      }
+      if (!c) {
+        head.textContent = 'Writing to the disc';
+        board.begin('write', 'Starting to write to the disc…', 'disc');
+        window.onSpatialProgress = m => {
+          const f = m.total ? Math.min(1, m.done / m.total) : 0;
+          if (m.phase === 'spadd') { voice.upload({ file: m.n }, m.count); voice.progress((m.n + f) / m.count); board.track('write', m.n, f, 'Track ' + (m.n + 1) + ' of ' + m.count + ' — “' + m.name + '”', 'disc'); }
+          else if (m.phase === 'store') {                // one figure for all the data tracks: shared out, so that each track's own bar fills
+            const n = rows.length, k = Math.min(n - 1, Math.floor(f * n)), part = Math.min(1, f * n - k), check = m.step === 'verify';
+            board.track('store', k, appSettings.skipWriteCheck ? part : check ? 0.75 + 0.25 * part : 0.75 * part,
+              'Spatial file ' + (k + 1) + ' of ' + n + ': ' + (check ? 'reading back to check it' : 'writing to the disc') + '  ' + Math.round(100 * part) + '%', check ? 'check' : 'spdisc');
+          }
+        };
+        c = await api().spn_add_write(current, format || 'sp');
+      }
+    } catch (e) { c = { error: String((e && e.message) || e), added: 0 }; }
+    window.onSpatialProgress = null;
+    await api().disc_spatial_discard();
+    r = c.added ? { result: { added: c.added } } : { error: c.error || 'Nothing was added.' };
+    if (c.added) {
+      board.done('store', !c.error);
+      mdNote = c.error ? ' Spatial audio: ' + c.error : ' The ' + mdSur.mode + ' version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.';
+      if (c.reinsert) mdNote += ' Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again.';
+    }
+  } else {
+    board.begin('write', 'Starting to write to the disc…', ['hisp', 'hilp', 'hi48', 'at3p', 'lp2', 'lp4'].includes(format) ? 'encode' : 'disc');
+    r = await api().upload(rows.map(x => ({ path: spPaths[x.f.path] || x.f.path, title: nameOf(x), artist: x.artist.value.trim(), album: albumAll || x.f.album })), format || 'sp', kbps || 192);
+  }
   uploading = false; window.onUploadProgress = null;
   if (r.error) board.stop();
   if (spToken && r.error) api().spatial_discard(spToken);
@@ -9058,7 +9160,7 @@ async function startAdd(paths, meta, opts) {                                  //
     return;
   }
   try { api().presplit_clear(); } catch (e) { /* nothing to clear */ }          // the tracks made by "split it first" are on the disc now
-  let spNote = '';
+  let spNote = mdNote;
   if (!spToken) { head.textContent = 'Finishing off'; board.begin('finish', 'Putting the new tracks in order…'); }
   if (spToken) {                                                                  // the tracks are on the disc: now the hidden spatial files, linked to them
     uploading = true;
@@ -9081,6 +9183,7 @@ async function startAdd(paths, meta, opts) {                                  //
   const gn = await groupNew(before, albumAll || commonAlbum(rows.map(x => x.f.album)), group);
   let lpArt = null;                                               // Rip LP: the sleeve is the new group's picture too
   if (lp && opts.art && gn && gn.name && !gn.warn) { lpArt = await api().groupart_set(gn.name, opts.art); if (lpArt && !lpArt.error) gaApply(lpArt); }
+  if (board) board.online();
   let named = '', art = '', nameWarn = false;
   if (discTitle || wantArt || folderArt) {
     uploading = true;
@@ -9144,7 +9247,7 @@ async function startAdd(paths, meta, opts) {                                  //
     sub: (discTitle && !nameWarn ? discTitle : (curDisc && curDisc.title)) || '',
     tiles: [[added, added === 1 ? 'track added' : 'tracks added'], spatial && spPos.length && !spBad ? [spPos.length, (made || 'spatial') + (spPos.length === 1 ? ' version' : ' versions'), 'spatial'] : null, [jbTook(board.took()), 'time taken']],
     lines: [{ text: (added === 1 ? 'The track is' : 'The tracks are') + ' written to the disc.' },
-      spatial ? { text: spNote, kind: spBad ? 'warn' : 'ok' } : null,
+      spatial || mdSur ? { text: spNote, kind: spBad ? 'warn' : 'ok' } : null,
       made && !spBad ? { text: spatial.up.method === 'smart' ? 'Surround made with the Smart method.' : 'Surround made with the Standard method. ' + spUpNote + '.' } : null,
       gn ? { text: gn.text, kind: gn.warn ? 'warn' : 'ok' } : null,
       lpArt ? { text: lpArt.error ? 'The LP sleeve could not be set as the group’s picture: ' + lpArt.error : 'The LP sleeve is now the picture of the group. “Save group pictures to the disc…” (Groups tab) copies it onto the disc.', kind: lpArt.error ? 'warn' : 'ok' } : null,
@@ -12265,6 +12368,7 @@ function popLabels() {
     tvLyrics: t('TV lyrics'), tvLyricsTip: t('While a spatial track plays as 5.1 / 7.1 surround on the TV: show its lyrics on the TV screen (on) or the still picture (off). The playing track restarts on the TV from the same place.'),
     chan: t('Channels'), chanTip: t('The volume of each channel of a spatial track (headphone mix and Google TV sound)'), chReset: t('Reset all to 0 dB'), tvFont: t('TV font'), tvFontTip: t('The typeface of the lyric screen on the TV (the same choice as in Settings). A 5.1 / 7.1 track that is playing restarts on the TV from the same place; otherwise it applies from the next track.'),
     lyrTimingTip: t('Lyrics timing: if the lit line comes too early, press − (later); too late, press + (earlier)'),
+    editLyr: t('Edit lyrics'), editLyrTip: t('Correct wrong words or line times in the lyrics of this track'), editHint: t('Change the words, or the [mm:ss.xx] time in front of a line.'), save: t('Save these lyrics'), cancel: t('Cancel'), stereo: t('Stereo'),
     volume: t('Volume'), lyrics: t('Lyrics'), elapsed: t('Elapsed'), remaining: t('Remaining'), trackLength: t('Track length'), discElapsed: t('Disc elapsed'), discRemaining: t('Disc remaining'), discTotal: t('Disc total'), splitTip: t('Drag to change the width of the lyrics. Double-click for the usual width.') };
 }
 function popVars() {
@@ -12279,6 +12383,7 @@ function popState(full) {
   const m = { t: 'state', ok, title: ok ? ($('npTitle').textContent || (t.title && t.title !== '(untitled)' ? t.title : 'Track ' + nowNum)) : '', artist: ok ? (t.artist || '') : '', album: ok ? (t.album || '') : '',
     status: ok ? ($('npStatus').textContent || '') : '', playing: ok && isPlaying(), tcur: $('tcur').textContent, ttot: $('ttot').textContent, seek: Number($('seek').value) || 0,
     vol: $('vol').style.display === 'none' ? null : Number($('vol').value),
+    sv: svState(),
     tvl: $('tvlBtn').classList.contains('hidden') ? -1 : (appSettings.spatialTvLyrics !== false ? 1 : 0),          // lyrics on a TV during 5.1: -1 not available, 0 off, 1 on
     ch: chNames() ? { names: chNames(), gains: chGains, words: Object.fromEntries(Object.entries(CH_WORDS).map(([k, v]) => [k, t_(v)])), msg: chMsg } : null,                                 // the pop-out's Channels panel
     tvf: castTarget && castTarget.kind === 'cast' ? (appSettings.tvFont || 'Segoe UI') : '',                       // the TV's lyric font (empty: no Google TV is the player)
@@ -12330,10 +12435,28 @@ function popMessage(ev) {
   else if (m.t === 'geom') { try { localStorage.setItem('mdm.popSize', JSON.stringify({ w: m.w, h: m.h, x: m.x, y: m.y })); } catch (e) { /* not kept */ } }
   else if (m.t === 'lyrOff') { popOut.lead = Number(m.v) || 0; lyrOffDiscKeep(popOut.lead); tvShiftSend(); }
   else if (m.t === 'ch') chSet(String(m.n || ''), Number(m.v) || 0);
+  else if (m.t === 'lyrEdit' || m.t === 'lyrSave') popLyrEdit(m);
   else if (m.t === 'chReset') chReset();
   else if (m.t === 'tvl') tvlSet(!!m.v);
+  else if (m.t === 'sv') svSet(!!m.v);
   else if (m.t === 'tvFont') tvFontSet(String(m.v || ''));
   else if (m.t === 'dock' || m.t === 'bye') popDock();
+}
+// Correcting lyrics from the pop-out window: the text goes there and the saved words come back.
+async function popLyrEdit(m) {
+  const say = x => { if (popOut.ch) popOut.ch.postMessage(x); };
+  if (m.t === 'lyrEdit') {
+    const n = nowNum, t = trackMap.get(n);
+    if (!t || uploading) return;
+    const r = await api().lyrics_get_text(n);
+    if (!r.error) say({ t: 'lyrText', n, title: t.title, text: r.text });
+    return;
+  }
+  const t = trackMap.get(m.n);
+  if (!t || t.title !== m.title || uploading) { say({ t: 'lyrSaved', error: uploading ? 'The program is busy with the disc. Try again when it has finished.' : 'That track is no longer on the disc.' }); return; }
+  const r = await api().lyrics_set_text(m.n, m.text);
+  if (!r.error) { lyrApply(r); toast('Lyrics saved for “' + t.title + '”.'); }
+  say({ t: 'lyrSaved', error: r.error || '' });
 }
 async function popOpen() {
   if (popOut.on) { api().popout_open(); return; }                  // already open: bring it forward
@@ -12670,7 +12793,7 @@ async function lyrLoad(num) {
     const d = await api().lyrics_get(num);
     if (lyr.num !== num) return;                                                  // another track started meanwhile
     if (!d.none) {
-      lyr.data = d; $('lyrSrc').textContent = d.source === 'whisper' ? 'made by listening, may contain mistakes' : '';
+      lyr.data = d; popOut.lyrKey = ''; $('lyrSrc').textContent = d.source === 'whisper' ? 'made by listening, may contain mistakes' : '';
       const box = $('lyrLines'); box.classList.toggle('plain', !d.synced);
       lyr.rows = d.lines.map(l => el('div', { textContent: l[1] || (d.synced ? '♪' : '') }));
       $('lyrTrack').append(...lyr.rows);
@@ -12724,6 +12847,7 @@ $('lyrRemove').addEventListener('click', async () => {                          
   lyrApply(r); toast('Lyrics removed from this track.');
 });
 $('lyr').addEventListener('click', () => openLyrics());
+$('lyrEditNow').addEventListener('click', () => { if (trackMap.get(nowNum) && lyr.data && !uploading) lyrEdit(nowNum, true); });
 // Looks the tracks up in the lyrics services with a progress sheet (silent: no sheet, just a message at the end). Used by the Lyrics sheet's
 // "Find lyrics" button and, for a pre-recorded disc, automatically after the disc lookup.
 async function lyrFindAllRun(nums, silent, auto) {
@@ -12771,17 +12895,17 @@ async function lyrFindAllRun(nums, silent, auto) {
   }
   return r;                                                                     // the result, for the automatic identify window (it uses r.hint)
 }
-async function lyrEdit(n) {                                                       // a text box with the saved lyrics: change the words, or the [mm:ss.xx] time in front of a line
+async function lyrEdit(n, fromCard) {                                                       // a text box with the saved lyrics: change the words, or the [mm:ss.xx] time in front of a line
   const t = trackMap.get(n), r = await api().lyrics_get_text(n);
   if (r.error) { toast(r.error, true); return; }
   const box = el('textarea', { value: r.text, spellcheck: false, style: 'width:100%;height:46vh;font-family:Consolas,monospace;font-size:13px;white-space:pre;box-sizing:border-box' });
   openSheet(el('h2', { textContent: 'Edit the lyrics of ' + t.title }),
     el('div', { className: 'sub', textContent: 'Timed lyrics have the time in front of every line, like [01:23.50] words. Change the words, or the time of a line, or delete a line. Lines without a time make plain text lyrics (they cannot follow the singing). To move all the lines earlier or later at once, use the timing - / + in the Pop Out window instead.' }),
-    box, el('div', { className: 'row' }, el('button', { textContent: 'Back', onclick: () => openLyrics() }),
+    box, el('div', { className: 'row' }, el('button', { textContent: fromCard ? 'Cancel' : 'Back', onclick: () => fromCard ? closeSheet() : openLyrics() }),
       el('button', { className: 'primary', textContent: 'Save these lyrics', onclick: async () => {
         const u = await api().lyrics_set_text(n, box.value);
         if (u.error) { toast(u.error, true, 6000); return; }
-        lyrApply(u); toast('Lyrics saved for “' + t.title + '”.'); openLyrics();
+        lyrApply(u); toast('Lyrics saved for “' + t.title + '”.'); if (fromCard) closeSheet(); else openLyrics();
       } })));
   floatSheet(true);
 }

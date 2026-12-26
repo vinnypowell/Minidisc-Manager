@@ -1,0 +1,23 @@
+/* 0.77.0: surround from Rip LP on standard discs, stereo / surround switch, lyric editing */
+I18N.add([
+  ["What the TV or speaker is sent: the normal stereo track, or the surround version (for a soundbar or receiver).", "Lo que se envía al televisor o altavoz: la pista estéreo normal o la versión envolvente (para una barra de sonido o un receptor)."],
+  ["What plays here: the normal stereo track, or the surround version mixed for headphones (also over Bluetooth).", "Lo que suena aquí: la pista estéreo normal o la versión envolvente mezclada para auriculares (también por Bluetooth)."],
+  ["Switched to the surround version.", "Cambiado a la versión envolvente."],
+  ["The next track you play will use its surround version.", "La próxima pista que reproduzcas usará su versión envolvente."],
+  ["Not every track has a surround version.", "No todas las pistas tienen versión envolvente."],
+  ["The surround versions cannot go on this disc, so only the stereo tracks are added. {x}", "Las versiones envolventes no pueden ir en este disco, así que solo se añaden las pistas estéreo. {x}"],
+  ["Only the stereo tracks will be added.", "Solo se añadirán las pistas estéreo."],
+  ["Put the {x} versions made in Needledrop on this disc too", "Poner también en este disco las versiones {x} creadas en Needledrop"],
+  ["Nothing was added.", "No se ha añadido nada."],
+  ["The {x} version of {n} track is stored on the disc.", "La versión {x} de {n} pista está guardada en el disco."],
+  ["The {x} version of {n} tracks is stored on the disc.", "La versión {x} de {n} pistas está guardada en el disco."],
+  ["Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again.", "Antes de reproducir nada de este disco: desenchufa el cable USB, saca el disco y vuelve a meterlo, y conéctalo de nuevo."],
+  ["Edit lyrics", "Editar la letra"],
+  ["Correct wrong words or line times in the lyrics of this track", "Corregir palabras o tiempos erróneos en la letra de esta pista"],
+  ["Change the words, or the [mm:ss.xx] time in front of a line.", "Cambia las palabras o el tiempo [mm:ss.xx] delante de una línea."],
+  ["The program is busy with the disc. Try again when it has finished.", "El programa está ocupado con el disco. Inténtalo cuando haya terminado."],
+  ["That track is no longer on the disc.", "Esa pista ya no está en el disco."],
+  ["The tracks are written. The online searches are taking a while, so please wait. Do not unplug the recorder.", "Las pistas ya están grabadas. Las búsquedas en línea tardan un poco, espera. No desconectes la grabadora."],
+  ["Spatial file {n} of {n2}: writing to the disc  {n3}%", "Archivo espacial {n} de {n2}: grabando en el disco  {n3} %"],
+  ["Spatial file {n} of {n2}: reading back to check it  {n3}%", "Archivo espacial {n} de {n2}: releyendo para comprobarlo  {n3} %"],
+], 'es');
