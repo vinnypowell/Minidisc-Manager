@@ -303,7 +303,7 @@ class AlbumMixin:
         track gets its own small file. The page is given the address of the current track's file when the TV passes into that track."""
         try:
             name = 'albumviz-%s-%d.m4a' % (vid, number)
-            path = os.path.join(PLAY_DIR, name)
+            path = os.path.join(self._play_dir, name)
             r = subprocess.run([self._ffmpeg_path(), '-hide_banner', '-loglevel', 'error', '-y', '-i', src['path'], '-af', flt + ',aresample=48000', '-ac', '2',
                                 '-c:a', 'aac', '-b:a', '160k', '-f', 'mp4', '-movflags', '+faststart', path + '.part'], capture_output=True, text=True, creationflags=_nowin())
             if r.returncode or not os.path.exists(path + '.part'):
@@ -328,7 +328,7 @@ class AlbumMixin:
         font, caption, ff = self._app_setting('tvFont'), self._caption(), self._ffmpeg_path()
         self._lv_stop()
         vid = '%d' % int(time.time() * 1000)
-        out_dir = os.path.join(PLAY_DIR, 'lyricvideo-' + vid)
+        out_dir = os.path.join(self._play_dir, 'lyricvideo-' + vid)
         os.makedirs(out_dir, exist_ok=True)
         port = self._free_port()
         W, H, FPS = lyricvideo.W, lyricvideo.H, lyricvideo.FPS

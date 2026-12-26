@@ -143,7 +143,7 @@ class CastMixin:
         import hashlib
         if atmos is not None and atmos.eligible(src.get('names')):                 # a 7.1 / 7.1.4 track: Dolby Atmos (5.1 core + side information); on any failure the 5.1 below
             aname = 'surround-atmos1-%s.mp4' % hashlib.sha1((src['path'] + src.get('gsig', '')).encode('utf-8')).hexdigest()[:14]
-            apath = os.path.join(PLAY_DIR, aname)
+            apath = os.path.join(self._play_dir, aname)
             try:
                 if not (os.path.exists(apath) and os.path.getsize(apath) > 1000):
                     t0 = time.time()
@@ -156,7 +156,7 @@ class CastMixin:
             except Exception as exc:
                 self.log('surround audio: Dolby Atmos not used (%s), 5.1 instead' % exc)
         name = 'surround-%s.mp4' % hashlib.sha1((src['path'] + src['filter']).encode('utf-8')).hexdigest()[:14]
-        path = os.path.join(PLAY_DIR, name)
+        path = os.path.join(self._play_dir, name)
         if not (os.path.exists(path) and os.path.getsize(path) > 1000):
             tmp = path + '.part'
             r = subprocess.run([os.path.join(HERE, 'runtime', 'ffmpeg.exe'), '-hide_banner', '-loglevel', 'error', '-y', '-i', src['path'], '-vn', '-af', src['filter'],
@@ -215,7 +215,7 @@ class CastMixin:
             title, artist, album = title or 'Track', artist or '', track.get('album') or ''
             line = self._surround_label(track)
             name = 'splash-%s.jpg' % hashlib.sha1(repr((title, artist, album, line, self._caption(), self._codec_line(track), len(cover or b''))).encode('utf-8')).hexdigest()[:14]
-            path = os.path.join(PLAY_DIR, name)
+            path = os.path.join(self._play_dir, name)
             if not os.path.exists(path):
                 W, H = 1280, 720
                 img = Image.new('RGB', (W, H), (14, 20, 28))
@@ -257,7 +257,7 @@ class CastMixin:
                 cap = self._caption()
                 if cap:
                     d.text((70, H - 62), fit(cap, font(24), W - 140), font=font(24), fill=(120, 134, 150))
-                os.makedirs(PLAY_DIR, exist_ok=True)
+                os.makedirs(self._play_dir, exist_ok=True)
                 img.save(path + '.part', 'JPEG', quality=88)
                 os.replace(path + '.part', path)
             st = {'key': 'splash-' + name, 'name': name, 'format': 'jpg', 'path': path, 'total': os.path.getsize(path), 'mime': 'image/jpeg', 'done': True,
@@ -275,13 +275,13 @@ class CastMixin:
         try:
             import hashlib
             name = 'surroundvid-%s.mp4' % hashlib.sha1((sound['name'] + pic['name'] + '25fps').encode('utf-8')).hexdigest()[:14]
-            path = os.path.join(PLAY_DIR, name)
+            path = os.path.join(self._play_dir, name)
             if not (os.path.exists(path) and os.path.getsize(path) > 1000):
                 tmp = '%s.%s.part' % (path, os.urandom(4).hex())         # its own name: two requests can make this at once
                 ff, nowin = os.path.join(HERE, 'runtime', 'ffmpeg.exe'), getattr(subprocess, 'CREATE_NO_WINDOW', 0)
                 # The picture never changes, so only 2 seconds of it are encoded (the same video settings as the lyric video; a Google TV needs them) and that
                 # clip is repeated by copying: the whole video is made in well under a second instead of encoding every frame (about 12 s for 8 minutes).
-                clip = os.path.join(PLAY_DIR, 'splashclip-%s.mp4' % hashlib.sha1((pic['name'] + '25fps').encode('utf-8')).hexdigest()[:14])
+                clip = os.path.join(self._play_dir, 'splashclip-%s.mp4' % hashlib.sha1((pic['name'] + '25fps').encode('utf-8')).hexdigest()[:14])
                 r = None
                 if not (os.path.exists(clip) and os.path.getsize(clip) > 500):
                     r = subprocess.run([ff, '-hide_banner', '-loglevel', 'error', '-y', '-loop', '1', '-framerate', '25', '-i', pic['path'], '-t', '2',
@@ -361,7 +361,7 @@ class CastMixin:
             font = self._app_setting('tvFont')
             self.log('5.1 lyric video: timing offset %.2f s (track %.2f s, pop-out shift %.2f s), %d lyric lines' % (offset, float(ly.get('offset') or 0), self._tv_shift(), len(lines)))
             name = 'surroundlyr-%s.mp4' % hashlib.sha1(repr((sound['name'], title, artist, album, caption, note, offset, lines, len(cover or b''), font, 'layout2')).encode('utf-8')).hexdigest()[:14]      # 'layout2': bump when the screen's look changes, so old cached files are not reused
-            path = os.path.join(PLAY_DIR, name)
+            path = os.path.join(self._play_dir, name)
             if not (os.path.exists(path) and os.path.getsize(path) > 1000):
                 if not lyricvideo.make_surround_mp4(os.path.join(HERE, 'runtime', 'ffmpeg.exe'), sound['path'], path, title or 'Track', artist or '', lines, offset,
                                                     float(track.get('seconds') or 0), cover, caption, album, note, self.log, font):
@@ -521,7 +521,7 @@ class CastMixin:
             deck = {'pos': sum(1 for t in tracks if t['number'] <= num), 'count': len(tracks), 'length': float(track.get('seconds') or 0)} if num is not None and tracks else None
             note = self._spatial_note(track)
             self.log('lyric video: timing offset %.2f s (track %.2f s, pop-out shift %.2f s), %d lyric lines' % (float(ly.get('offset') or 0) - self._tv_shift(), float(ly.get('offset') or 0), self._tv_shift(), len(lines)))
-            job = lyricvideo.Job(os.path.join(HERE, 'runtime', 'ffmpeg.exe'), stream['path'], os.path.join(PLAY_DIR, 'lyricvideo-' + vid),
+            job = lyricvideo.Job(os.path.join(HERE, 'runtime', 'ffmpeg.exe'), stream['path'], os.path.join(self._play_dir, 'lyricvideo-' + vid),
                                  title or 'Track', artist or '', lines, float(ly.get('offset') or 0) - self._tv_shift(), float(track.get('seconds') or 0),
                                  cover, self.log, growing=not stream.get('done'), caption=self._caption(), album=track.get('album') or '',
                                  viz=getattr(self, '_cast_viz', None), start=start, deck=deck, note=note, font=self._app_setting('tvFont'))

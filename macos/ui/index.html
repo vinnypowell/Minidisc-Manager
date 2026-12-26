@@ -773,7 +773,9 @@
 <script src="lang_p46.js"></script>
 <script src="lang_es_p46.js"></script>
 <script src="lang_p47.js"></script>
+<script src="lang_p48.js"></script>
 <script src="lang_es_p47.js"></script>
+<script src="lang_es_p48.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -2021,7 +2023,7 @@ function driverHelp() {
 }
 async function scan() {
   $('dot').classList.remove('on');
-  const slowScan = setTimeout(() => toast('The disc is still being read for what is playing, so the scan has to wait. It starts as soon as that read ends, or press Stop to scan now.', false, 9000), 2500);
+  const slowScan = setTimeout(() => toast(nowNum ? 'The disc is still being read for what is playing, so the scan has to wait. It starts as soon as that read ends, or press Stop to scan now.' : 'Still reading the disc…', false, nowNum ? 9000 : 4000), 2500);      // a Hi-MD disc can simply take a few seconds
   let r; try { r = await api().scan(); } finally { clearTimeout(slowScan); }
   const sel = $('devices'); sel.textContent = '';
   if (r.devices.length < 2) { recList = []; sideCache = {}; setSide(false); renderCards(); }
@@ -7901,7 +7903,7 @@ async function showSide() {
   stopPlayer(); setSide(true); renderCards(); renderSide();
 }
 // "Sony MZ-NH700/NH800" is a mouthful aloud: "the NH700". Two of the same model: "the other recorder".
-const shortRec = n => String(n || '').split(' · ')[0].replace(/^Sony\s+(MZ-)?/, '').split('/')[0].trim();
+const shortRec = n => String(n || '').split(' · ')[0].replace(/^(Sony\s+)?(MZ-)?/, '').split('/')[0].trim();
 const toRec = (from, to) => shortRec(to.name) && shortRec(to.name) !== shortRec(from.name) ? 'the ' + shortRec(to.name) : 'the other recorder';
 async function copyAcross(from, to, numbers, note) {
   if (uploading) return;
@@ -9586,7 +9588,7 @@ async function openWalkman(startMode) {                    // 'toDisc': add trac
     const sel = () => {
       const ns = numsNow(), base = baseNums(), left = base.length - ns.length;
       headLine.textContent = !ns.length ? 'No tracks chosen: tick at least one below'
-        : whole ? (left ? 'Copying ' + ns.length + ' of the disc' + Q + 's ' + allNums.length + ' tracks (' + left + ' left out)' : 'Copying the whole disc: all ' + allNums.length + (allNums.length === 1 ? ' track' : ' tracks'))
+        : whole ? (left ? 'Copying ' + ns.length + ' of the disc’s ' + allNums.length + ' tracks (' + left + ' left out)' : 'Copying the whole disc: all ' + allNums.length + (allNums.length === 1 ? ' track' : ' tracks'))
         : 'Copying only ' + (left ? ns.length + ' of the ' + base.length + ' ticked tracks (' + left + ' left out)' : 'the ' + ns.length + ' ticked ' + (ns.length === 1 ? 'track' : 'tracks')) + ' (not the whole disc)';
       const g = guess(ns);
       if (!artistEdited) artist.value = g.artist;
@@ -12258,7 +12260,11 @@ function lyrTick() {
   const r = lyr.rows[Math.max(i, 0)], box = $('lyrLines');
   if (r) $('lyrTrack').style.transform = 'translateY(' + Math.min(0, Math.round(box.clientHeight / 2 - (r.offsetTop + r.offsetHeight / 2))) + 'px)';      // the current line goes to the middle (the first ones stay at the top)
 }
-function lyrFrame() { if (nowNum !== lyr.num) lyrLoad(nowNum); lyrTick(); requestAnimationFrame(lyrFrame); }           // every frame: a line changes the moment its time comes. A new track (or none) is noticed here too.
+function lyrFrame() {                                              // every frame while timed lyrics are being followed: a line changes the moment its time comes
+  if (nowNum !== lyr.num) lyrLoad(nowNum);                        // a new track (or none) is noticed here too
+  lyrTick();
+  if (nowNum && lyr.data && lyr.data.synced) requestAnimationFrame(lyrFrame); else setTimeout(lyrFrame, 200);      // nothing to follow: a look five times a second is enough
+}
 requestAnimationFrame(lyrFrame);
 setInterval(() => { if (popOut.on) lyrTick(); }, 40);                        // while popped out the main window is often behind or hidden and its frames stop: keep the lyrics on time
 $('lyrBtn').addEventListener('click', () => {

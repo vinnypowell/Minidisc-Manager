@@ -59,7 +59,7 @@ class PopoutMixin:
             base = str(getattr(self._window, 'real_url', '') or getattr(self._window, 'original_url', '') or '')
             if not base.startswith('http'):
                 return {'error': 'The pop-out window needs the program\'s own page address, which is not available here.'}
-            url = urllib.parse.urljoin(base, 'popout.html')
+            url = urllib.parse.urljoin(base, 'popout.html' + ('?tab=2' if self._tab_port else ''))       # each tab talks to its own pop-out
             saved = _geom_read()                                  # the window as it was when it was closed last time (the page cannot say: it only sees the inside of the window)
             try:
                 width = int(saved.get('w') or width or 760)
@@ -72,6 +72,8 @@ class PopoutMixin:
             h = max(320, min(int(height or 560), 3000))
             pos = {}
             try:
+                if self._tab_port and x is not None and y is not None:
+                    x, y = int(x) + 40, int(y) + 40       # not exactly on top of the first tab's one
                 if x is not None and y is not None and _on_screen(int(x), int(y), w, h):
                     pos = {'x': int(x), 'y': int(y)}              # where the window was last time
             except (TypeError, ValueError):

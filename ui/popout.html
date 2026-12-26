@@ -163,7 +163,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ch = new BroadcastChannel('mdm-popout');
+  const ch = new BroadcastChannel(location.search.indexOf('tab=2') >= 0 ? 'mdm-popout-2' : 'mdm-popout');
   const post = m => { try { ch.postMessage(m); } catch (e) { /* the channel is gone */ } };
   const cv = $('cv'), g = cv.getContext('2d');
   let volDrag = false, volT = 0, lastState = 0, seeking = false, haveStyles = '', waitingText = 'Waiting for the main window…', idleText = 'Nothing is playing', ok = false, connected = false;

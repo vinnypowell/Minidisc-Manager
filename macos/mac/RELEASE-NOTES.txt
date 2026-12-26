@@ -1,3 +1,9 @@
+0.76.0
+- Fixed: turning a Hi-MD disc back into a standard disc did not work on the Mac.
+- Fixed: choosing only some of a disc's tracks to save to a Walkman.
+- Less processor use while nothing is playing.
+- (Using two recorders at once, in tabs, is new in this version on Windows only.)
+
 0.75.0
 - A genre for each disc, shown as a badge in Disc Information, and for each group on a Hi-MD disc.
 - Many missing French, German, Dutch and Spanish texts added.

@@ -69,7 +69,7 @@ def _remove(files):
 class CastCopiesMixin:
     def _cast_dir(self):
         """Where files read or made for casting go: the saved-copies folder, or the temporary one when the setting is off."""
-        return CAST_DIR if self._app_setting('keepCastCopies') is not False else PLAY_DIR
+        return CAST_DIR if self._app_setting('keepCastCopies') is not False else self._play_dir
 
     def _cast_note(self, *paths, label=''):
         """Remembers that these files (in CAST_DIR) belong to the disc that is loaded. A new album video replaces the disc's older ones."""

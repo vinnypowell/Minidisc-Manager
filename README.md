@@ -2,7 +2,19 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.75.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.76.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.76.0: use two recorders at once
+
+**Fixed:** in 0.75.0 on Windows, adding tracks could stay on “Finishing off”, and the group, disc name, art, links and lyrics were skipped. Please update.
+
+- **A tab for each recorder (Windows):** write to one while you browse, play or add to the other. Press **Use both recorders at once**.
+- **Either tab can cast** to your TV or speaker, and has its own Pop Out window.
+- **You can see what each is doing:** a tab says *working* or *waiting for you*, and spoken prompts name the recorder and take turns.
+- **Fixed:** choosing only some of a disc’s tracks to save to a Walkman; on the Mac, turning a Hi-MD disc back into a standard disc.
+- **Lighter:** less processor use while nothing is playing.
+
+Convert, split and combine, clone, disc packages, copying between recorders, CD, Rip LP and streaming recording are used with one view. Tried with an MZ-NH700 and an MZ-NH600.
 
 ## New in 0.75.0: genres, and a better Rip LP
 

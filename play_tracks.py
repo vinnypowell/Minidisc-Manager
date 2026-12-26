@@ -9,7 +9,7 @@ import threading
 import time
 
 import mediaserver
-from mdm_paths import COPIES_DIR, NETMD_HELPER, PLAY_DIR
+from mdm_paths import COPIES_DIR, NETMD_HELPER
 
 
 class PlayMixin:
@@ -115,14 +115,14 @@ class PlayMixin:
         self._clean_play_dir()
 
     def _clean_play_dir(self, keep=None):
-        if not os.path.isdir(PLAY_DIR):
+        if not os.path.isdir(self._play_dir):
             return
         keep = {keep} if isinstance(keep, str) else set(keep or ())
         keep |= set(getattr(self, '_pin', None) or ())            # the track a Sonos room is playing and the one queued after it (see tv_album.py)
-        for f in os.listdir(PLAY_DIR):
+        for f in os.listdir(self._play_dir):
             if f not in keep:
                 try:
-                    os.remove(os.path.join(PLAY_DIR, f))
+                    os.remove(os.path.join(self._play_dir, f))
                 except OSError:
                     pass                           # still being served; it goes at the next clean-up
 
@@ -141,7 +141,7 @@ class PlayMixin:
         fmt = 'wav'                                            # ATRAC and MP3 are decoded to WAV as they are read, so playback starts at once
         key = hashlib.sha1(('%s|%d|%d|%d|%s' % (disc_key, number, track['blocks'], track['seconds'], 'x' if patch else '')).encode()).hexdigest()[:16]
         name = '%s.%s' % (key, fmt)
-        st = {'key': key, 'name': name, 'format': fmt, 'path': os.path.join(PLAY_DIR, name), 'total': 0,
+        st = {'key': key, 'name': name, 'format': fmt, 'path': os.path.join(self._play_dir, name), 'total': 0,
               'mime': 'audio/wav' if fmt == 'wav' else 'audio/mpeg', 'done': False, 'failed': False,
               'cancelled': False, 'announced': False, 'error': '',
               'cmd': ('fetch_stream' if patch else 'fetch') if netmd else 'dump', 'helper': NETMD_HELPER if netmd else None,
@@ -359,7 +359,7 @@ class PlayMixin:
                 self._clean_play_dir(keep=self._ra_keep(number) | {name})
                 self._readahead_kick(cached, int(index))       # the tracks after this one are read while it plays
             return self._play_reply(cached)
-        os.makedirs(PLAY_DIR, exist_ok=True)
+        os.makedirs(self._play_dir, exist_ok=True)
         self._clean_play_dir(keep=self._ra_keep(number) if netmd else None)       # the tracks around this one that are already read stay
         self._cache.pop(key, None)
         self._streams = {n: s for n, s in self._streams.items() if s['done']}

@@ -524,7 +524,7 @@ class SpatialMixin:
             self._active['announced'] = False
         self._cancel_extract()
         key, name, path = self._sp_render_target(track)
-        os.makedirs(PLAY_DIR, exist_ok=True)
+        os.makedirs(self._play_dir, exist_ok=True)
         self._ensure_server()
         if not (os.path.exists(path) and self._sp_cache.get(key) == path):
             self._play_mutex.release()                             # a newer request may replace this one while the file is read
@@ -700,7 +700,7 @@ class SpatialMixin:
         sp = track['spatial']
         key = '%s|%s|%d%s' % (self._disc_key, sp['file'], sp['bytes'], spatial.gain_sig())          # the Channels window's settings are part of the picture
         name = 'spatial-%s.wav' % uuid.uuid5(uuid.NAMESPACE_URL, key).hex[:16]
-        return key, name, os.path.join(PLAY_DIR, name)
+        return key, name, os.path.join(self._play_dir, name)
 
     def _sp_prefetch_next(self, number, mine):
         """A 5.1 track has just started on a TV. If the next track also has a spatial version, its file is read from the disc and everything the TV needs

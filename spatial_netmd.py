@@ -236,8 +236,8 @@ class SpatialNetMdMixin:
             if any((getattr(d, 'bus', None), getattr(d, 'address', None)) == self._spn_stale for d in self._devices):
                 return None, 'The recorder needs a moment with the disc first: unplug the USB cable, take the disc out and put it back in, then plug it in again and press rescan.'
             self._spn_stale = None
-        os.makedirs(PLAY_DIR, exist_ok=True)
-        base = os.path.join(PLAY_DIR, 'spdata-' + uuid.uuid4().hex[:8])
+        os.makedirs(self._play_dir, exist_ok=True)
+        base = os.path.join(self._play_dir, 'spdata-' + uuid.uuid4().hex[:8])
         try:
             with self._lock:
                 res = self._run_helper('fetch', {'index': int(index), 'out': base, 'exploit': bool(exploit), 'raw': True}, on_event, helper=NETMD_HELPER)
@@ -374,8 +374,8 @@ class SpatialNetMdMixin:
                 job['got'] = m.get('done') or job['got']
 
         def work():
-            os.makedirs(PLAY_DIR, exist_ok=True)
-            out = os.path.join(PLAY_DIR, 'spstream-%s.atrac3.wav' % uuid.uuid4().hex[:8])
+            os.makedirs(self._play_dir, exist_ok=True)
+            out = os.path.join(self._play_dir, 'spstream-%s.atrac3.wav' % uuid.uuid4().hex[:8])
             box, state = {}, {}
 
             def read():

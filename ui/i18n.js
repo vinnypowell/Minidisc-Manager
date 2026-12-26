@@ -22,6 +22,7 @@
   const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CANVAS: 1, CODE: 1, PRE: 1 };
   let observer = null, queue = new Set(), pending = false;
+  let used = false;                       // a language other than English has been on screen: until then there is nothing to translate or put back
 
   LANGS.forEach(l => { exact[l[0]] = new Map(); pats[l[0]] = []; });
 
@@ -176,6 +177,7 @@
 
   function flush() {
     pending = false;
+    if (!used) { queue.clear(); return; }
     const nodes = Array.from(queue); queue = new Set();
     if (observer) observer.disconnect();                            // our own edits must not come back as new changes
     try { nodes.forEach(walk); } finally { observe(); }
@@ -191,9 +193,10 @@
   function set(lang, remember) {
     if (!exact[lang]) lang = 'en';
     cur = lang;
+    const wasUsed = used; used = used || lang !== 'en';
     document.documentElement.setAttribute('lang', lang);
     if (remember !== false) { try { localStorage.setItem('lang', lang); } catch (e) { /* not remembered */ } }
-    if (document.body) { if (observer) observer.disconnect(); try { walk(document.body); } finally { observe(); } }
+    if (document.body) { if (observer) observer.disconnect(); try { if (used || wasUsed) walk(document.body); } finally { observe(); } }
     document.title = t('MiniDisc Manager');
     paintPicker();
     window.dispatchEvent(new CustomEvent('languagechange-app', { detail: lang }));

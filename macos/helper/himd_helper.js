@@ -1097,7 +1097,7 @@ const commands = {
     // disc (tried on an MZ-NH700, 2026-12-22). Refused for 1GB discs, which can only be Hi-MD.
     async erase_to_standard() {
         const ids = himdjs.DevicesIds.filter(d => d.vendorId === 0x054c).map(d => ({ vendorId: d.vendorId, productId: d.deviceId }));
-        const webusb = pickingWebUSB(WebUSB, { allowedDevices: ids, deviceTimeout: 10000000 });
+        const webusb = new WebUSB({ allowedDevices: ids, deviceTimeout: 10000000 });
         const device = await webusb.requestDevice({ filters: ids });
         await device.open();
         const fsDriver = new himdjs.UMSCHiMDFilesystem(device);

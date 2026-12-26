@@ -91,6 +91,27 @@
   main { flex: 1; overflow: auto; padding: 24px 28px 8px; }
   #recBar { display: flex; gap: 14px; align-items: stretch; padding: 14px 28px 0; }
   #recBar.hidden { display: none; }
+  body.tabbed { padding-top: 44px; box-sizing: border-box; }
+  body.tabbed #modal { top: 44px; }
+  #tabBar { position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 40; display: flex; gap: 6px; align-items: flex-end; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--line); box-sizing: border-box; }
+  .rectab { display: flex; gap: 10px; align-items: center; height: 36px; border-radius: 10px 10px 0 0; white-space: nowrap; overflow: hidden; }
+  .rectab span { opacity: .7; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; }
+  .rectab em { font-style: normal; font-weight: 700; padding: 2px 10px; border-radius: 99px; }
+  .rectab em:empty { display: none; }
+  .rectab em.working { --state: var(--ok); }
+  .rectab em.waiting { --state: var(--warn); }
+  .rectab em.working, .rectab em.waiting { color: var(--state); background: color-mix(in srgb, var(--state) 16%, transparent); animation: tabPulse 1.5s ease-in-out infinite; }
+  /* pulses even with Windows animation effects off: it only fades and glows, nothing moves, and it is how a busy tab is noticed */
+  @keyframes tabPulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 transparent; } 50% { opacity: .65; box-shadow: 0 0 10px 1px color-mix(in srgb, var(--state) 55%, transparent); } }
+  .rectab.on { box-shadow: 0 -3px 0 var(--accent) inset; }
+  .rectab.close { margin-left: auto; align-self: center; border-radius: 10px; height: 30px; }
+  #tabFrame { position: fixed; top: 44px; left: 0; width: 100%; height: calc(100% - 44px); border: 0; z-index: 35; background: var(--bg); }
+  #tabEarly { display: block; width: 100%; margin: 0 0 12px; padding: 11px 16px; font-size: 15px; font-weight: 650; }
+  #tabBar.hidden { display: none; }
+  /* only shown with two recorders: it glows to be noticed (no movement, so it also runs with Windows animation effects off) */
+  button.sidebtn.useboth, #tabBar button.rectab.close { background: #ff7a3d; border-color: #ff9a5c; color: #1a0f08; font-weight: 800; animation: bothPulse 1.6s ease-in-out infinite; }      /* the orange of the other announcements */
+  button.sidebtn.useboth:hover, #tabBar button.rectab.close:hover { background: #ff9a5c; }
+  @keyframes bothPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 122, 61, 0); } 50% { box-shadow: 0 0 0 5px rgba(255, 122, 61, .45), 0 0 18px 3px rgba(255, 122, 61, .45); } }
   .tint1 { --tint: var(--accent); } .tint2 { --tint: var(--accent-2); }
   .reccard { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 24px; padding: 14px 26px 14px 14px; border: 0; border-radius: 22px; text-align: left;
              color: var(--text); background: var(--panel); transition: background .2s, box-shadow .2s; }
@@ -515,6 +536,7 @@
     background: rgba(15,17,21,.82); backdrop-filter: blur(4px);
   }
   #drop.show { display: grid; }
+  #drop.overTab { z-index: 45; }                                       /* above the second tab's frame */
   #drop div { max-width: min(640px, 86vw); border: 2px dashed var(--accent); border-radius: 22px; padding: 56px 72px; font-size: 20px; font-weight: 600; }
   #drop small { display: block; margin-top: 8px; color: var(--muted); font-weight: 400; font-size: 14px; }
   #modal { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; background: rgba(0,0,0,.55); }
@@ -688,6 +710,14 @@
   @keyframes jbspin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .jb-disc, .jb-art *, .jb-step[data-s="on"] .jb-dot { animation: none !important; } }
 </style>
+<script>
+// The second recorder tab is this same page in a frame. It has no bridge of its own: its calls go through the first page (second_tab.py).
+window.IS_TAB2 = window.parent !== window && location.search.indexOf('tab2') > 0;
+if (window.IS_TAB2) {
+  window.pywebview = { api: new Proxy({}, { get: (_, name) => name === 'then' ? undefined : (...args) => window.parent.pywebview.api.tab2(name, args) }) };
+  window.addEventListener('load', () => window.dispatchEvent(new Event('pywebviewready')));
+}
+</script>
 <script src="i18n.js"></script>
 <script src="lang.js"></script>
 <script src="lang_p1.js"></script>
@@ -776,7 +806,9 @@
 <script src="lang_p46.js"></script>
 <script src="lang_es_p46.js"></script>
 <script src="lang_p47.js"></script>
+<script src="lang_p48.js"></script>
 <script src="lang_es_p47.js"></script>
+<script src="lang_es_p48.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -818,6 +850,7 @@
   <div class="pill"><span class="dot" id="dot"></span><select id="devices" aria-label="Recorder"></select></div>
   <button class="icon" id="rescan" title="Rescan for recorders">&#8635;</button>
 </header>
+<div id="tabBar" class="hidden"></div>
 <div id="recBar" class="hidden"></div>
 
 <main>
@@ -1599,6 +1632,11 @@ const voiceCardsOff = () => voiceRead('CardsOff', '').split(',').filter(Boolean)
 const voiceLang = () => (window.I18N && I18N.get()) || 'en';
 const voicesFor = lang => window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang)) : [];
 const musicPlaying = () => (!!nowNum && playingRemote) || [...document.querySelectorAll('audio, video')].some(a => !a.paused && !a.muted && a.volume > 0);
+function musicHere() { return musicPlaying(); }              // a function, so that the other tab's page can ask
+function musicAnywhere() {                                   // with two tabs, music in either one keeps both quiet
+  if (musicPlaying()) return true;
+  try { const other = window.IS_TAB2 ? window.parent : tabs && tabs.frame.contentWindow; return !!(other && other.musicHere && other.musicHere()); } catch (e) { return false; }
+}
 let voiceCard = 'other', voiceNow = null, voiceMuteUntil = 0, voiceAfterProgress = false;
 const voiceLast = new Map();                                                 // text -> when it was last said (the same words are not repeated at once)
 ['click', 'dragstart'].forEach(type => document.addEventListener(type, e => {
@@ -1650,20 +1688,46 @@ function nvPlay(item, fallback, next) {
   } catch (e) { fallback(); }
 }
 // One thing is said at a time. A newer track message replaces one still waiting, so the voice never falls behind the screen.
+// With a tab for each recorder there is still only one voice: the second tab hands its words to the first page's queue, so the two never talk
+// at once. Stopping or replacing only touches the messages of the tab that asked, and a change of speaker is announced by the recorder's name.
+const VOICE_FROM = window.IS_TAB2 ? 1 : 0;
+const voiceHost = () => window.IS_TAB2 ? window.parent : window;
 const voiceQueue = [];
-let voiceBusy = null;
+let voiceBusy = null, voiceSaidFrom = 0;
 function voicePump() {
   if (voiceBusy) return;
   if (!voiceQueue.length) { voiceSleep(); return; }
   const item = voiceQueue.shift();
   voiceBusy = item;
+  if (tabs && item.from !== voiceSaidFrom) { item.text = tabs.names[item.from] + '. ' + item.text; item.u.text = item.text; }
+  voiceSaidFrom = item.from;
   const next = () => { if (voiceBusy !== item) return; clearTimeout(item.guard); voiceBusy = null; setTimeout(voicePump, item.kind === 'track' ? 1500 : 250); };
   item.u.onend = item.u.onerror = next;
   const speak = () => { if (voiceBusy !== item) return; item.guard = setTimeout(next, 20000); if (nvOn(item)) nvPlay(item, () => speechSynthesis.speak(item.u), next); else speechSynthesis.speak(item.u); };      // the guard: in case the voice never reports that it has finished
   const lead = voiceWake();
   if (lead) item.guard = setTimeout(speak, lead); else speak();
 }
-function voiceStop() { voiceQueue.length = 0; if (voiceBusy) { clearTimeout(voiceBusy.guard); try { if (voiceBusy.audio) voiceBusy.audio.pause(); } catch (e) { /* stopped already */ } } voiceBusy = null; if (window.speechSynthesis) speechSynthesis.cancel(); }
+function voiceStop(from = VOICE_FROM) {
+  if (window.IS_TAB2) { window.parent.voiceStop(from); return; }
+  for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].from === from) voiceQueue.splice(i, 1);
+  if (voiceBusy && voiceBusy.from === from) {
+    clearTimeout(voiceBusy.guard); try { if (voiceBusy.audio) voiceBusy.audio.pause(); } catch (e) { /* stopped already */ }
+    voiceBusy = null; if (window.speechSynthesis) speechSynthesis.cancel();
+    if (voiceQueue.length) setTimeout(voicePump, 250);                       // the other tab's messages carry on
+  }
+}
+// Puts words that are ready to be spoken into the queue (of the first page: see above).
+function voiceAdd(words, lang, kind, problem, from) {
+  const u = new SpeechSynthesisUtterance(words);
+  u.lang = VOICE_LANGS[lang];
+  const voices = voicesFor(lang), chosen = voices.find(v => v.name === voiceRead('Name-' + lang, '')) || voices.find(v => v.lang === u.lang) || voices[0];
+  if (chosen) u.voice = chosen;
+  u.volume = Math.max(0.1, Math.min(1, Number(voiceRead('Volume', '1')) || 1));
+  if (kind === 'track') { for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].kind === 'track' && voiceQueue[i].from === from) voiceQueue.splice(i, 1); }
+  const item = { u, kind, text: words, lang, from };
+  if (problem) { voiceStop(from); voiceQueue.unshift(item); } else voiceQueue.push(item);         // a problem does not wait behind its own job's messages
+  voicePump();
+}
 // A number straight before a plain double quote or a double prime is a size in inches (a 12" mix, a 7" single): said as a word, not as a quote mark.
 const VOICE_INCH = { en: 'inch', fr: 'pouces', de: 'Zoll', nl: 'inch', es: 'pulgadas' };
 function voiceInches(text, lang) {
@@ -1699,7 +1763,7 @@ function say(text, vars, o = {}) {
   if (!window.speechSynthesis || !text) return;
   if (!o.force) {
     if (level === 'off') return;
-    if (!o.problem && (VOICE_RANK[level] < VOICE_RANK[o.min || 'stages'] || voiceCardsOff().includes(o.card || voiceCard) || musicPlaying())) return;
+    if (!o.problem && (VOICE_RANK[level] < VOICE_RANK[o.min || 'stages'] || voiceCardsOff().includes(o.card || voiceCard) || musicAnywhere())) return;
   }
   let english = voiceTitles(text.replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] !== undefined ? vars[k] : m));
   let lang = voiceLang();
@@ -1710,16 +1774,8 @@ function say(text, vars, o = {}) {
     if (words === english || (!voicesFor(lang).length && !nvVoices(lang).length)) { words = english; lang = 'en'; }      // no translation or no voice (Windows or natural): English, with an English voice
   }
   words = voiceFeat(voiceInches(words, lang), lang);                                          // 12" is said "12 inch" (a number straight before a plain double quote)
-  const u = new SpeechSynthesisUtterance(words);
-  u.lang = VOICE_LANGS[lang];
-  const voices = voicesFor(lang), chosen = voices.find(v => v.name === voiceRead('Name-' + lang, '')) || voices.find(v => v.lang === u.lang) || voices[0];
-  if (chosen) u.voice = chosen;
-  u.volume = Math.max(0.1, Math.min(1, Number(voiceRead('Volume', '1')) || 1));
-  if (o.kind === 'track') { for (let i = voiceQueue.length - 1; i >= 0; i--) if (voiceQueue[i].kind === 'track') voiceQueue.splice(i, 1); }
-  if (o.problem) voiceStop();                                                // a problem does not wait its turn
-  voiceQueue.push({ u, kind: o.kind, text: words, lang });
   try { Promise.resolve(api().log('Voice: ' + words)).catch(() => {}); } catch (e) { /* log only */ }
-  voicePump();
+  voiceHost().voiceAdd(words, lang, o.kind, !!o.problem, VOICE_FROM);
 }
 // The first sentence or two of what is on the screen, without symbols.
 function voiceShort(text) {
@@ -1963,7 +2019,7 @@ function voiceSettingsRow() {
 }
 // Once, for new and updated installations: say that the program now speaks, and offer to change that.
 function voiceHello() {
-  if (!window.speechSynthesis || voiceRead('Asked', '') === '1') return;
+  if (window.IS_TAB2 || !window.speechSynthesis || voiceRead('Asked', '') === '1') return;
   if ($('modal').classList.contains('show') || uploading) { setTimeout(voiceHello, 3000); return; }       // after any other window
   const MESSAGE = 'Voice prompts are on. You can adjust them or switch them off in Settings.';
   const close = () => { voiceKeep('Asked', '1'); closeSheet(); };
@@ -2041,7 +2097,7 @@ function driverHelp(noDriver) {
 }
 async function scan() {
   $('dot').classList.remove('on');
-  const slowScan = setTimeout(() => toast('The disc is still being read for what is playing, so the scan has to wait. It starts as soon as that read ends, or press Stop to scan now.', false, 9000), 2500);
+  const slowScan = setTimeout(() => toast(nowNum ? 'The disc is still being read for what is playing, so the scan has to wait. It starts as soon as that read ends, or press Stop to scan now.' : 'Still reading the disc…', false, nowNum ? 9000 : 4000), 2500);      // a Hi-MD disc can simply take a few seconds
   let r; try { r = await api().scan(); } finally { clearTimeout(slowScan); }
   const sel = $('devices'); sel.textContent = '';
   if (r.devices.length < 2) { recList = []; sideCache = {}; setSide(false); renderCards(); }
@@ -2265,8 +2321,14 @@ async function appSettingsLoad() {
     if (s && !s.error) appSettings = Object.assign(appSettings, s);
   } catch (e) { /* defaults stay */ }
 }
+window.settingsChanged = () => { appSettingsLoad(); };                                  // the other tab changed one
+window.addEventListener('storage', e => {                                              // ...or the theme
+  if (e.key !== 'theme') return;
+  if (e.newValue) document.documentElement.setAttribute('data-theme', e.newValue); else document.documentElement.removeAttribute('data-theme');
+});
 async function appSettingSet(key, value) {
   const r = await api().set_app_setting(key, value);
+  if (r && !r.error) { try { const o = window.IS_TAB2 ? window.parent : tabs && tabs.frame.contentWindow; if (o && o.settingsChanged) o.settingsChanged(); } catch (e) { /* no other tab */ } }
   if (r && !r.error) { appSettings = Object.assign(appSettings, r); if (key === 'rememberLayout') layoutRememberChanged(); if (key === 'suggestPopout') { popBtnRefresh(); popHintHide(false); } if (key === 'popoutOnTop') { try { api().popout_ontop(!!value); } catch (e) { /* not open */ } } if (key === 'askMissing' && value) lsWrite(ASK_OFF_KEY, '0'); if (key === 'askConvert') { lsWrite('mdm.askConvertOff', value ? '0' : '1'); convertHintRefresh(curDisc); } if (key === 'askLpToSp') lpSpHintRefresh(curDisc); if (key === 'spatialBinaural') svRefresh(); if (key === 'spatialTvSurround' || key === 'spatialTvLyrics') tvlRefresh(); if ((key === 'allowPatch' || key === 'allowOldPatch') && netmd) { toast('Rescanning the recorder to apply this.'); scan(); } return true; }
   toast((r && r.error) || 'The setting could not be saved'); return false;
 }
@@ -2944,6 +3006,11 @@ function stopPlayer() {
   setStatus('');
   nowNum = 0; $('player').classList.add('hidden'); markNow();
 }
+window.castTaken = () => {          // the other tab is now playing on this speaker / TV: put this player away, sending no stop
+  if (!playingRemote || !castTarget) return;
+  remoteStopPolling(); remote.state = 'ready'; playingRemote = false; playToken++; broken = false; vizShStop(); waveClear();
+  $('vol').style.display = ''; $('vol').value = localVol; setStatus(''); nowNum = 0; $('player').classList.add('hidden'); markNow();
+};
 function codecLabel(t) {                                       // the format's name as the Add to disc list gives it, without the bit rate (the kbps column shows that)
   const c = String(t.codec || ''), k = Number(t.kbps) || 0;
   if (c === 'AT3') return k >= 120 && k <= 140 ? 'ATRAC3 LP2' : k >= 60 && k <= 72 ? 'ATRAC3 LP4' : 'ATRAC3';
@@ -7852,7 +7919,7 @@ $('clone').addEventListener('click', openClone);
 
 // ---- Copy tracks to the Hi-MD disc in another recorder (disc_copy.py) ---------------------------------------------------------
 async function runDiscCopy(dest, destName, numbers, useExploit, after, cross, skipSpatial, left) {
-  uploading = true; stopPlayer();
+  uploading = true; copyingAcross = true; stopPlayer();
   const prog = liveProgress('Starting…', 4, true);
   const cancel = el('button', { textContent: 'Cancel', onclick: () => { cancel.disabled = true; cancel.textContent = 'Stopping…'; api().clone_cancel(); } });
   openSheet(el('h2', { textContent: 'Copying to ' + destName }), prog.what, prog.bar, prog.stallBox,
@@ -7869,7 +7936,7 @@ async function runDiscCopy(dest, destName, numbers, useExploit, after, cross, sk
   };
   let r;
   try { r = cross ? await api().disc_cross_run(current, dest, numbers, cross, !!skipSpatial) : await api().disc_copy_run(current, dest, numbers, useExploit, !!skipSpatial); } catch (e) { r = { error: String(e), wrote: true }; }
-  window.onCloneProgress = null; prog.stop(); uploading = false;
+  window.onCloneProgress = null; prog.stop(); uploading = false; copyingAcross = false;
   // No replug prompt: the read patches are taken out again after each read, and what stays in the recorder's memory does no harm while it is attached.
   const done = () => { closeSheet(); const s = scan(); if (after) s.then(after); };
   if (r.cancelled) { done(); toast('Cancelled. Nothing was written.'); return; }
@@ -7927,7 +7994,7 @@ function setSide(on) {
   $('sideView').classList.toggle('hidden', !on);
 }
 function renderCards() {
-  const bar = $('recBar'), two = recList.length > 1;
+  const bar = $('recBar'), two = recList.length > 1 && !tabs;        // with a tab each, the tab strip does the choosing
   $('devices').closest('.pill').classList.toggle('hidden', two);
   bar.classList.toggle('hidden', !two);
   bar.textContent = '';
@@ -7948,9 +8015,12 @@ function renderCards() {
   const side = el('button', { className: 'sidebtn' + (sideMode ? ' on' : ''), textContent: '⇆ Side by side', onclick: showSide });
   // the selected recorder goes on the left, over the Disc Information card; side by side keeps the order of the two disc columns below
   const order = sideMode ? recList : [...recList].sort((a, b) => (b.index === current) - (a.index === current));
-  bar.append(card(order[0]), side, ...order.slice(1).map(card));
+  const both = el('button', { className: 'sidebtn useboth', textContent: '⇉ Use both recorders at once', title: 'Give each recorder its own tab, so you can write to one while using the other',
+    onclick: () => openTabs(recList.find(d => d.index !== current).index) });
+  bar.append(card(order[0]), side, ...order.slice(1).map(card), ...(window.IS_TAB2 ? [] : [both]));
 }
 async function pickRecorder(index) {
+  if (uploading && index !== current && !window.IS_TAB2) { openTabs(index); return; }       // busy here: the other recorder gets its own tab
   if (uploading) { toast('Wait for the current job to finish first.'); return; }
   const stay = !sideMode && index === current;
   setSide(false);
@@ -7961,19 +8031,80 @@ async function showSide() {
   if (uploading) { toast('Wait for the current job to finish first.'); return; }
   stopPlayer(); setSide(true); renderCards(); renderSide();
 }
+// ---- A tab for each recorder (second_tab.py) ---------------------------------------------------------------------------------------
+let tabs = null;                 // { frame, names: [first, second], shown: 0 | 1, rescan } while the second tab is open
+let copyingAcross = false;       // a copy between the two recorders needs both, so no tab can be opened meanwhile
+function tabState() {            // what the tab strip says about this page; the first page reads the second one's through the frame
+  return { busy: uploading || convertRunning || lpSpRunning, asking: $('modal').classList.contains('show'), title: curDisc ? curDisc.title || 'Untitled disc' : '' };
+}
+async function openTabs(index) {
+  if (tabs || window.IS_TAB2) return;
+  if (copyingAcross) { toast('Both recorders are being used by this copy. Wait for it to finish.'); return; }
+  const other = recList.find(d => d.index === index), mine = recList.find(d => d.index === current);
+  if (!other || !mine) return;
+  setSide(false);
+  const r = await api().tab_open(index);
+  if (r.error) { toast(r.error, true); return; }
+  const frame = el('iframe', { id: 'tabFrame', src: 'index.html?tab2=1' });
+  tabs = { frame, names: [mine, other].map(d => shortRec(d.name).replace(/\s*\(.*$/, '')), shown: 1, rescan: true };
+  document.body.append(frame);
+  document.body.classList.add('tabbed');
+  $('recBar').classList.add('hidden'); $('devices').closest('.pill').classList.remove('hidden');
+  drawTabs();
+}
+function showTab(n) { if (!tabs) return; tabs.shown = n; drawTabs(); if (n) tabs.frame.focus(); else window.focus(); }
+async function closeTabs() {
+  const second = tabs && tabs.frame.contentWindow.tabState ? tabs.frame.contentWindow.tabState() : null;
+  if (second && second.busy) { toast('Wait for the job in the second tab to finish first.'); return; }
+  if (uploading) { toast('Wait for the current job to finish first.'); return; }
+  const r = await api().tab_close();
+  if (r.error) { toast(r.error, true); return; }
+  voiceStop(1); tabs.frame.remove(); tabs = null;
+  document.body.classList.remove('tabbed');
+  drawTabs(); scan();
+}
+let tabEarly = null;             // kept here, not looked up: a new pop-up empties the sheet and takes the button out of the page
+function drawTabs() {
+  const bar = $('tabBar');
+  // while a job's window covers the recorder cards, this button (in that window) is the way to the other recorder
+  const other = !tabs && !window.IS_TAB2 && uploading && !copyingAcross && recList.length > 1 ? recList.find(d => d.index !== current) : null;
+  const title = other && $('modal').classList.contains('show') && sheet.querySelector('h2');
+  if (title) {
+    if (!tabEarly) tabEarly = el('button', { id: 'tabEarly', className: 'primary' });
+    const label = '⧉ Use the ' + shortRec(other.name).replace(/\s*\(.*$/, '') + ' while this runs';
+    if (tabEarly.textContent !== label) tabEarly.textContent = label;
+    tabEarly.onclick = () => openTabs(other.index);
+    if (tabEarly.parentNode !== sheet) title.after(tabEarly);
+  } else if (tabEarly) tabEarly.remove();
+  bar.classList.toggle('hidden', !tabs);
+  if (!tabs) return;
+  const win = tabs.frame.contentWindow;
+  const state = [tabState(), win && win.tabState ? win.tabState() : { busy: false, asking: false, title: '' }];
+  tabs.frame.style.visibility = tabs.shown ? 'visible' : 'hidden';
+  const key = JSON.stringify([tabs.shown, state]);
+  if (key !== bar.dataset.key) {
+    bar.dataset.key = key; bar.textContent = '';
+    state.forEach((s, n) => bar.append(el('button', { className: 'rectab' + (n === tabs.shown ? ' on' : ''), onclick: () => showTab(n) },
+      el('b', { textContent: tabs.names[n] }), el('span', { textContent: s.title }),
+      el('em', { className: s.busy ? 'working' : s.asking ? 'waiting' : '', textContent: s.busy ? '● working' : s.asking ? '● waiting for you' : '' }))));
+    bar.append(el('button', { className: 'rectab close', textContent: '✕ One Recorder View', title: 'Close the second tab', onclick: closeTabs }));
+  }
+  if (tabs.rescan && !state[0].busy && !state[0].asking) { tabs.rescan = false; scan(); }      // the first tab drops the other recorder once it is free
+}
+if (!window.IS_TAB2) setInterval(drawTabs, 700);
 // "Sony MZ-NH700/NH800" is a mouthful aloud: "the NH700". Two of the same model: "the other recorder".
-const shortRec = n => String(n || '').split(' · ')[0].replace(/^Sony\s+(MZ-)?/, '').split('/')[0].trim();
+const shortRec = n => String(n || '').split(' · ')[0].replace(/^(Sony\s+)?(MZ-)?/, '').split('/')[0].trim();
 const toRec = (from, to) => shortRec(to.name) && shortRec(to.name) !== shortRec(from.name) ? 'the ' + shortRec(to.name) : 'the other recorder';
 async function copyAcross(from, to, numbers, note) {
   if (uploading) return;
   const cross = from.netmd !== to.netmd, fmt = cross ? (to.netmd ? sideModes.md : sideModes.himd) : null;
   note.className = 'notice'; note.textContent = 'Checking the other disc…';
   current = from.index; $('devices').value = current;
-  uploading = true;
+  uploading = true; copyingAcross = true;
   let p;
   try { await load(true); uploading = true; p = cross ? await api().disc_cross_plan(current, to.index, numbers, fmt) : await api().disc_copy_plan(current, to.index, numbers); }
   catch (e) { p = { error: String(e) }; }
-  finally { uploading = false; }
+  finally { uploading = false; copyingAcross = false; }
   if (p.error || !p.fits || !p.pcFits) { note.className = 'notice warn'; note.textContent = p.error || (!p.fits ? 'Those tracks do not fit on the other disc.' : 'This PC does not have enough free space to pass them through.'); return; }
   const what = countOf(p.tracks) + ' (' + len(p.seconds) + ')';
   const surround = from.tracks.filter(t => numbers.includes(t.number) && t.spatial).length;
@@ -8771,7 +8902,7 @@ async function startAdd(paths, meta, opts) {                                  //
     inRow('Artist', artistAll), inRow('Album', albumBox),
     el('label', { style: 'display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;cursor:pointer' }, el('span', { style: 'display:flex;gap:6px;align-items:center' }, nameBox, el('span', { className: 'meta', textContent: hasName ? 'Rename the disc' : 'Name the disc' })), nameText),
     artRow, folderArtRow);
-  go.onclick = () => runUpload(picked(), chosen, kbps, { spatial: spOn() ? { info: spInfo, layouts: spLayout, codec: spCodec, quality: spQuality, up: upSel() ? { info: upInfo, mode: upMode, rear: upRear, method: upMethod } : null } : null, group: gc && gc.get(), artistInTitle: p.netmd && artistBox.checked, discTitle: nameBox.checked ? nameText.value.trim() : '', wantArt: !!albumBox.value.trim() && artBox.checked, folderArt: folderArtBox && folderArtBox.checked ? folderArt : '', albumAll: albumBox.value.trim() });
+  go.onclick = () => runUpload(picked(), chosen, kbps, { opts, spatial: spOn() ? { info: spInfo, layouts: spLayout, codec: spCodec, quality: spQuality, up: upSel() ? { info: upInfo, mode: upMode, rear: upRear, method: upMethod } : null } : null, group: gc && gc.get(), artistInTitle: p.netmd && artistBox.checked, discTitle: nameBox.checked ? nameText.value.trim() : '', wantArt: !!albumBox.value.trim() && artBox.checked, folderArt: folderArtBox && folderArtBox.checked ? folderArt : '', albumAll: albumBox.value.trim() });
   let psInfo = null;                                                                  // one file: it might be a whole album in one piece
   if (good.length === 1) { try { const q = await api().presplit_probe(good[0].path); if (q && !q.error && q.seconds > 60) psInfo = q; } catch (e) { /* the option is simply not offered */ } }
   const parts = [el('h2', { textContent: opts && opts.upmix ? 'Add to disc and create a Spatial surround version' : 'Add to disc' }), el('div', { className: 'sub', textContent: 'Edit the titles if you like, and untick any file you do not want to add. Nothing has been written yet.' + (opts && opts.upmix ? ' Choose 5.1 or 7.1 below. A Spatial version is made from each stereo file you leave ticked; the recorder still plays the original stereo.' : '') }), list, ...(psInfo ? [splitFirstRow(good[0].path, psInfo, meta, opts)] : [])];
@@ -8848,7 +8979,8 @@ async function startAdd(paths, meta, opts) {                                  //
   parts.push(nameRow, ...(gc ? [gc.row] : []), ...(artistRow ? [artistRow] : []), info, speedHint, longWarn, warn, fitBtn, noteEl, el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: closeSheet }), go));
   refresh();
   openFloat(...parts);
-}async function runUpload(rows, format, kbps, { spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
+}async function runUpload(rows, format, kbps, { opts, spatial, group, artistInTitle, discTitle, wantArt, albumAll, folderArt } = {}) {
+  const lp = !!(opts && opts.lp);                               // Rip LP: its sleeve and links go on the disc after the tracks
   uploading = true; stopPlayer();
   const voice = voiceJob();
   const WRITING_NOTE = 'Do not unplug the recorder or close this window until it finishes.';
@@ -9915,7 +10047,7 @@ async function openWalkman(startMode) {                    // 'toDisc': add trac
     const sel = () => {
       const ns = numsNow(), base = baseNums(), left = base.length - ns.length;
       headLine.textContent = !ns.length ? 'No tracks chosen: tick at least one below'
-        : whole ? (left ? 'Copying ' + ns.length + ' of the disc' + Q + 's ' + allNums.length + ' tracks (' + left + ' left out)' : 'Copying the whole disc: all ' + allNums.length + (allNums.length === 1 ? ' track' : ' tracks'))
+        : whole ? (left ? 'Copying ' + ns.length + ' of the disc’s ' + allNums.length + ' tracks (' + left + ' left out)' : 'Copying the whole disc: all ' + allNums.length + (allNums.length === 1 ? ' track' : ' tracks'))
         : 'Copying only ' + (left ? ns.length + ' of the ' + base.length + ' ticked tracks (' + left + ' left out)' : 'the ' + ns.length + ' ticked ' + (ns.length === 1 ? 'track' : 'tracks')) + ' (not the whole disc)';
       const g = guess(ns);
       if (!artistEdited) artist.value = g.artist;
@@ -10222,11 +10354,16 @@ $('addSp').addEventListener('click', async () => {                              
   if (netmd) { if (r.paths && r.paths.length) openNetmdSpAdd(r.paths); return; }
   startAdd(r.paths, undefined, { upmix: true });
 });
-window.onFilesDropped = paths => { hideDrop(); startAdd(paths); };
+window.onFilesDropped = paths => {
+  hideDrop();
+  if (tabs && tabs.shown === 1) { const w = tabs.frame.contentWindow; if (w && w.onFilesDropped) w.onFilesDropped(paths); return; }
+  startAdd(paths);
+};
+window.dropFromTab = () => $('drop').classList.add('show', 'overTab');          // files are being dragged over the second tab
 let dragDepth = 0;
 let rowDrag = null;                                            // the track numbers being dragged inside the list (not a file from outside)
 let ownDrag = false;                                           // something inside the window is being dragged (a picture, selected text): not a file to add
-function hideDrop() { dragDepth = 0; $('drop').classList.remove('show'); }
+function hideDrop() { dragDepth = 0; $('drop').classList.remove('show', 'overTab'); }
 document.addEventListener('dragstart', () => { ownDrag = true; }, true);
 document.addEventListener('dragend', () => { ownDrag = false; hideDrop(); }, true);
 document.addEventListener('pointerdown', () => { ownDrag = false; }, true);          // dragend never arrives if the dragged item was redrawn meanwhile
@@ -10234,10 +10371,10 @@ document.addEventListener('pointerdown', () => { ownDrag = false; }, true);     
 $('drop').addEventListener('click', hideDrop);
 window.addEventListener('mousemove', e => { if (!e.buttons && $('drop').classList.contains('show')) hideDrop(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && $('drop').classList.contains('show')) { e.preventDefault(); e.stopImmediatePropagation(); hideDrop(); } }, true);
-window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; if (!uploading && !rowDrag && !ownDrag && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) $('drop').classList.add('show'); });
-window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').classList.remove('show'); } });
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; if (!uploading && !rowDrag && !ownDrag && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { if (window.IS_TAB2) window.parent.dropFromTab(); else $('drop').classList.add('show'); } });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) hideDrop(); });
 window.addEventListener('dragover', e => e.preventDefault());
-window.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').classList.remove('show'); });
+window.addEventListener('drop', e => { e.preventDefault(); hideDrop(); });
 $('modal').addEventListener('click', e => { if (e.target === $('modal') && (!$('modal').classList.contains('float') || $('modal').classList.contains('dim'))) closeSheet(); });
 
 // An installed copy shows this once: the program can write to and erase discs, it has only been tried on a few models, and a
@@ -10650,7 +10787,7 @@ async function showVersion() {
     v.textContent = 'v' + i.version; v.title = 'MiniDisc Manager ' + i.version + ' - Copyright (c) 2026 Vinny Powell' + (i.packaged ? '' : ' (running from the source folder)');
   } catch (e) { /* the number is only informative */ }
 }
-window.addEventListener('pywebviewready', async () => { await appSettingsLoad(); showVersion(); firstRunNotice(); scan(); setTimeout(castCopiesAtStart, 2500); if (appSettings.checkUpdates !== false) setTimeout(() => updateCheck(false), 6000); });
+window.addEventListener('pywebviewready', async () => { await appSettingsLoad(); showVersion(); if (!window.IS_TAB2) firstRunNotice(); scan(); if (window.IS_TAB2) return; setTimeout(castCopiesAtStart, 2500); if (appSettings.checkUpdates !== false) setTimeout(() => updateCheck(false), 6000); });
 
 // ---- Edit the artist / album of the ticked tracks in one go (Hi-MD) -----------------------------------------------------------------
 function editDetailsStandard() {                                    // a standard disc: titles only, so the artist goes in front of the titles and the album + artist name the disc
@@ -12202,7 +12339,7 @@ async function popOpen() {
   if (popOut.on) { api().popout_open(); return; }                  // already open: bring it forward
   if (typeof BroadcastChannel === 'undefined') { toast('This program cannot open the pop-out window here.', true); return; }
   let saved = {}; try { saved = JSON.parse(localStorage.getItem('mdm.popSize')) || {}; } catch (e) { /* none */ }
-  popOut.ch = new BroadcastChannel('mdm-popout'); popOut.ch.onmessage = popMessage;
+  popOut.ch = new BroadcastChannel(window.IS_TAB2 ? 'mdm-popout-2' : 'mdm-popout'); popOut.ch.onmessage = popMessage;
   popOut.on = true; popOut.w = 640; popOut.h = 300; popOut.dpr = 1; popOut.coverKey = ''; popOut.lyrKey = ''; document.body.classList.add('popped'); popBtnRefresh();
   document.body.append(popHold); popHold.append(vizCv); popSizeCanvas();
   vizSync(); deckTimes();                                          // the Visualiser and Track time cards leave the main window
@@ -12555,7 +12692,11 @@ function lyrTick() {
   const r = lyr.rows[Math.max(i, 0)], box = $('lyrLines');
   if (r) $('lyrTrack').style.transform = 'translateY(' + Math.min(0, Math.round(box.clientHeight / 2 - (r.offsetTop + r.offsetHeight / 2))) + 'px)';      // the current line goes to the middle (the first ones stay at the top)
 }
-function lyrFrame() { if (nowNum !== lyr.num) lyrLoad(nowNum); lyrTick(); requestAnimationFrame(lyrFrame); }           // every frame: a line changes the moment its time comes. A new track (or none) is noticed here too.
+function lyrFrame() {                                              // every frame while timed lyrics are being followed: a line changes the moment its time comes
+  if (nowNum !== lyr.num) lyrLoad(nowNum);                        // a new track (or none) is noticed here too
+  lyrTick();
+  if (nowNum && lyr.data && lyr.data.synced) requestAnimationFrame(lyrFrame); else setTimeout(lyrFrame, 200);      // nothing to follow: a look five times a second is enough
+}
 requestAnimationFrame(lyrFrame);
 setInterval(() => { if (popOut.on) lyrTick(); }, 40);                        // while popped out the main window is often behind or hidden and its frames stop: keep the lyrics on time
 $('lyrBtn').addEventListener('click', () => {

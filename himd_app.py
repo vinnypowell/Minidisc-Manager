@@ -61,6 +61,7 @@ import site_record
 import podcasts
 import librivox
 import walkman
+import second_tab
 import popout
 import yoto_disc
 import identify_tracks
@@ -82,7 +83,7 @@ from mdm_common import UNITS_PER_SECOND
 from mdm_paths import (BC_DIR, COPIES_DIR, FROZEN, HELPER, HERE, NETMD_HELPER, NODE_EXE, PLAY_DIR, REC_DIR, USER_DIR,
                        WEBVIEW_DIR)
 
-APP_VERSION = '0.75.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
+APP_VERSION = '0.76.0'                        # shown in the window; installer\build_installer.ps1 reads it for the installer and zip names
 FIRST_RUN_FILE = os.path.join(USER_DIR, 'first_run_done.txt')
 FETCH_PIDS = {0x0286}         # NetMD recorders that can send a track back to the PC (netmd-js: MZ-RH1, MZ-M200)
 EXPLOIT_PIDS = {0x0184, 0x0186}  # Hi-MD recorders in NetMD mode (MZ-NH700..., 0186: MZ-NH600): can be made to send a track back with a
@@ -123,8 +124,9 @@ def recorder_year(model):
 
 class _Gate:
     """The USB lock. Entering it first asks any playback read to stop, so playing never blocks other work."""
-    def __init__(self, before, after=None):
+    def __init__(self, before, after=None, letting_go=None):
         self.raw = threading.Lock()
+        self._letting_go = letting_go                 # called while the lock is still held
         self._before = before
         self._after = after                           # called when the other operation is over: it may have moved the drive
 
@@ -134,7 +136,11 @@ class _Gate:
         return self
 
     def __exit__(self, *exc):
-        self.raw.release()
+        try:
+            if self._letting_go:
+                self._letting_go()
+        finally:
+            self.raw.release()
         if self._after:
             self._after()
 
@@ -155,9 +161,9 @@ except ImportError:
     _BUILTIN_ACOUSTID_KEY = ''
 
 
-class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_netmd.SpatialNetMdMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, genre.GenreMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
+class Api(second_tab.SecondTabMixin, lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMixin, discogs_link.DiscogsMixin, track_wave.TrackWaveMixin, smart_surround.SmartMixin, saved_data.SavedDataMixin, mkv_audio.MkvAudioMixin, cast_copies.CastCopiesMixin, presplit.PresplitMixin, spatial_netmd.SpatialNetMdMixin, spatial_disc.SpatialMixin, lp_to_sp.LpToSpMixin, app_settings.AppSettingsMixin, backup_data.BackupMixin, edit_tracks.EditMixin, clone_disc.CloneMixin, disc_copy.DiscCopyMixin, disc_package.PackageMixin, convert_disc.ConvertMixin,netmd_disc.NetMdMixin, netmd_edit.NetMdEditMixin, disc_tools.DiscToolsMixin, cover_search.CoverSearchMixin, pc_audio.PcAudioMixin, save_pc.SavePcMixin, catalogue.CatalogueMixin, identify_tracks.IdentifyMixin, play_tracks.PlayMixin, copies.CopiesMixin, lyrics.LyricsMixin, genre.GenreMixin, groupart.GroupArtMixin, lyrics_asr.AsrMixin, disc_edit.DiscEditMixin, disc_lookup.DiscLookupMixin,
           sonos_cast.CastMixin, tv_album.AlbumMixin, cd_audio.CdMixin, yoto_disc.YotoMixin, site_record.SiteRecordMixin, podcasts.PodcastMixin, librivox.LibriVoxMixin, walkman.WalkmanMixin, popout.PopoutMixin, label_print.LabelMixin, label_print.JCardMixin, video_links.VideoLinksMixin):
-    def __init__(self):
+    def __init__(self, second=''):          # second: the USB port of the recorder a second tab is for (second_tab.py)
         self._window = None
         self._devices = []
         self._tracks = []
@@ -178,18 +184,29 @@ class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMix
         self._preview_dir = None    # the short 'what was read' previews of the last Identify run
         self._play_mutex = threading.Lock()   # one 'start a track' at a time; a newer request replaces an older one
         self._play_seq = 0
-        self._lock = _Gate(self._cancel_extract, self._drive_touched)  # one USB operation at a time (and playing then no longer knows where the drive is parked)
+        self._lock = _Gate(self._cancel_extract, self._drive_touched, self._share_usb)  # one USB operation at a time (and playing then no longer knows where the drive is parked)
         self._cast_init()              # Sonos casting state (sonos_cast.py)
         self._cd_init()                # audio CD state (cd_audio.py)
         self._yoto_init()              # Yoto sign-in and state (yoto_disc.py)
         self._edit_init()              # split / combine editor state (edit_tracks.py)
         self._clone_init()             # disc clone state (clone_disc.py)
-        self._disc_copy_init()         # clears anything a copy between recorders left behind (disc_copy.py)
+        if not second:                 # the second tab must not clear what the first one may be using
+            self._disc_copy_init()     # clears anything a copy between recorders left behind (disc_copy.py)
         self._save_init()              # save-to-PC state (save_pc.py)
         self._site_init()              # the streaming-site recorder windows (site_record.py)
         self._ly_init()                # lyrics of tracks (lyrics.py)
         self._dl_init()                # online lookup of a standard disc's artist, album and art (disc_lookup.py)
         self._catalogue_init()         # which disc is showing, and whether this app changed a standard disc (catalogue.py)
+        if second:
+            self._as_second(second)
+
+    def _port_of(self, usb_dev):
+        return himd_dev.usb_port(usb_dev)
+
+    def _share_usb(self):
+        """With a second tab open, neither engine may hold a recorder open between jobs: that hides it from the other one's helper."""
+        if self._tab_port or self._split_port:
+            self._release_devices()
 
     def _release_devices(self):
         """Close this process's handles on the recorders: Windows allows only one open handle per device."""
@@ -214,10 +231,10 @@ class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMix
         with self._lock:
             try:
                 self._release_devices()
-                himd_devs = himd_dev.find_devices()
-                self._devices = himd_devs + himd_dev.find_netmd_devices()
+                himd_devs = [d for d in himd_dev.find_devices() if self._mine(himd_dev.usb_port(d))]
+                self._devices = himd_devs + [d for d in himd_dev.find_netmd_devices() if self._mine(himd_dev.usb_port(d))]
                 self._netmd_from = len(himd_devs)
-                if sys.platform == 'win32':                      # no driver at all: listed so the Install driver button can be offered
+                if sys.platform == 'win32' and not self._tab_port:    # no driver at all: listed so the Install driver button can be offered
                     seen = {(d.idVendor, d.idProduct) for d in self._devices}
                     self._devices += [driver_install.Driverless(v, p) for v, p in driver_install.driverless()
                                       if (v, p) not in seen and ((v, p) in himd_dev.NETMD_IDS or (v == himd_dev.SONY and p in MODELS))]
@@ -235,6 +252,8 @@ class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMix
                     e['name'] += ' · USB port %s' % port.split(':', 1)[1]
             if len(listed) > 1:
                 self._saw_two = True
+            if self._split_port:                                     # one is in the other tab: the one left here is not a stand-in for it
+                self._saw_two = False
             selected = ports.index(self._target) if self._target in ports else None
             # lost: the recorder in use is missing and the others must not be taken for it while a job is running
             return {'devices': listed, 'selected': selected, 'lost': bool(self._target and selected is None and self._saw_two)}
@@ -310,6 +329,8 @@ class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMix
                 usb_dev = self._devices[int(index)]
             except (IndexError, ValueError):
                 return {'error': 'That recorder is no longer connected. Press rescan.'}
+            if not getattr(usb_dev, 'driverless', False) and not self._mine(himd_dev.usb_port(usb_dev)):
+                return {'error': 'That recorder is in the other tab.'}
             if not getattr(usb_dev, 'driverless', False):        # it has no USB port address until it has a driver
                 self._target = himd_dev.usb_port(usb_dev)        # from here on the helpers open this recorder only
             if sys.platform == 'win32' and self._no_driver(usb_dev):
@@ -618,6 +639,8 @@ class Api(lp_link.LpRipMixin, natural_voice.NaturalVoiceMixin, wiki_link.WikiMix
         env.pop('MDM_USB', None)
         if self._target:
             env['MDM_USB'] = self._target
+        elif self._tab_port or self._split_port:
+            env['MDM_USB'] = '0:0'                    # two tabs and no recorder chosen: match none, never "the only one found"
         if helper == NETMD_HELPER and cmd in catalogue.NETMD_WRITES:
             self._netmd_wrote = True                  # the catalogue then treats the next load of this standard disc as the same disc, changed
         what = '%s %s%s' % ('NetMD' if helper == NETMD_HELPER else 'Hi-MD', cmd, ' ' + str(args['action']) if args.get('action') else '')
@@ -1134,7 +1157,7 @@ def main():
     _sweep_temp()                                                       # working copies an earlier run left behind (a crash, or the program closed from outside)
 
     def cleanup():                                                      # every step on its own, so one failing step cannot skip the rest
-        for step in (api._cancel_extract, api.stop_cast, api._edit_prep_clear, api._preview_clear, lambda: shutil.rmtree(PLAY_DIR, ignore_errors=True),
+        for step in (api.tab_close, api._cancel_extract, api.stop_cast, api._edit_prep_clear, api._preview_clear, lambda: shutil.rmtree(PLAY_DIR, ignore_errors=True),
                      lambda: [r.stop() for r in list(api._recs.values())], lambda: shutil.rmtree(BC_DIR, ignore_errors=True),
                      lambda: shutil.rmtree(REC_DIR, ignore_errors=True), api.presplit_clear):          # recordings live only until the program is closed
             try:
