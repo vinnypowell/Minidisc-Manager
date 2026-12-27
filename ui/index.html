@@ -815,9 +815,11 @@ if (window.IS_TAB2) {
 <script src="lang_p47.js"></script>
 <script src="lang_p48.js"></script>
 <script src="lang_p49.js"></script>
+<script src="lang_p50.js"></script>
 <script src="lang_es_p47.js"></script>
 <script src="lang_es_p48.js"></script>
 <script src="lang_es_p49.js"></script>
+<script src="lang_es_p50.js"></script>
 <script src="lang_p37.js"></script>
 <script src="lang_es_p37.js"></script>
 <script>
@@ -2999,15 +3001,20 @@ function markNow() {
   wikiCover();
   deckTimes();
 }
-// While a track of a group with a picture plays, that picture takes the place of the disc picture in the Disc Information card.
+// A ticked group's picture, or that of the group whose track is playing, takes the place of the disc picture in the Disc Information card.
+function tickedGroup() {                                    // the group whose tracks, all of them and no others, are ticked
+  const g = selected.size ? groupsOf().find(x => x.nums.includes(selected.values().next().value)) : null;
+  return g && g.nums.length === selected.size && g.nums.every(n => selected.has(n)) ? g.title : '';
+}
 let nowCoverGroup = '';
 function nowCover() {
   if (netmd || !curDisc) return;
-  const t = nowNum ? trackMap.get(nowNum) : null, title = t && t.groupTitle || '', art = title ? gaArt(title) : '';
+  const t = nowNum ? trackMap.get(nowNum) : null, ticked = tickedGroup();
+  const title = ticked && gaArt(ticked) ? ticked : t && t.groupTitle || '', art = title ? gaArt(title) : '';      // what you tick wins over what plays
   if (art) {
     nowCoverGroup = title; $('coverBox').classList.remove('hidden'); $('coverImg').classList.remove('hidden'); $('coverImg').src = art;
     ['coverAdd', 'coverFind', 'coverSearch', 'coverLookup', 'coverActions'].forEach(id => $(id).classList.add('hidden'));   // the disc-picture buttons (the dashed "+ Disc image" square too) would sit under the group picture as a second placeholder; showCover brings them back when play stops
-    $('coverImg').title = 'The picture of the group “' + title + '”, shown while its tracks play. Click to change it.';
+    $('coverImg').title = 'The picture of the group “' + title + '”, shown while it is ticked or its tracks play. Click to change it.';
   } else if (nowCoverGroup) { nowCoverGroup = ''; showCover(curDisc.cover, true, null); }
 }
 const isPlaying = () => playingRemote ? remote.state === 'playing' : (!audio.paused && !broken);
@@ -3846,6 +3853,18 @@ function drawWave(canvas, peaks, colour) {
 const wikiLang = () => document.documentElement.getAttribute('lang') || 'en';
 // After a disc write: the lyrics and YouTube links of the NEW tracks (each switched off in Settings). `told` speaks, `show(done 0..1, text)` is the window.
 // Returns the lines for the summary: how many of the new tracks now have them, including those this PC already knew.
+// An online look-up never holds up the job for good: it can be skipped, and is given up after a time limit. Returns null then.
+async function skippable(call, tracks) {
+  let give; const gaveUp = new Promise(r => { give = () => r(null); });
+  const row = el('div', { className: 'row' }, el('button', { textContent: 'Skip the look-up', onclick: () => give() }));
+  sheet.append(row);
+  const timer = setTimeout(give, Math.max(90, 40 * tracks) * 1000);
+  try {
+    const r = await Promise.race([call, gaveUp]);
+    if (r === null) await api().lookups_stop();
+    return r;
+  } finally { clearTimeout(timer); row.remove(); }
+}
 async function autoExtras(before, told, show) {
   const lines = [];
   const both = appSettings.autoLyrics !== false && appSettings.autoVideo !== false;      // the bar: the lyrics take the first 60 % of this part, the videos the rest
@@ -3869,7 +3888,7 @@ async function autoExtras(before, told, show) {
           showL(m.index / m.total, 'Finding lyrics: “' + m.title + '” (' + (m.index + 1) + ' of ' + m.total + ')');
           told.about('lyrics', m.title, m.index, m.total);
         };
-        r = await api().lyrics_find_all(todo, current);
+        r = await skippable(api().lyrics_find_all(todo, current), todo.length) || { found: [], failed: 'The lyrics look-up was skipped. Use “Find lyrics” to try again later.' };
         if (r.discChanged || (r.artistsFilled || []).length) await load(true);
         lyrApply(r);
       }
@@ -3898,7 +3917,7 @@ async function autoExtras(before, told, show) {
           showV(e.i / e.total, 'Finding a video: “' + t.title + '” (' + (e.i + 1) + ' of ' + e.total + ')');
           told.about('video', t.title, e.i, e.total);
         };
-        r = await api().video_find_all(todo);
+        r = await skippable(api().video_find_all(todo), todo.length) || { saved: [], unsure: [], failed: 'The YouTube video look-up was skipped. Use “Find YouTube videos…” to try again later.' };
       }
       const have = all - todo.length + r.saved.length;
       const unsure = (r.unsure || []).length ? ' ' + 'Not certain, so not kept: {n}. Choose them with “Find YouTube videos…”.'.replace('{n}', r.unsure.length) : '';
@@ -9014,7 +9033,16 @@ async function startAdd(paths, meta, opts) {                                  //
         const pr = await api().spatial_probe(Object.values(premade)); layout = ((pr && pr.files && pr.files[0]) || {}).layout || '7.1';
       }
     } catch (e) { why = String((e && e.message) || e); }
-    if (why) parts.push(el('div', { className: 'notice warn', textContent: 'The surround versions cannot go on this disc, so only the stereo tracks are added. ' + why }));
+    if (why) {                                        // never drop the surround quietly: stop and let the user put it right, or choose stereo
+      const choice = await new Promise(done => openFloat(el('h2', { textContent: 'The surround versions cannot go on this disc yet' }),
+        el('div', { className: 'notice warn', textContent: why }),
+        el('div', { className: 'notice', textContent: 'Nothing has been written. Put that right, then press Check again. Or add the stereo tracks only.' }),
+        el('div', { className: 'row' }, el('button', { textContent: 'Cancel', onclick: () => { closeSheet(); done(''); } }), el('button', { textContent: 'Add stereo only', onclick: () => done('stereo') }),
+          el('button', { className: 'primary', textContent: 'Check again', onclick: () => done('again') }))));
+      if (!choice) return;
+      if (choice === 'again') { closeSheet(); await scan(); return startAdd(paths, meta, opts); }
+      parts.push(el('div', { className: 'notice warn', textContent: 'Only the stereo tracks will be added. ' + why }));
+    }
     else {
       const mode = /^5\./.test(layout) ? '5.1' : '7.1';
       const on = el('input', { type: 'checkbox', checked: true, style: 'width:auto', onchange: () => refresh() });
@@ -9145,6 +9173,7 @@ async function startAdd(paths, meta, opts) {                                  //
     if (c.added) {
       board.done('store', !c.error);
       mdNote = c.error ? ' Spatial audio: ' + c.error : ' The ' + mdSur.mode + ' version of ' + c.stored + (c.stored === 1 ? ' track' : ' tracks') + ' is stored on the disc.';
+      if (c.unchecked) mdNote += ' The spatial audio was not read back to check it, because spatial audio was erased from this disc since it was last put in.';
       if (c.reinsert) mdNote += ' Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again.';
     }
   } else {
@@ -10697,7 +10726,8 @@ async function runNetmdSpAdd(list, mode, codec, quality, method, skipCheck, hasO
   const added = c.added || 0, stored = c.stored || 0;
   const lines = [{ text: added + (added === 1 ? ' song was added in ' + F + '.' : ' songs were added in ' + F + '.') }, { text: stored + (stored === 1 ? ' track now has a ' : ' tracks now have a ') + mode + ' spatial version on the disc.' }];
   if (c.error) lines.push({ text: c.error, kind: 'warn' });
-  if (c.reinsert) lines.push({ text: 'Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again. The recorder needs that after the data track has been rewritten.', kind: 'warn' });
+  if (c.unchecked) lines.push({ text: 'The spatial audio was not read back to check it, because spatial audio was erased from this disc since it was last put in.', kind: 'warn' });
+  if (c.reinsert) lines.push({ text: 'Before you play anything from this disc: unplug the USB cable, take the disc out and put it back in, then plug it in again. The recorder needs that after spatial audio has been erased or rewritten.', kind: 'warn' });
   doneSheet({ sub: 'Tracks with spatial audio', tiles: [[added, added === 1 ? 'song' : 'songs'], [mode, 'build'], [jbTook(took), 'altogether']], lines, tracks: names, onClose: () => { closeSheet(); scan(); } });
 }
 // ---- Spatial versions for tracks already on a Hi-MD disc (Recording card > Add spatial audio) --------------------------------------------
@@ -11061,7 +11091,7 @@ function syncGroupHeads() {                                                // th
     const on = g.nums.filter(n => selected.has(n)).length;
     box.checked = on === g.nums.length; box.indeterminate = on > 0 && on < g.nums.length;
   });
-  gaButtons();
+  gaButtons(); nowCover();
 }
 
 // ---- Groups: make, add to, and dissolve (Hi-MD) -------------------------------------

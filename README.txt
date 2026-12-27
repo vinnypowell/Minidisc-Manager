@@ -871,6 +871,9 @@ Playing to a Sonos speaker
 - 0.72.0: two recorders side by side (drag tracks between them, Hi-MD and standard discs, spatial versions included, with every Hi-MD recording mode); a Hi-MD disc can be turned back into a standard disc (MZ-NH700); Install driver button on Windows (no Zadig needed); shorter spoken messages; Spanish wording no longer shows for French users.
 - 0.73.0: Rip LP (Windows): record a vinyl record with Needledrop and send it to the disc. The Sony PS-HX500 is supported; other USB turntables and line inputs are experimental (report problems with the make and model and %LOCALAPPDATA%\Needledrop\app.log).
 - 0.74.0: Rip LP (Windows): when the look-up finds no track times you are told, and can type them in before recording; a Recordings button in Needledrop moves raw recordings you no longer need to the Recycle Bin; a time scale and Go to box under each recorded side.
+- 0.78.0: adding spatial audio to a standard disc no longer needs the disc taken out and put back first (the read-back check is skipped then, and you are told). Lyrics and video
+  look-ups can be skipped, and give up by themselves. A ticked group shows its picture in Disc Information. Rip LP (Windows): never drops the surround copies without asking;
+  Needledrop no longer stops a side early on a long fade, speaks the first track's name and calls the whole record LP, 12", 10" or 7".
 - 0.77.0: a Stereo | 5.1 / 7.1 switch on the player bar and in the Pop Out window (this PC, TV or soundbar). Rip LP can put its surround copies on a standard disc too (Windows).
   Edit lyrics from the Lyrics card or the Pop Out window. Fixes “Spatial data” tracks showing after adding songs to a standard disc, and a wrong “recorder may have stopped” warning
   during slow online searches.

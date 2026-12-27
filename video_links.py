@@ -364,6 +364,8 @@ class VideoLinksMixin:
                 continue
             self._video_tell(i=i, total=len(nums), number=n, state='searching')
             r = self._video_candidates(t)
+            if self._video_stop:
+                break
             if isinstance(r, dict):                                                  # a failed search: three in a row stop the run (offline, or YouTube says no)
                 bad += 1
                 none.append(n)

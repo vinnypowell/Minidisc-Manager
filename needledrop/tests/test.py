@@ -70,6 +70,24 @@ close([c+shift for c in m["cuts"]], starts[1:], 1.6, "cuts")
 print(f"  auto-stopped {at-end:.0f} s after the music ended")
 assert 10 < at-end < 40
 
+print("A long fade between two tracks is not the run-out when the listing says there is more")
+def stops(levels, expect):
+    """Seconds into an envelope of (seconds, dB) stretches at which a 20 s setting ends the side."""
+    env = [float(db + rng.random()) for sec, db in levels for _ in range(int(sec * analysis.FPS))]
+    r = engine.Recorder(work/"cap", None, source=None, expect=expect)
+    r.auto_stop, r.idle_floor, r.checked = 20, -63.0, 0
+    ended = []; r._end = lambda rearm: ended.append(1)
+    r.side = type("Side", (), {"meta": {"env": []}})()
+    for i in range(0, len(env), analysis.FPS):
+        r.side.meta["env"] = env[:i + analysis.FPS]; r._check_end()
+        if ended: return (i + analysis.FPS) / analysis.FPS
+two = [(100, -22), (30, -55), (100, -22), (200, -55)]
+assert stops(two, None) < 130                                  # by ear alone: ends in the gap
+for listing in ((200, 2), (0, 2)):                             # listed times, or only a track count
+    assert 248 <= stops(two, lambda: listing) <= 262, listing  # ends 20 s into the real run-out
+assert 310 < stops(two, lambda: (600, 3)) < 325                # listing far too long: 90 s of run-out
+assert 115 < stops([(100, -22), (200, -55)], lambda: (100, 1)) < 125
+
 print("Export FLAC / WAV / MP3")
 for kind in ("flac", "wav", "mp3"):
     t = {"title": "A/B: one?", "artist": "Artist", "album": "Album", "year": "1976", "number": 1, "total": 3}

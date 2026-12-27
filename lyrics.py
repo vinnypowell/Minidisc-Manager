@@ -469,8 +469,16 @@ class LyricsMixin:
             time.sleep(0.6)
         return {'ok': True, 'hint': self._ly_hint(votes, matched), 'matched': matched}
 
+    def lookups_stop(self):
+        """The page has stopped waiting for the lyrics or video look-up: end it, and let it change nothing on the disc."""
+        self._ly_stops = getattr(self, '_ly_stops', 0) + 1
+        self._video_stop = True
+        return {'ok': True}
+
     def lyrics_find_all(self, numbers, index=None):
         """Looks up each listed track and keeps the result when it is a confident match. Returns what was found and what was not."""
+        stops = getattr(self, '_ly_stops', 0)
+        stopped = lambda: getattr(self, '_ly_stops', 0) != stops
         found, missed, skipped, failed = [], [], [], None
         fills = {}                                                                  # track number -> the artist the matched lyrics name, for tracks that have none
         votes = {'artist': {}, 'album': {}}                                         # who the matched lyrics say the songs are by, and from which album
@@ -499,6 +507,8 @@ class LyricsMixin:
                 disc = None
         for i, n in enumerate(todo):
             t = self._ly_track(n)
+            if stopped():
+                break
             if not t:
                 continue
             tell(i, t, 'searching')
@@ -511,6 +521,8 @@ class LyricsMixin:
                     if attempt < 2:
                         tell(i, t, 'retry')
                     time.sleep(4 * (attempt + 1))
+            if stopped():                                                          # (the disc may have changed meanwhile)
+                break
             if cands is None:
                 skipped.append(t['number'])
                 tell(i, t, 'busy')
@@ -539,7 +551,7 @@ class LyricsMixin:
         if disc and disc.get('found'):
             info = 'Disc found online: %s%s (%d of %d tracks matched).' % (disc.get('artist') or '', ' – ' + disc['album'] if disc.get('album') else '', disc['matched'], disc['total'])
         hint = self._ly_hint(votes, len(found))                                     # what the lyrics services agree on: used to look the disc up again by artist / album
-        filled = self._ly_fill_artists(index, fills) if (fills and index is not None and self._app_setting('fillArtist')) else []
+        filled = self._ly_fill_artists(index, fills) if (fills and not stopped() and index is not None and self._app_setting('fillArtist')) else []
         return dict(self.lyrics_status(), found=found, missed=missed, failed=failed, discInfo=info, discChanged=bool(disc and disc.get('changed')), hint=hint, artistsFilled=filled)
 
     def _ly_fill_artists(self, index, fills):

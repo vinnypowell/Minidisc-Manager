@@ -2,7 +2,17 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.77.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.78.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.78.0: better Rip LP, and fewer waits
+
+- **Rip LP no longer stops a side early (Windows):** a long fade and a quiet opening are no longer taken for the run-out while the listing says there is more to come.
+  The first track’s name is spoken too, and the whole record is called LP, 12", 10" or 7".
+- **Surround is never dropped quietly (Windows):** if the surround copies cannot go on the disc, you are asked first.
+- **No reseating before adding spatial audio:** after spatial audio has been erased from a standard disc, more can be added straight away. The read-back check is
+  skipped that time, and the disc still needs taking out and putting back before spatial audio is played from it.
+- **Skip the look-up:** lyrics and video searches can be skipped, and give up by themselves.
+- **Group pictures:** tick a group and its picture shows in Disc Information.
 
 ## New in 0.77.0: stereo or surround at a press
 

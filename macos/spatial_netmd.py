@@ -620,8 +620,6 @@ class SpatialNetMdMixin:
         self._sp_state()
         if not self._is_netmd(index):
             return {'error': 'This is for a standard MiniDisc.'}
-        if self._spn_stale_msg():
-            return {'error': self._spn_stale_msg()}
         res = self.load(index)
         if 'error' in res or not res.get('disc'):
             return {'error': res.get('error') or 'Could not read the disc.'}
@@ -700,8 +698,6 @@ class SpatialNetMdMixin:
             return {'error': 'There is nothing to add.', 'added': 0, 'stored': 0}
         added = 0
         try:
-            if self._spn_stale_msg():
-                return {'error': self._spn_stale_msg(), 'added': 0, 'stored': 0}
             res = self.load(index)
             if 'error' in res or not res.get('disc'):
                 return {'error': res.get('error') or 'Could not read the disc.', 'added': 0, 'stored': 0}
@@ -1210,8 +1206,6 @@ class SpatialNetMdMixin:
         def tell(step, done, total, name):
             self._sp_say(phase='store', step=step, n=count - 1, count=count, name=name, done=done, total=total)
 
-        if self._spn_stale_msg():                                      # the check could not run
-            return {'error': self._spn_stale_msg() + ' Nothing was written.', 'stored': 0}
         res = self.load(index)
         if 'error' in res or not res.get('disc'):
             return {'error': res.get('error') or 'Could not read the disc.', 'stored': 0}
@@ -1228,9 +1222,13 @@ class SpatialNetMdMixin:
             files.append(({'title': p['title'], 'seconds': p['seconds'], 'codec': info['codec'], 'channels': info['channels'], 'layout': info.get('layout', ''),
                            'quality': info.get('quality', '')}, data))
         check = not job.get('skipCheck')                              # the window's tick box decides; it starts as the setting says
+        stale = bool(self._spn_stale_msg())
+        unchecked = check and stale                                   # after an erase, a read can freeze the recorder until the disc is put back in: write, do not read back
+        check = check and not unchecked
         written, why = self._spn_write_songs(index, files, tell, None, check)
         self._spn_show(index, written)
         self._sp_log('spatial on a standard disc: %d of %d data tracks written' % (len(written), count))
+        more = dict({'reinsert': True}, **({'unchecked': True} if unchecked else {})) if stale and written else {}
         if why:
-            return {'error': why, 'stored': len(written)}
-        return {'ok': True, 'stored': len(written)}
+            return dict({'error': why, 'stored': len(written)}, **more)
+        return dict({'ok': True, 'stored': len(written)}, **more)

@@ -88,7 +88,8 @@ class App:
         self.seeking = None                  # the listing whose track times are being fetched
         self.tracking = None                 # (side id, track lengths, gap) -> live tracker
         self.track_lock = threading.Lock()
-        self.recorder = engine.Recorder(DATA / "captures", self._side_done, self._capture)
+        self.recorder = engine.Recorder(DATA / "captures", self._side_done, self._capture,
+                                        expect=self._expected)
         self.window = None
         self.pages = None          # the small window for Discogs and Wikipedia
         self.crate_window = None   # the record crate's own window
@@ -117,6 +118,16 @@ class App:
         if self.state["album"].get("flat"):
             return sides[0]["tracks"][self._used(index):]
         return sides[index]["tracks"] if index < len(sides) else []
+
+    def _expected(self):
+        """(seconds, tracks) listed for the side now playing, for the recorder's run-out check.
+        Zeros when unknown. Runs on the audio thread, so it takes no lock."""
+        album = self.state["album"]
+        if album.get("flat"):            # sides unknown: no telling what is on this one
+            return 0, 0
+        tracks = self._listing(len(self.state["sides"]))
+        lengths = [t["length"] for t in tracks]
+        return (sum(lengths) if all(lengths) else 0), len(tracks)
 
     def _used(self, index):
         return sum(len(self.side(s).meta["cuts"]) + 1 for s in self.state["sides"][:index])

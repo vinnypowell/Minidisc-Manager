@@ -1,3 +1,8 @@
+0.78.0
+- Adding spatial audio to a standard disc no longer needs the disc taken out and put back first; the read-back check is skipped then, and you are told.
+- Lyrics and video look-ups can be skipped, and give up by themselves instead of holding up the job.
+- A ticked group shows its picture in Disc Information.
+
 0.77.0
 - A Stereo | 5.1 / 7.1 switch on the player bar and in the Pop Out window, for the Mac and for a TV or soundbar.
 - Edit lyrics from the Lyrics card or the Pop Out window.

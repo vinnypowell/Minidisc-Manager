@@ -182,8 +182,11 @@ class Recorder:
     PREROLL = 15 * FPS                 # kept from before the music is noticed, so that a quiet opening is all there
     ONSET_WINDOW = int(1.2 * FPS)      # sound must fill half of this: a knock or a bump is over too soon
 
-    def __init__(self, root, on_side, source=asio.Capture):
+    LONG_QUIET = 90                    # s of run-out needed while the listing says there is more to come
+
+    def __init__(self, root, on_side, source=asio.Capture, expect=None):
         self.root, self.on_side, self.source = Path(root), on_side, source
+        self.expect = expect           # () -> (listed seconds or 0, listed tracks or 0) of the side now playing
         self.lock = threading.RLock()
         self.state = "idle"
         self.message = ""
@@ -362,16 +365,39 @@ class Recorder:
                 self._reset_waiting(False)
             return
         ran_out = False
-        n = self.auto_stop * FPS
-        if self.auto_stop and a.size > n:
+        if self.auto_stop and a.size > self.auto_stop * FPS:
             quiet = float(np.percentile(a[music], 80)) - 28
-            ran_out = np.mean(a[-n:] > quiet) < 0.08
-            # a noisy pressing's run-out can sit above that: judge it a second at a time, so
-            # clicks don't count, against a line still well under the music
-            secs = np.median(a[-n:].reshape(-1, FPS), axis=1)
-            ran_out = ran_out or np.mean(secs > quiet + 6) < 0.08
+            ran_out = self._ran_out(a, quiet, self.auto_stop)
+            # a long fade and a quiet opening can pass for run-out: ask the listing before believing it
+            if ran_out and self._more_to_come(a, quiet):
+                ran_out = self._ran_out(a, quiet, max(self.LONG_QUIET, self.auto_stop))
         if lifted or ran_out or a.size > 60 * 60 * FPS:
             self._end(rearm=True)
+
+    def _ran_out(self, a, quiet, seconds):
+        n = seconds * FPS
+        if a.size <= n:
+            return False
+        # a noisy pressing's run-out can sit above the quiet line: judge it a second at a time too, so
+        # clicks don't count, against a line still well under the music
+        secs = np.median(a[-n:].reshape(-1, FPS), axis=1)
+        return bool(np.mean(a[-n:] > quiet) < 0.08 or np.mean(secs > quiet + 6) < 0.08)
+
+    def _more_to_come(self, a, quiet):
+        """Has much less been heard than the listing has for this side?"""
+        listed, tracks = self.expect() if self.expect else (0, 0)
+        if not listed and tracks < 2:
+            return False
+        secs = np.median(a[:a.size // FPS * FPS].reshape(-1, FPS), axis=1)
+        loud = np.flatnonzero(secs > quiet + 12)     # well up into the music: not the noise around it
+        if not loud.size:
+            return False
+        first, last = int(loud[0]), int(loud[-1]) + 1
+        if listed:                         # listed times are often a little out
+            return last - first < 0.85 * listed
+        gaps = [c for c in analysis.silences(a, first * FPS, last * FPS)      # real gaps, not quiet passages
+                if analysis.solid_gap(a, first * FPS, c)]
+        return len(gaps) + 1 < tracks
 
     def _end(self, rearm):
         side, self.side = self.side, None

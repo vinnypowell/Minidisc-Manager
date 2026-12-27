@@ -552,6 +552,14 @@ function timeBox(t,side,track){
   return input;
 }
 
+// what the whole record is called: LP, 12", 10" or 7", from the pressing looked up (else the size box)
+function recordKind(){
+  const info=S.album.info||{}, text=(info.Size||"")+" "+(info.Pressing||"");
+  const inches=(text.match(/(?:^|\D)(7|10|12)\s*"/)||[])[1];
+  if(/\bLP\b/.test(text)&&(!inches||inches==="12"))return "LP";
+  const size=inches||$("size").value;
+  return ["7","10","12"].includes(size)?size+'"':"LP";
+}
 let tab=0, sideCount=0;
 function drawSides(){
   const box=$("sides");box.textContent="";
@@ -561,7 +569,7 @@ function drawSides(){
   const label=i=>{const n=S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);return n.startsWith("Disc")?n:"Side "+n};
   const tabs=()=>{
     const names=S.sides.map((other,k)=>label(k)+" · "+(other.cuts.length+1)+" tracks");
-    if(all>1)names.push("Whole LP · "+tracksBefore(all)+" tracks");
+    if(all>1)names.push("Whole "+recordKind()+" · "+tracksBefore(all)+" tracks");
     return el("div",{className:"row grow"},...names.map((text,k)=>{
       const b=el("button",{className:"tab"+(k===tab?" on":""),textContent:text});
       b.onclick=()=>{tab=k;drawSides()};return b}));
@@ -1256,7 +1264,7 @@ async function announce(s){
   heard.state=s.state;heard.message=s.message;
   if(s.state!==was.state){
     if(s.state==="waiting"&&was.state==="idle")say("Ready. Lower the needle when you like.",true);
-    else if(s.state==="recording"){heard.log=1;say(s.live?"Recording side "+s.live.side+".":"Recording.",true)}
+    else if(s.state==="recording"){heard.log=0;say(s.live?"Recording side "+s.live.side+".":"Recording.",true)}
     else if(was.state==="recording"){
       const now=await api("state"), i=now.sides.length-1;
       if(i>=0){
@@ -1266,7 +1274,7 @@ async function announce(s){
     }
   }else if(s.message!==was.message&&/stopped|less than/i.test(s.message)&&s.message!=="Stopped.")say(s.message,true);
   if(s.live&&s.state==="recording"){
-    if(s.live.log.length>Math.max(1,heard.log))say(s.live.log[s.live.log.length-1][1].replace(/ started$/,"").replace(/ \u201c(.*)\u201d/,", $1")+".");
+    if(s.live.log.length>heard.log)say(s.live.log[s.live.log.length-1][1].replace(/ started$/,"").replace(/ \u201c(.*)\u201d/,", $1")+".");
     heard.log=Math.max(heard.log,s.live.log.length);
   }
   const j=s.job, stage=!j?"":j.done?"done":j.text.startsWith("Making")?"surround":"saving";
