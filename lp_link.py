@@ -72,12 +72,12 @@ class LpRipMixin:
     def lp_available(self):
         return {'ok': sys.platform == 'win32' and bool(program())}
 
-    def lp_open(self):
+    def lp_open(self, language=''):
         """Needledrop in its own window: brought to the front if it is already open."""
         path = program()
         if not path:
             return {'error': 'Needledrop is not installed on this computer.'}
-        self._lp_beat()
+        self._lp_beat(language)
         user32 = ctypes.windll.user32
         window = open_window()
         if window:
@@ -89,8 +89,10 @@ class LpRipMixin:
             self.log('Rip LP: opened %s' % path)
         return {'ok': True}
 
-    def _lp_beat(self):
+    def _lp_beat(self, language=''):
         beat = {'time': time.time()}
+        if language:                                          # Needledrop takes up the language this program is in
+            beat['language'] = str(language)[:5]
         try:                                                  # so Needledrop can bring this window forward
             beat['window'] = self._window.native.Handle.ToInt64()
         except Exception:
@@ -102,9 +104,9 @@ class LpRipMixin:
         except OSError:
             pass
 
-    def lp_poll(self, busy=False):
+    def lp_poll(self, busy=False, language=''):
         """Called by the page every second or so. Returns {request} when Needledrop has sent an album and the page can take it."""
-        self._lp_beat()
+        self._lp_beat(language)
         path = os.path.join(data_dir(), 'to-md.json')
         if busy or not os.path.isfile(path):
             return {}

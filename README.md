@@ -2,7 +2,26 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.78.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.80.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## New in 0.80.0: re-encode a track, and a much quicker album look-up
+
+- **Re-encode a single track:** click its format in the track list and choose another, made from the disc's audio or from your original file. The new track takes
+  the old one's place and keeps its spatial audio. This is new, and it **deletes the old track** once the new one is checked (or first, if the disc has no room for
+  both), so keep a copy of anything you cannot replace.
+- **Spatial audio for LP2 tracks:** on a standard disc, *Add spatial audio* now takes LP2 tracks as well as SP, and can make them from your original files.
+- **Quicker album art:** Deezer and iTunes are asked first, so it usually takes seconds. After a write there is a **Skip album art** button, and it gives up by itself.
+- **Fixed:** surround from a standard disc reached the TV as stereo with an MZ-RH1.
+- **Fixed:** renaming a track no longer makes its spatial audio be read from the disc again.
+
+## New in 0.79.0: choose your sides, and Needledrop in five languages
+
+- **Choose what to record and save (Windows):** untick the sides or tracks of an LP you do not want.
+- **Stop side:** end a side without waiting for the run-out; Needledrop then waits for the next one.
+- **Needledrop in French, German, Dutch and Spanish**, with spoken prompts. Opened with Rip LP it follows MiniDisc Manager’s language.
+- **PC Link (experimental):** for a Sony MDS-PC3 with its PCLK-MN10 / MN10A box: play, rename and (Windows) record. Tried on one deck.
+- **Surround speakers on this computer (experimental):** all 5.1 / 7.1 channels to an HDMI amp. Not yet tried on a real amp.
+- Spoken prompts say “Number” for “No.” before a number.
 
 ## New in 0.78.0: better Rip LP, and fewer waits
 

@@ -63,7 +63,7 @@ class App:
                 "speaker": "", "scanner": "phone",
                 "voice_on": True, "voice": "", "voice_volume": 100,
                 "soundbar": "auto", "tv_deck": "flamingo",
-                "play_album": "", "play_version": "", "pc_volume": 80}
+                "play_album": "", "play_version": "", "pc_volume": 80, "language": "", "mdm_language": ""}
 
     def __init__(self):
         DATA.mkdir(parents=True, exist_ok=True)
@@ -99,7 +99,7 @@ class App:
 
     @staticmethod
     def _blank():
-        return {"artist": "", "title": "", "year": "", "release": "", "sides": [], "flat": False, "info": {}}
+        return {"artist": "", "title": "", "year": "", "release": "", "sides": [], "flat": False, "info": {}, "skip": []}
 
     def _save(self):
         self.version += 1
@@ -125,9 +125,50 @@ class App:
         album = self.state["album"]
         if album.get("flat"):            # sides unknown: no telling what is on this one
             return 0, 0
-        tracks = self._listing(len(self.state["sides"]))
+        tracks = self._listing(self._next())
         lengths = [t["length"] for t in tracks]
         return (sum(lengths) if all(lengths) else 0), len(tracks)
+
+    # ---- which side of the record each recording is: not every side need be recorded
+    def _at(self, index):
+        """The side of the listing (0 is A) that the recording at this place in the album is."""
+        if self.state["album"].get("flat"):          # sides unknown: they can only be taken in turn
+            return index
+        side = self.side(self.state["sides"][index])
+        if "position" not in side.meta:              # recorded before sides could be left out
+            side.meta["position"] = index
+            side.save()
+        return side.meta["position"]
+
+    def _next(self):
+        """The side to be recorded now: the first ticked one not yet recorded."""
+        album = self.state["album"]
+        if album.get("flat"):
+            return len(self.state["sides"])
+        done = {self._at(i) for i in range(len(self.state["sides"]))}
+        skip = set(album.get("skip", []))
+        for i in range(len(album["sides"])):
+            if i not in done and i not in skip:
+                return i
+        return next(i for i in range(len(done) + 1) if i not in done)     # none ticked is left
+
+    def _side_name(self, position):
+        album = self.state["album"]
+        if position < len(album["sides"]) and not album.get("flat"):
+            return album["sides"][position]["name"]
+        return chr(65 + position)
+
+    def api_want_side(self, index, wanted):
+        """A side's tick box: unticked sides are passed over when recording."""
+        with self.lock:
+            if self.recorder.status()["state"] == "recording":
+                raise RuntimeError("Stop recording first.")
+            skip = set(self.state["album"].get("skip", []))
+            skip.discard(int(index))
+            if not wanted:
+                skip.add(int(index))
+            self.state["album"]["skip"] = sorted(skip)
+            self._save()
 
     def _used(self, index):
         return sum(len(self.side(s).meta["cuts"]) + 1 for s in self.state["sides"][:index])
@@ -147,14 +188,19 @@ class App:
 
     def _side_done(self, side):
         with self.lock:
-            self._apply(side, len(self.state["sides"]))
-            self.state["sides"].append(side.id)
-            self._save()
             album = self.state["album"]
+            position = self._next()
+            after = sum(self._at(i) < position for i in range(len(self.state["sides"])))
+            side.meta["position"] = position
+            self._apply(side, position)
+            self.state["sides"].insert(after, side.id)      # kept in the record's own order
+            self._save()
             if album.get("flat"):
                 more = self._used(len(self.state["sides"])) < len(album["sides"][0]["tracks"])
             else:
-                more = len(self.state["sides"]) < (len(album["sides"]) or 8)
+                position = self._next()
+                more = (position < len(album["sides"]) and position not in album.get("skip", [])
+                        if album["sides"] else len(self.state["sides"]) < 8)
             return self.state["settings"]["auto_next"] and more
 
     def _mismatch(self, side, index):
@@ -226,6 +272,10 @@ class App:
             owner = {}
             for album, sides in [(self.state["album"], self.state["sides"]), *((a, s) for _, a, s in self._filed())]:
                 for number, sid in enumerate(sides):
+                    try:
+                        number = engine.Side.load(DATA / "captures", sid).meta.get("position", number)
+                    except (OSError, ValueError, KeyError):
+                        pass
                     owner.setdefault(sid, (album, number))
             busy_with = self.recorder.side.id if self.recorder.status()["state"] == "recording" else ""
             out = []
@@ -254,6 +304,8 @@ class App:
         with self.lock:
             self._file_album()
             there = {f.name for f in (DATA / "captures").glob("*") if f.is_dir()}
+            for i in range(len(self.state["sides"])):
+                self._at(i)
             chosen = [sid for sid in ids if sid in there]              # only names that are really recordings
             gone = []
             try:
@@ -303,7 +355,23 @@ class App:
             self._save()
 
     # ---- API ------------------------------------------------------------
+    def _follow_mdm(self):
+        """Take up MiniDisc Manager's language when it is open, and again when it is changed there. A
+        language picked here afterwards stays until then."""
+        try:
+            path = DATA / "mdm-host.json"
+            if time.time() - path.stat().st_mtime >= 8:
+                return
+            language = json.loads(path.read_text("utf-8")).get("language")
+        except (OSError, ValueError, AttributeError):
+            return
+        if language in ("en", "fr", "de", "nl", "es") and language != self.state["settings"]["mdm_language"]:
+            with self.lock:
+                self.state["settings"].update(language=language, mdm_language=language)
+                self._save()
+
     def api_status(self, since=0, take=""):
+        self._follow_mdm()
         s = self.recorder.status()
         s["version"] = self.version
         s["job"] = dict(self.job) if self.job else None
@@ -311,6 +379,12 @@ class App:
         s["player"] = self.player.status()
         s["sent"] = self.sent
         s["mdm"] = self._mdm_there()
+        s["next_side"] = ""
+        if s["state"] == "waiting":
+            with self.lock:
+                album = self.state["album"]
+                if album["sides"] and not album.get("flat") and self._next() < len(album["sides"]):
+                    s["next_side"] = self._side_name(self._next())
         return s
 
     def _live(self, since, take):
@@ -326,14 +400,14 @@ class App:
             sid, env, left, right = data
             since = 0
         with self.lock:
-            index = len(self.state["sides"])
+            index = self._next()
             album = self.state["album"]
             listing = self._listing(index)
             names = [t["title"] for t in listing]
             lengths = [t["length"] for t in listing]
             gap = self.state["settings"]["min_gap"]
             flat = album.get("flat")
-            side_name = album["sides"][index]["name"] if listing and not flat else chr(65 + index)
+            side_name = self._side_name(index)
         with self.track_lock:
             key = (sid, tuple(lengths), gap)
             if not self.tracking or self.tracking[0] != key:
@@ -375,17 +449,18 @@ class App:
             for sid in self.state["sides"]:
                 side = self.side(sid)
                 m = side.meta
-                sides.append({"id": sid, "seconds": side.seconds, "dsd": m["dsd"],
+                position = self._at(len(sides))
+                sides.append({"id": sid, "position": position, "seconds": side.seconds, "dsd": m["dsd"],
                               "format": m["format"], "start": m["start"], "end": m["end"],
-                              "cuts": m["cuts"], "names": m["names"],
-                              "note": self._mismatch(side, len(sides)),
+                              "cuts": m["cuts"], "names": m["names"], "off": m.get("off", []),
+                              "note": self._mismatch(side, position),
                               "left": m.get("left") or m["peak"], "right": m.get("right") or m["peak"]})
             settings = dict(self.state["settings"])
             settings["folder"] = settings["folder"] or str(music_folder())
             return {"settings": settings, "album": self.state["album"], "sides": sides,
                     "cover": self.cover_path().exists(), "version": self.version,
                     "seeking": bool(self.seeking) and self.seeking == self.state["album"]["release"],
-                    "saved": self._saved_as(sum(len(s["cuts"]) + 1 for s in sides))}
+                    "saved": self._saved_as(sum(map(self._ticked, sides)))}
 
     def api_level(self):
         """The gain suggested for this album's recordings."""
@@ -410,6 +485,12 @@ class App:
             dst.setparams(src.getparams())
             dst.writeframes(src.readframes(int(min(float(seconds), 60) * rate)))
         return base64.b64encode(out.getvalue()).decode()
+
+    @staticmethod
+    def _ticked(meta):
+        """How many tracks of a side are ticked to be saved."""
+        off = meta.get("off", [])
+        return sum(not (i < len(off) and off[i]) for i in range(len(meta["cuts"]) + 1))
 
     def _saved_as(self, count):
         """Where this album has been saved and in which versions, if all its tracks are there."""
@@ -535,11 +616,12 @@ class App:
         return self._soundbar()
 
     def api_voices(self):
-        return self.voice.choices()
+        s = self.state["settings"]
+        return {"list": self.voice.choices(s["language"]), "using": self.voice.pick(s["voice"], s["language"])}
 
     def api_speak(self, text):
         s = self.state["settings"]
-        return self.voice.speak(text, s["voice"]) if s["voice_on"] else ""
+        return self.voice.speak(text, self.voice.pick(s["voice"], s["language"])) if s["voice_on"] else ""
 
     def api_webcam(self, action, index=0):
         if action == "start":
@@ -577,7 +659,7 @@ class App:
                 if sid in before and not self.busy():
                     side = self.side(sid)
                     if self._splits(side) == before[sid]:
-                        self._apply(side, i)
+                        self._apply(side, self._at(i))
             self._save()
 
     def _splits(self, side):
@@ -597,7 +679,8 @@ class App:
             else:
                 self.cover_path().unlink(missing_ok=True)
             for i, sid in enumerate(self.state["sides"]):
-                self._apply(self.side(sid), i)
+                position = self._at(i)
+                self._apply(self.side(sid), position)
             seek = id.startswith("d:") and any(t["length"] is None for s in info["sides"] for t in s["tracks"])
             self.seeking = info["id"] if seek else None
             self._save()
@@ -734,7 +817,7 @@ class App:
             item.update(length=seconds or None, typed=bool(seconds))
             self._save()
 
-    def api_edit(self, id, start, end, cuts, names):
+    def api_edit(self, id, start, end, cuts, names, off=None):
         with self.lock:
             side = self.side(id)
             start = max(0.0, float(start))
@@ -742,6 +825,8 @@ class App:
             side.meta.update(start=start, end=end,
                              cuts=sorted(float(c) for c in cuts if start < c < end),
                              names=[str(n) for n in names])
+            if off is not None:
+                side.meta["off"] = [bool(x) for x in off]
             side.save()
             self._save()
 
@@ -749,7 +834,7 @@ class App:
         with self.lock:
             names = self.side(id).meta["names"]
             side = self.side(id)
-            self._apply(side, self.state["sides"].index(id))
+            self._apply(side, self._at(self.state["sides"].index(id)))
             if not side.meta["names"]:
                 side.meta["names"] = names
                 side.save()
@@ -760,6 +845,12 @@ class App:
             sides = self.state["sides"]
             i = sides.index(id)
             j = min(len(sides) - 1, max(0, i + int(step)))
+            if i != j and not self.state["album"].get("flat"):      # the two change places on the record too
+                first, second = self._at(i), self._at(j)
+                for sid, position in ((sides[i], second), (sides[j], first)):
+                    side = self.side(sid)
+                    side.meta["position"] = position
+                    side.save()
             sides[i], sides[j] = sides[j], sides[i]
             self._save()
 
@@ -767,6 +858,8 @@ class App:
         self._idle_only()
         with self.lock:
             self.side(id)                            # it must be one of this album's sides
+            for i in range(len(self.state["sides"])):
+                self._at(i)                          # the others stay the sides they were
             self.state["sides"].remove(id)           # taken off the album only: raw recordings are never deleted
             self._save()
 
@@ -842,7 +935,7 @@ class App:
         with self.lock:
             self._idle_only()
             album = dict(self.state["album"])
-            saved = self._saved_as(sum(len(self.side(sid).meta["cuts"]) + 1 for sid in self.state["sides"]))
+            saved = self._saved_as(sum(self._ticked(self.side(sid).meta) for sid in self.state["sides"]))
             root = Path(self.state["settings"]["folder"] or music_folder())
         if not saved:
             raise RuntimeError("Press Save Tracks (PC) first.")
@@ -883,12 +976,14 @@ class App:
                 m = side.meta
                 edges = [m["start"], *m["cuts"], m["end"]]
                 for i, (a, b) in enumerate(zip(edges, edges[1:])):
+                    if i < len(m.get("off", [])) and m["off"][i]:   # unticked: not saved
+                        continue
                     name = m["names"][i] if i < len(m["names"]) else ""
                     jobs.append((side, a, b, name))
                     gains.append(0.0 if not found else
                                  found["sides"][number]["gain"] if s["level"] == "each" else found["gain"])
             if not jobs:
-                raise RuntimeError("Record a side first.")
+                raise RuntimeError("Tick at least one track to save." if self.state["sides"] else "Record a side first.")
             tracks = [(side, a, b, {"title": name.strip() or f"Track {n}", "artist": artist,
                                     "album": title, "year": album["year"], "number": n,
                                     "total": len(jobs)})
@@ -930,6 +1025,8 @@ class App:
                         wide.append(surround.make(path, folder, mode, tags, cover, progress, self.cancel))
             # only now that everything is written: the earlier save of these tracks goes, and the new files take its names
             files, wide = export.replace_older(files), export.replace_older(wide)
+            if not job.get("temporary"):
+                self._drop_unticked(files + wide)
             if job.get("md"):
                 first = tracks[0][3]
                 self._to_md(first["artist"], first["album"], folder, files, wide if mode else [None] * len(files), job.get("temporary", ""))
@@ -940,6 +1037,25 @@ class App:
             job.update(done=True, error="Cancelled. Files already saved have been kept.")
         except Exception as e:
             job.update(done=True, error=str(e) or type(e).__name__)
+
+    def _drop_unticked(self, written):
+        """After saving again with fewer tracks: the files this album wrote last time that are not part of this save are removed."""
+        with self.lock:
+            album = self.state["album"]
+            new = {str(p) for p in written}
+            folders = {str(Path(p).parent) for p in written}
+            keep = []
+            for old in album.get("written", []):
+                if old in new:
+                    continue
+                if str(Path(old).parent) not in folders:       # another format or folder: left alone
+                    keep.append(old)
+                    continue
+                try:
+                    Path(old).unlink(missing_ok=True)
+                except OSError:                                 # open in another program: it stays
+                    keep.append(old)
+            album["written"] = keep + sorted(new)
 
     # ---- playing on the TV or Sonos
     def _root(self):
@@ -1001,7 +1117,7 @@ class App:
             for details, sides in known:
                 if sides and named(details) == (album.parent.name, album.name):
                     try:
-                        counts = [len(engine.Side.load(DATA / "captures", s).meta["cuts"]) + 1 for s in sides]
+                        counts = [c for c in (self._ticked(engine.Side.load(DATA / "captures", s).meta) for s in sides) if c]
                         return counts, {"Released": details.get("year", ""), **details.get("info", {})}
                     except (OSError, ValueError, KeyError):
                         break
@@ -1083,7 +1199,9 @@ def diary(app):
 
 
 def page(crate=False):
-    html = (HERE / "index.html").read_text("utf-8").replace("/*__CRATE__*/", (HERE / "crate.js").read_text("utf-8"))
+    read = lambda name: (HERE / name).read_text("utf-8")
+    html = (read("index.html").replace("/*__LANG__*/", read("i18n.js") + "\n" + read("lang.js") + "\n" + read("lang_help.js"))
+            .replace("/*__CRATE__*/", read("crate.js")))
     if crate:                                             # the crate's own window: the same page, showing only the crate
         html = html.replace("<body>", '<body class="cratewin">', 1)
     return html.replace("__TOKEN__", TOKEN)
@@ -1180,6 +1298,7 @@ def main():
     app = App()
     if "--new" in sys.argv[1:]:                    # opened by MiniDisc Manager: an empty album (the last one is kept under Open album)
         app.api_new_album()
+        app.state["settings"]["mdm_language"] = ""      # MiniDisc Manager's language applies again
     threading.Thread(target=diary, args=(app,), daemon=True).start()
     placed = winpos.load(DATA / "window.json")          # the size it was last time
     app.window = webview.create_window("Needledrop", html=page(), js_api=Bridge(app),
@@ -1201,7 +1320,7 @@ def main():
         winpos.save(app.window, DATA / "window.json")
         app.player.close()
         app.webcam.stop()
-        app.recorder.stop()
+        app.recorder.stop(finish=True)
         return True
 
     app.window.events.closing += closing

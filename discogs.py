@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 import cdrip
+import online_lookup
 from mdm_paths import USER_DIR
 
 _lock = threading.Lock()
@@ -38,6 +39,7 @@ def _get(url, tries=3, key=None):
     """The parsed JSON at a Discogs API address, None when it is not there (404). Raises cdrip.CdError when Discogs cannot be reached."""
     err = None
     for attempt in range(tries):
+        online_lookup.check()
         with _lock:
             wait = GAP - (time.time() - _last[0])
             if wait > 0:
@@ -52,7 +54,7 @@ def _get(url, tries=3, key=None):
             err = 'HTTP %d' % e.code
             if e.code not in (429, 500, 502, 503, 504):
                 break
-            time.sleep(5 + 5 * attempt)
+            online_lookup.pause(5 + 5 * attempt, 'Discogs')
         except (urllib.error.URLError, OSError, ValueError) as e:
             err = str(getattr(e, 'reason', e))
             time.sleep(1.5)

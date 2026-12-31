@@ -59,7 +59,7 @@ def find_devices():
 # Python never opens these; helper\netmd_helper.js does. (vendor, product): name
 NETMD_IDS = {
     (0x04dd, 0x7202): 'Sharp IM-MT899H', (0x04dd, 0x9013): 'Sharp IM-DR400', (0x04dd, 0x9014): 'Sharp IM-DR80',
-    (0x054c, 0x0034): 'Sony PCLK-XX', (0x054c, 0x0036): 'Sony NetMD', (0x054c, 0x0075): 'Sony MZ-N1', (0x054c, 0x007c): 'Sony NetMD',
+    (0x054c, 0x0036): 'Sony NetMD', (0x054c, 0x0075): 'Sony MZ-N1', (0x054c, 0x007c): 'Sony NetMD',
     (0x054c, 0x0080): 'Sony LAM-1', (0x054c, 0x0081): 'Sony MDS-JB980/MDS-NT1/MDS-JE780', (0x054c, 0x0084): 'Sony MZ-N505',
     (0x054c, 0x0085): 'Sony MZ-S1', (0x054c, 0x0086): 'Sony MZ-N707', (0x054c, 0x008e): 'Sony CMT-C7NT',
     (0x054c, 0x0097): 'Sony PCGA-MDN1', (0x054c, 0x00ad): 'Sony CMT-L7HD', (0x054c, 0x00c6): 'Sony MZ-N10',

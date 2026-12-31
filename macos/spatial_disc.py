@@ -486,6 +486,17 @@ class SpatialMixin:
             self.disc_spatial_discard()
 
     # -- playing ----------------------------------------------------------------------------------
+    _sp_spk_tls = threading.local()          # set only while the page asks for surround speakers; casting and the visualizer keep the headphone mix
+    _sp_spk_made = {}                        # cache key -> channels of a multichannel file already made
+
+    def play_spatial_speakers(self, index, number, channels):
+        """Like play_spatial, but for surround speakers on this computer (an amp on HDMI): `channels` is how many the sound output takes (6 or 8)."""
+        self._sp_spk_tls.n = 8 if int(channels) >= 8 else 6
+        try:
+            return self.play_spatial(index, number)
+        finally:
+            self._sp_spk_tls.n = 0
+
     def play_spatial(self, index, number, on_pulled=None):
         """Reads a track's spatial file from the disc, renders it for headphones and returns a URL like play_prepare does (or an error, in which case the page
         plays the stereo track instead). Reads only.
@@ -516,6 +527,11 @@ class SpatialMixin:
             self._active['announced'] = False
         self._cancel_extract()
         key, name, path = self._sp_render_target(track)
+        speakers = getattr(self._sp_spk_tls, 'n', 0)
+        if speakers:
+            key += '|spk%d' % speakers
+            name = name[:-4] + '-spk%d.wav' % speakers
+            path = os.path.join(PLAY_DIR, name)
         os.makedirs(PLAY_DIR, exist_ok=True)
         self._ensure_server()
         if not (os.path.exists(path) and self._sp_cache.get(key) == path):
@@ -536,7 +552,12 @@ class SpatialMixin:
             try:
                 self._sp_say(phase='render', name=track['title'], done=0, total=track['seconds'])
                 tmp = path + '.part'
-                spatial.render_binaural(pulled, tmp, progress=lambda s: self._sp_say(phase='render', name=track['title'], done=s, total=track['seconds']))
+                if speakers:
+                    made = spatial.render_speakers(pulled, tmp, speakers)
+                    self._sp_spk_made[key] = made['channels']
+                    self.log('spatial: %s made for the speakers on this computer (%d channels offered)' % (made['mode'], speakers))
+                else:
+                    spatial.render_binaural(pulled, tmp, progress=lambda s: self._sp_say(phase='render', name=track['title'], done=s, total=track['seconds']))
                 os.replace(tmp, path)
             finally:
                 self._rm(path + '.part')
@@ -547,7 +568,10 @@ class SpatialMixin:
               'failed': False, 'cancelled': False, 'announced': True, 'error': ''}
         self._streams[name] = st
         self._active = None
-        return self._play_reply(st)
+        reply = self._play_reply(st)
+        if speakers:
+            reply['channels'] = self._sp_spk_made.get(key, 6)
+        return reply
 
     def set_channel_gains(self, gains):
         """The Channels window: {channel name: dB}. Changes the headphone mix and the sound sent to a Google TV from the next time a track is made (a track that plays

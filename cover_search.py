@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 
 import cdrip
+import online_lookup
 
 UA = 'MiniDiscManager/0.16 ( personal use )'
 MAX_CANDIDATES = 12
@@ -25,6 +26,7 @@ MAX_CANDIDATES = 12
 
 def _http(url, binary=False, timeout=15, limit=12_000_000):
     """One GET (redirects followed). Returns bytes / parsed JSON, or None when the server has nothing (404) or cannot be reached."""
+    online_lookup.check()
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'image/*' if binary else 'application/json'}), timeout=timeout) as r:
             body = r.read(limit)

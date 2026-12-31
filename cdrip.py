@@ -22,6 +22,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import online_lookup
+
 _k32 = ctypes.WinDLL('kernel32', use_last_error=True)
 _k32.CreateFileW.restype = wt.HANDLE
 _k32.CreateFileW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD, ctypes.c_void_p, wt.DWORD, wt.DWORD, wt.HANDLE]
@@ -252,6 +254,7 @@ def _get(url, accept='application/json', binary=False, timeout=25, tries=4):
     """GET with MusicBrainz's rules: at most one request a second, and longer and longer pauses between tries when the server is busy or slow."""
     err, busy = None, False
     for attempt in range(tries):
+        online_lookup.check()
         with _mb_lock:
             wait = 1.1 - (time.time() - _mb_last[0])
             if wait > 0:
@@ -268,13 +271,13 @@ def _get(url, accept='application/json', binary=False, timeout=25, tries=4):
             if e.code not in (429, 502, 503, 504):
                 break
             if attempt + 1 < tries:
-                time.sleep((2, 5, 9, 14)[min(attempt, 3)])
+                online_lookup.pause((2, 5, 9, 14)[min(attempt, 3)], 'MusicBrainz')
         except (urllib.error.URLError, OSError, ValueError) as e:
             why = getattr(e, 'reason', e)
             err = str(why)
             busy = isinstance(why, (TimeoutError, ConnectionResetError))       # reached, or nearly: not a computer that is off line
             if attempt + 1 < tries:
-                time.sleep((2, 5, 9, 14)[min(attempt, 3)])
+                online_lookup.pause((2, 5, 9, 14)[min(attempt, 3)], 'MusicBrainz')
     if busy:
         raise CdError('MusicBrainz is busy or slow at the moment. Try again in a few minutes, or fill the details in by hand.')
     raise CdError('MusicBrainz could not be reached (%s). Check the internet connection, or fill the details in by hand.' % err)

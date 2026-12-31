@@ -327,7 +327,7 @@ function choices(){                           // speaker, sound and turntable, a
   const a=now?now.a:out||shelf[pos], v=$("cversion");v.textContent="";
   for(const name of target==="pc"?["Stereo"]:(a?a.versions:["Stereo"]))v.append(el("option",{value:name,textContent:name==="Stereo"?"Stereo":name+" surround"}));
   v.value=a?version(a):"Stereo";v.disabled=target==="pc";
-  if(!$("ctable").options.length)$("ctable").innerHTML=$("tv_deck").innerHTML;
+  if(!$("ctable").options.length)$("ctable").innerHTML=DECKS;
   $("ctable").value=S.settings.tv_deck;
 }
 const restart=()=>{if(now&&!now.done)start(now.a,now.n,now.whole)};

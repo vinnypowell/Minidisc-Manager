@@ -44,5 +44,27 @@ a.api_export(); time.sleep(3); a.api_cancel()
 while a.busy():
     time.sleep(0.5)
 assert "Cancelled" in a.job["error"], a.job
+# ticked tracks: only those are saved, numbered in order, and a second save drops what is no longer ticked
+a.state["settings"].update(surround="")
+first = a.state["sides"][0]
+a.state["sides"] = [first]
+def save():
+    a.api_export()
+    while a.busy():
+        time.sleep(0.2)
+    assert not a.job["error"], a.job["error"]
+    return sorted(p.name for p in Path(a.job["folder"]).glob("*.flac"))
+a.api_edit(first, 0.0, 20.0, [5, 10, 15], ["A", "B", "C", "D"])
+shutil.rmtree(work / "out")
+assert save() == ["01 A.flac", "02 B.flac", "03 C.flac", "04 D.flac"]
+a.api_edit(first, 0.0, 20.0, [5, 10, 15], ["A", "B", "C", "D"], [False, True, False, False])
+assert save() == ["01 A.flac", "02 C.flac", "03 D.flac"], save()
+assert a.api_state()["saved"] and a._side_counts(Path(a.job["folder"]))[0] == [3]
+a.api_edit(first, 0.0, 20.0, [5, 10, 15], ["A", "B", "C", "D"], [True] * 4)
+try:
+    a.api_export()
+    raise AssertionError("saved with nothing ticked")
+except RuntimeError as e:
+    assert "Tick at least one" in str(e)
 shutil.rmtree(work)
 print("SURROUND PASSED")

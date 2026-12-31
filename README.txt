@@ -857,6 +857,14 @@ Spatial audio (HMSA): keeping the surround version of a track on a Hi-MD disc
 - Source files: spatial.py (format, encoding, downmix, headphone rendering), spatial_disc.py (adding, linking, playing, saving, removing),
   helper\himd_helper.js (spatial_put / spatial_get / spatial_remove), ui\index.html.
 
+Re-encoding a track
+- Click a track's format in the track list (on a track with spatial audio, the stereo format beside the HMSA label), choose the new format, and make it from
+  the disc's audio or from the original file on this computer. The new track takes the old one's place and keeps its spatial audio; on a Hi-MD disc it also keeps
+  its groups and date added.
+- The old track is deleted only after the new one has been checked. If the disc has no room for both, the old one is deleted first. Keep a copy of anything you
+  cannot replace. Making a track from the disc's own audio cannot bring back what its old format removed; the original file gives a better result.
+- A standard disc with named groups cannot be re-encoded.
+
 Playing to a Sonos speaker
 - The player bar has a "Play on" button (shown as "This PC" until you choose). Press it to see your Sonos rooms - a stereo pair or a
   home-theatre set counts as one room, as in the Sonos app - and pick one. Remembered rooms appear instantly while a quick
@@ -871,6 +879,13 @@ Playing to a Sonos speaker
 - 0.72.0: two recorders side by side (drag tracks between them, Hi-MD and standard discs, spatial versions included, with every Hi-MD recording mode); a Hi-MD disc can be turned back into a standard disc (MZ-NH700); Install driver button on Windows (no Zadig needed); shorter spoken messages; Spanish wording no longer shows for French users.
 - 0.73.0: Rip LP (Windows): record a vinyl record with Needledrop and send it to the disc. The Sony PS-HX500 is supported; other USB turntables and line inputs are experimental (report problems with the make and model and %LOCALAPPDATA%\Needledrop\app.log).
 - 0.74.0: Rip LP (Windows): when the look-up finds no track times you are told, and can type them in before recording; a Recordings button in Needledrop moves raw recordings you no longer need to the Recycle Bin; a time scale and Go to box under each recorded side.
+- 0.80.0: re-encode a single track in another format (click its format in the track list; its spatial audio stays with it). This is new: it deletes the old
+  track once the new one is checked, so keep a copy of anything you cannot replace. Standard discs: LP2 tracks can be given spatial audio too, from your original
+  files or from the disc. The album look-up is much quicker (Deezer and iTunes are asked first), and after a write it has a Skip button and gives up by itself.
+  Fixes: surround from a standard disc reached the TV as stereo with an MZ-RH1; a renamed track no longer makes its spatial audio be read from the disc again.
+- 0.79.0: Rip LP (Windows): choose which sides and tracks to save, end a side without ending the recording, and use Needledrop in French, German,
+  Dutch or Spanish with spoken prompts (it follows this program’s language). Experimental: a PC Link window for the Sony MDS-PC3 with its PCLK box, and
+  surround speakers on this computer through an HDMI amp (not yet tried on a real amp). Spoken prompts say “Number” for “No.” before a number.
 - 0.78.0: adding spatial audio to a standard disc no longer needs the disc taken out and put back first (the read-back check is skipped then, and you are told). Lyrics and video
   look-ups can be skipped, and give up by themselves. A ticked group shows its picture in Disc Information. Rip LP (Windows): never drops the surround copies without asking;
   Needledrop no longer stops a side early on a long fade, speaks the first track's name and calls the whole record LP, 12", 10" or 7".

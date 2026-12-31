@@ -233,5 +233,49 @@ albums.borrow_lengths(d, [{"sides": [{"tracks": [{"title": "two", "length": 999}
 assert [t["length"] for s in d["sides"] for t in s["tracks"]] == [185, 200, 100]
 assert discogs.parse_release({"tracklist": [{"position": "1-1", "title": "a"}, {"position": "CD2", "title": "b"}]})["flat"]
 
+print("Only some sides wanted: each recording keeps its own side's names")
+b = app.App()
+b.state.update(sides=[], album={**b._blank(), "title": "Four sides", "sides": [
+    {"name": n, "tracks": [{"title": n + "1", "length": 40}, {"title": n + "2", "length": 40}]} for n in "ABCD"]})
+b.api_want_side(0, False); b.api_want_side(2, False)
+def take():
+    x, starts, end = side_audio(44100, [40, 40])
+    rec, sides, _ = run("pcm44", x)
+    side = engine.Side.create(b.recorder.root, "pcm44", 44100)
+    side.meta.update(env=sides[0].meta["env"]); side.raw.write(bytes(int(len(x)) * 6)); side.finish()
+    return side.id, b._side_done(side)
+names = lambda: [b.side(s).meta["names"] for s in b.state["sides"]]
+assert b._side_name(b._next()) == "B" and b._expected() == (80, 2)
+first, more = take()
+assert more and b._side_name(b._next()) == "D"
+second, more = take()
+assert not more and names() == [["B1", "B2"], ["D1", "D2"]]
+assert [s["position"] for s in b.api_state()["sides"]] == [1, 3]
+b.api_delete(first)                                       # D stays D, and B is next again
+assert [s["position"] for s in b.api_state()["sides"]] == [3] and b._next() == 1
+b.api_want_side(0, True)
+third, more = take()
+assert more and b.state["sides"] == [third, second] and names()[0] == ["A1", "A2"]
+assert b._side_name(b._next()) == "B"
+
+print("Stop ends the side and waits for the next; pressed again it finishes")
+class Open:
+    reset_requested = False
+    def __init__(self, *a): pass
+    def close(self): pass
+for more in (True, False):
+    done = []
+    r = engine.Recorder(work/"stop", lambda s: (done.append(s), more)[1], source=Open)
+    r.arm("pcm44"); r.start_now()
+    ints = ((np.sin(np.arange(44100 * 4) / 10) * 0.2 * 2**31).astype("<i4") & ~255).tobytes()
+    r._block(ints, ints, asio.INT32)
+    r.stop()
+    assert len(done) == 1 and r.state == ("waiting" if more else "idle") and bool(r.capture) == more, (r.state, done)
+    r.stop()
+    assert r.state == "idle" and not r.capture and len(done) == 1
+    r.arm("pcm44"); r.start_now(); r._block(ints, ints, asio.INT32)
+    r.stop(finish=True)                          # the window was closed
+    assert r.state == "idle" and not r.capture and len(done) == 2
+
 shutil.rmtree(work)
 print("ALL PASSED")

@@ -539,6 +539,28 @@ def _ear_filters(names, rate, nfft):
     return out
 
 
+def render_speakers(src_hms, out_wav, speakers):
+    """The spatial file as a 16-bit multichannel WAV for surround speakers on this computer (5.1, or 7.1 when there are 8 speakers and the source has
+    side and back pairs). Returns {'channels', 'mode'}."""
+    info, payload = unpack(src_hms)
+    want = '7.1' if speakers >= 8 else '5.1'
+    filt, mode, count = surround_filter(info['names'], want, gains=True)
+    tmp_in = out_wav + '.in' + ('.opus' if info['codec'] == 'opus' else '.wv')
+    with open(tmp_in, 'wb') as f:
+        f.write(payload)
+    try:
+        r = subprocess.run([FFMPEG, '-hide_banner', '-loglevel', 'error', '-y', '-i', tmp_in, '-vn', '-af', filt, '-c:a', 'pcm_s16le', '-f', 'wav', out_wav],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NOWIN)
+        if r.returncode:
+            raise SpatialError('The surround sound could not be made: %s' % r.stderr.decode('utf-8', 'replace').strip()[-200:])
+    finally:
+        try:
+            os.remove(tmp_in)
+        except OSError:
+            pass
+    return {'channels': count, 'mode': mode}
+
+
 def render_binaural(src_hms, out_wav, progress=None, cancel=None, gain=0.55):
     """Decodes the spatial file and writes a stereo 16-bit WAV for headphones. Returns {'seconds'}. Streams in blocks, so long files are fine."""
     if np is None:

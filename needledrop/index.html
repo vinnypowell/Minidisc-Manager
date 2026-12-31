@@ -161,14 +161,17 @@ dialog h3{font-size:14px;margin:12px 0 4px}
 .jb-cell.full.surround::after{z-index:2}
 @keyframes jbsparkle{0%{background-position:0 0,0 0,0 0,100% 0;opacity:.35}35%{opacity:1}60%,100%{background-position:0 0,0 0,0 0,0 0;opacity:.35}}
 #saveopts{display:contents}
+#langBox{position:relative}
+#langMenu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #000a}
+#langMenu.hidden{display:none}
 </style>
 </head>
 <body>
 <header id="top">
-<div id="brand"><svg viewBox="16 76 390 360"><clipPath id="half"><rect x="0" y="0" width="196" height="512"/></clipPath><g clip-path="url(#half)"><circle cx="196" cy="256" r="166" fill="#141216"/><circle cx="196" cy="256" r="80.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="96.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="112.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="128.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="144.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="160.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="60" fill="#f0a04b"/><circle cx="196" cy="256" r="12" fill="#efe8dc"/></g><rect x="199" y="174.0" width="14" height="164" rx="7" fill="#b39ddb"/><rect x="218" y="133.0" width="14" height="246" rx="7" fill="#b39ddb"/><rect x="237" y="195.0" width="14" height="122" rx="7" fill="#b39ddb"/><rect x="267" y="154.0" width="14" height="204" rx="7" fill="#6fc3df"/><rect x="286" y="103.0" width="14" height="306" rx="7" fill="#6fc3df"/><rect x="305" y="165.0" width="14" height="182" rx="7" fill="#6fc3df"/><rect x="335" y="189.0" width="14" height="134" rx="7" fill="#f2a65a"/><rect x="354" y="126.0" width="14" height="260" rx="7" fill="#f2a65a"/><rect x="373" y="179.0" width="14" height="154" rx="7" fill="#f2a65a"/><rect x="403" y="149.0" width="14" height="214" rx="7" fill="#8fd18a"/><rect x="422" y="201.0" width="14" height="110" rx="7" fill="#8fd18a"/><rect x="441" y="169.0" width="14" height="174" rx="7" fill="#8fd18a"/></svg><div><h1>Needledrop</h1><div class="row" style="gap:4px"><span style="background:#b39ddb;border-color:#b39ddb;color:#17151a">FLAC · WAV · MP3</span>+<span style="background:#6fc3df;border-color:#6fc3df;color:#17151a">DSD</span>+<span style="background:#f2a65a;border-color:#f2a65a;color:#17151a">SPATIAL</span></div></div></div>
+<div id="brand" translate="no"><svg viewBox="16 76 390 360"><clipPath id="half"><rect x="0" y="0" width="196" height="512"/></clipPath><g clip-path="url(#half)"><circle cx="196" cy="256" r="166" fill="#141216"/><circle cx="196" cy="256" r="80.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="96.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="112.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="128.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="144.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="160.5" fill="none" stroke="#3a3542" stroke-width="5"/><circle cx="196" cy="256" r="60" fill="#f0a04b"/><circle cx="196" cy="256" r="12" fill="#efe8dc"/></g><rect x="199" y="174.0" width="14" height="164" rx="7" fill="#b39ddb"/><rect x="218" y="133.0" width="14" height="246" rx="7" fill="#b39ddb"/><rect x="237" y="195.0" width="14" height="122" rx="7" fill="#b39ddb"/><rect x="267" y="154.0" width="14" height="204" rx="7" fill="#6fc3df"/><rect x="286" y="103.0" width="14" height="306" rx="7" fill="#6fc3df"/><rect x="305" y="165.0" width="14" height="182" rx="7" fill="#6fc3df"/><rect x="335" y="189.0" width="14" height="134" rx="7" fill="#f2a65a"/><rect x="354" y="126.0" width="14" height="260" rx="7" fill="#f2a65a"/><rect x="373" y="179.0" width="14" height="154" rx="7" fill="#f2a65a"/><rect x="403" y="149.0" width="14" height="214" rx="7" fill="#8fd18a"/><rect x="422" y="201.0" width="14" height="110" rx="7" fill="#8fd18a"/><rect x="441" y="169.0" width="14" height="174" rx="7" fill="#8fd18a"/></svg><div><h1>Needledrop</h1><div class="row" style="gap:4px"><span style="background:#b39ddb;border-color:#b39ddb;color:#17151a">FLAC · WAV · MP3</span>+<span style="background:#6fc3df;border-color:#6fc3df;color:#17151a">DSD</span>+<span style="background:#f2a65a;border-color:#f2a65a;color:#17151a">SPATIAL</span></div></div></div>
 <div class="grow" style="min-width:0;padding:0 18px">
   <div id="nowbar" hidden>
-    <div class="row" style="flex-wrap:nowrap"><b id="nowtitle" class="grow"></b><span id="nowtime" class="dim"></span>
+    <div class="row" style="flex-wrap:nowrap"><b id="nowtitle" class="grow" translate="no"></b><span id="nowtime" class="dim"></span>
       <span class="dim">🔉</span><input id="nvol" type="range" min="0" max="100" title="Volume" style="width:130px;padding:0"></div>
     <div id="nowtrack"><i></i></div>
   </div>
@@ -178,6 +181,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
 <button id="openplay">🔊 This PC</button>
 <select id="topdeck" hidden title="Turntable shown on the TV"></select>
 <select id="theme" title="Change the look of the app"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option><option value="midnight">Midnight</option><option value="orange">Orange</option><option value="forest">Forest</option><option value="sepia">Sepia</option></select>
+<div id="langBox"><button id="langBtn"></button><div id="langMenu" class="hidden" translate="no"></div></div>
 <button id="opencrate" title="Flick through your saved albums">💿 Record crate</button>
 <button id="openmusic">Music folder</button>
 <button id="openraw" title="See the raw recordings and remove the ones you no longer need">🗑 Recordings</button>
@@ -282,6 +286,8 @@ dialog h3{font-size:14px;margin:12px 0 4px}
     <h3>Playing on a TV</h3>
     <div><label class="dim">Soundbar behind the TV (takes the volume) <select id="soundbar"></select></label></div>
     <div><label class="dim">Turntable on the screen <select id="tv_deck"><option value="flamingo">Flamingo (upright, PS-F9 style)</option><option value="linear">Linear tracking deck</option><option value="classic">Classic turntable</option><option value="sl1200">Silver direct-drive (SL-1200 style)</option><option value="walnut">Walnut hi-fi (1970s)</option><option value="suitcase">Suitcase player (1960s)</option><option value="gramophone">Wind-up gramophone</option></select></label></div>
+    <h3>Language</h3>
+    <div class="row" translate="no"><select id="language"></select></div>
     <h3>Spoken prompts</h3>
     <div class="row"><label class="dim"><input type="checkbox" id="voice_on"> Speak each step</label>
       <select id="voice"></select><button id="voicetest">Test</button></div>
@@ -302,13 +308,13 @@ dialog h3{font-size:14px;margin:12px 0 4px}
   <section>
     <div class="row"><b class="grow">Play on</b><button id="pfind">Find again</button></div>
     <div id="pdevice"></div>
-    <div class="row"><select id="palbum"></select><select id="pversion"></select><button id="pgo" class="primary">Play</button></div>
+    <div class="row"><select id="palbum" translate="no"></select><select id="pversion"></select><button id="pgo" class="primary">Play</button></div>
     <div class="row"><label class="dim">Turntable on the TV <select id="pdeck"></select></label></div>
     <div id="pstatus" class="dim"></div>
     <div id="pbar" hidden style="height:8px;background:var(--well);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .3s"></i></div>
     <div class="row"><button id="pprev">⏮</button><button id="ppause">⏸ Pause</button><button id="pnext">⏭</button><button id="pstop">⏹ Stop</button>
       <label class="dim grow">Volume <input id="pvol" type="range" min="0" max="100" style="vertical-align:middle;width:60%"></label></div>
-    <div id="plist"></div>
+    <div id="plist" translate="no"></div>
   </section>
 </dialog>
 
@@ -330,7 +336,7 @@ dialog h3{font-size:14px;margin:12px 0 4px}
     <div><b>Record crate</b> shows every saved album as a sleeve. Flick through with the mouse wheel, arrow keys or by dragging, pull one out, click the sleeve to turn it over (and again to turn it back), and play a side or the whole album. The crate has its own window, which you can resize; closing it stops the record.</div>
     <h3>Playing</h3>
     <div>The <b>🔊</b> button at the top plays anything you have saved, on this PC, a Sonos room or a Google TV. Windows may ask to allow Needledrop on your network the first time: choose Allow. Surround needs a TV or a Sonos soundbar.</div>
-    <div class="dim">Needledrop 1.1.0</div>
+    <div class="dim">Needledrop 1.3.0</div>
   </section>
 </dialog>
 <dialog id="board">
@@ -356,6 +362,9 @@ dialog h3{font-size:14px;margin:12px 0 4px}
 <audio id="audio" preload="none"></audio>
 
 <script>
+/*__LANG__*/
+</script>
+<script>
 const T="__TOKEN__", $=id=>document.getElementById(id), audio=$("audio");
 const CRATEWIN=document.body.classList.contains("cratewin");           // the record crate's own window
 const myName=CRATEWIN?"crate":"main";
@@ -369,18 +378,19 @@ async function api(name,args,quiet){
   if(j.error){if(!quiet)alert(j.error);throw new Error(j.error)}
   return j.ok;
 }
+for(const k of ["alert","confirm"]){const ask=window[k].bind(window);window[k]=m=>ask(I18N.t(m))}
 const clock=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props||{});e.append(...kids);return e};
 
 async function load(){
   S=await api("state");version=S.version;
+  showLanguage();
   // the speaker may have been chosen in the other window
   if(speakers.some(x=>x.id===S.settings.speaker)&&target!==S.settings.speaker){target=S.settings.speaker;label()}
   for(const k of ["format","kind","auto_stop","min_gap","surround","level","scanner","theme","tv_deck"])$(k).value=S.settings[k];
   $("auto_next").checked=S.settings.auto_next;
   $("voice_on").checked=S.settings.voice_on;
   if(document.activeElement!==$("voice_volume"))showVoiceVolume(S.settings.voice_volume);
-  if($("voice").options.length)$("voice").value=S.settings.voice||"en_GB-jenny_dioco-medium";
   $("folder").textContent=$("folder2").textContent=S.settings.folder;
   for(const k of ["artist","title","year"])if(document.activeElement!==$(k))$(k).value=S.album[k];
   $("cover").hidden=!S.cover;if(S.cover)api("cover").then(u=>$("cover").src=u);
@@ -449,6 +459,8 @@ function showKind(){
 const COLOURS=["#b39ddb","#6fc3df","#f2a65a","#8fd18a","#ef8fa3","#e6d36a","#7f9cf5","#5fd0b5"];
 const trackColour=n=>COLOURS[n%COLOURS.length];
 const dot=n=>{const d=el("span",{className:"dot"});d.style.background=trackColour(n);return d};
+// which side of the record a recording is, and what it is called
+const sideName=i=>{const p=S.sides[i]?S.sides[i].position:i;return S.album.sides[p]&&!S.album.flat?S.album.sides[p].name:String.fromCharCode(65+p)};
 const tracksBefore=i=>S.sides.slice(0,i).reduce((n,s)=>n+s.cuts.length+1,0);
 
 const askedFor=new Set();
@@ -507,17 +519,27 @@ function drawList(){
     });
     if(first<all.length)columns.push({title:first?"Still to record":"Tracks (sides not listed)",i:0,first,tracks:all.slice(first)});
   }
+  const pick=!CRATEWIN&&!S.album.flat&&S.album.sides.length>1, skip=S.album.skip||[];
   columns.forEach(({title,i,first,tracks})=>{
-    const column=el("div",null,el("h2",{textContent:title}));
+    const done=!S.album.flat&&S.sides.some(s=>s.position===i), out=pick&&!done&&skip.includes(i);
+    const heading=el("h2",{textContent:title});
+    if(pick){
+      const tick=el("input",{type:"checkbox",checked:!out,disabled:done,title:done?"Already recorded":"Record this side"});
+      tick.style.cssText="width:auto;margin:0 6px 0 0;vertical-align:middle";
+      tick.onchange=async()=>{const wanted=tick.checked;tick.blur();await api("want_side",{index:i,wanted});load()};
+      heading.prepend(tick);
+    }
+    const column=el("div",null,heading);
+    if(out)column.style.opacity=.45;
     let asked=false;
     tracks.forEach((t,at)=>{
       const k=first+at;
       // a missing time can be typed in until that part of the record has been recorded
-      const open=!CRATEWIN&&(!t.length||t.typed)&&(S.album.flat?k>=recorded:i>=S.sides.length);
+      const open=!CRATEWIN&&!out&&(!t.length||t.typed)&&(S.album.flat?k>=recorded:!done);
       asked=asked||(open&&!t.length);
       listed++;if(open&&!t.length)wanted++;
       const time=open?timeBox(t,i,k):el("span",{className:"dim",textContent:t.length?clock(t.length):""});
-      column.append(el("p",null,el("span",{className:"dim",textContent:n}),dot(n++-1),el("span",{className:"grow",textContent:t.title}),time));
+      column.append(el("p",null,el("span",{className:"dim",textContent:out?"–":n}),dot(out?n-1:n++-1),el("span",{className:"grow",textContent:t.title,translate:false}),time));
     });
     if(asked)column.append(el("div",{className:"dim",textContent:"Type the missing times from the sleeve (such as 3:45). They predict the breaks once every track"+(S.album.flat?"":" on the side")+" has one."}));
     box.append(column);
@@ -561,12 +583,20 @@ function recordKind(){
   return ["7","10","12"].includes(size)?size+'"':"LP";
 }
 let tab=0, sideCount=0;
+function padOff(side){side.off=side.off||[];while(side.off.length<=side.cuts.length)side.off.push(false)}
+// the box beside a track: only ticked tracks are saved to the PC or sent to MiniDisc
+function tickBox(side,t){
+  const box=el("input",{type:"checkbox",checked:!(side.off&&side.off[t]),title:"Save this track (PC and MD)"});
+  box.style.cssText="width:auto;flex:none;margin:0 6px 0 0;vertical-align:middle";
+  box.onchange=()=>{padOff(side);side.off[t]=!box.checked;save(side)};
+  return box;
+}
 function drawSides(){
   const box=$("sides");box.textContent="";
   if(S.sides.length!==sideCount){sideCount=S.sides.length;tab=sideCount-1}
   const all=S.sides.length;                 // the tab after the last side lists every track
   tab=Math.max(0,Math.min(tab,all>1?all:all-1));
-  const label=i=>{const n=S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);return n.startsWith("Disc")?n:"Side "+n};
+  const label=i=>{const n=sideName(i);return n.startsWith("Disc")?n:"Side "+n};
   const tabs=()=>{
     const names=S.sides.map((other,k)=>label(k)+" · "+(other.cuts.length+1)+" tracks");
     if(all>1)names.push("Whole "+recordKind()+" · "+tracksBefore(all)+" tracks");
@@ -588,7 +618,7 @@ function drawSides(){
         const input=el("input",{value:side.names[t]||"",placeholder:"Track "+number});
         input.onchange=()=>{while(side.names.length<=t)side.names.push("");side.names[t]=input.value;save(side)};
         const play=rowButton(side,t,number-1,edges[t],edges[t+1]);
-        const cells=[el("span",null,dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
+        const cells=[el("span",null,tickBox(side,t),dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
         cells[0].width=cells[1].width=cells[3].width="1%";cells[0].style.whiteSpace="nowrap";
         table.append(el("tr",null,...cells));
       }
@@ -604,7 +634,7 @@ function drawSides(){
   S.sides.forEach((side,i)=>{
     if(i!==tab)return;
     let number=tracksBefore(i)+1;
-    const name=S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);
+    const name=sideName(i);
     const canvas=el("canvas",{title:"Click to listen. Drag a line to move it. Double-click to split. Right-click a line to remove it."});
     const table=el("table");
     const edges=[side.start,...side.cuts,side.end];
@@ -612,7 +642,7 @@ function drawSides(){
       const input=el("input",{value:side.names[t]||"",placeholder:"Track "+number});
       input.onchange=()=>{while(side.names.length<=t)side.names.push("");side.names[t]=input.value;save(side)};
       const play=rowButton(side,t,number-1,edges[t],edges[t+1]);
-      const cells=[el("span",null,dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
+      const cells=[el("span",null,tickBox(side,t),dot(number-1),String(number++)),play,input,clock(edges[t+1]-edges[t])].map(c=>el("td",null,c));
       cells[0].width=cells[1].width=cells[3].width="1%";cells[0].style.whiteSpace="nowrap";
       table.append(el("tr",null,...cells));
     }
@@ -762,18 +792,18 @@ function wire(c,side){
     const t=at(e);
     if(near(e)===null&&t>side.start&&t<side.end){
       const i=side.cuts.filter(x=>x<t).length;
-      side.cuts.splice(i,0,t);side.names.splice(i+1,0,"");audio.pause();save(side);
+      side.cuts.splice(i,0,t);side.names.splice(i+1,0,"");padOff(side);side.off.splice(i+1,0,side.off[i]);audio.pause();save(side);
     }
   };
   c.oncontextmenu=e=>{
     e.preventDefault();
     const i=near(e);
-    if(i>0&&i<=side.cuts.length){side.cuts.splice(i-1,1);side.names.splice(i,1);save(side)}
+    if(i>0&&i<=side.cuts.length){padOff(side);side.cuts.splice(i-1,1);side.names.splice(i,1);side.off.splice(i,1);save(side)}
   };
 }
 
 async function save(side){
-  await api("edit",{id:side.id,start:side.start,end:side.end,cuts:side.cuts,names:side.names});
+  await api("edit",{id:side.id,start:side.start,end:side.end,cuts:side.cuts,names:side.names,off:side.off||[]});
   load();
 }
 
@@ -943,7 +973,7 @@ async function poll(){
   try{
     const s=await api("status",{since:take.left.length,take:take.id});state=s.state;
     const go=$("go");
-    go.textContent=state==="idle"?"Ready to record":state==="waiting"?"Cancel":"Stop";
+    go.textContent=state==="idle"?"Ready to record":state==="waiting"?(S&&S.sides.length?"Finish recording":"Cancel"):"Stop side";
     go.className=state==="recording"?"rec":"primary";
     $("now").hidden=state!=="waiting";
     $("provnote").hidden=state!=="recording";
@@ -958,7 +988,7 @@ async function poll(){
     go.disabled=false;
     showJob(s.job);
     if(s.sent&&s.player)sent=s.sent;            // what a speaker plays, whichever window sent it
-    if(s.message)$("msg").textContent=s.message;
+    if(s.message)$("msg").textContent=s.message+(s.next_side?"  Next: side "+s.next_side+".":"");
     $("time").textContent=state==="recording"?clock(s.seconds)+(s.clipped?"  ·  level clipped":""):"";
     if(state!=="idle"){meter("L",s.left);meter("R",s.right)}showLive(s);showPlayer(pc?pcStatus():s.player);if(!CRATEWIN){announce(s);if(s.job&&!s.job.done)toTell=!!s.job.md;else if(toTell&&s.job){toTell=false;tellSpoken()}}
     const rec=state==="recording", was=$("work").classList.contains("recording");
@@ -1052,7 +1082,7 @@ async function search(code){
   let shown=0;
   const show=found=>{
     for(const r of found){
-      const d=el("div",null,el("b",{textContent:r.artist+" – "+r.title}),el("span",{className:"dim",textContent:"  "+[r.type,r.year,r.country,r.format,r.tracks?r.tracks+" tracks":"",r.source].filter(Boolean).join(" · ")}));
+      const d=el("div",null,el("b",{textContent:r.artist+" – "+r.title,translate:false}),el("span",{className:"dim",textContent:"  "+[r.type,r.year,r.country,r.format,r.tracks?r.tracks+" tracks":"",r.source].filter(Boolean).join(" · ")}));
       d.onclick=async()=>{looking++;box.textContent="Fetching track list and sleeve…";try{await api("choose",{id:r.id})}finally{box.textContent=""}await load();say(S.album.title+", by "+S.album.artist+".",true)};
       box.insertBefore(d,waiting);shown++;
     }
@@ -1165,11 +1195,33 @@ $("opensettings").onclick=async()=>{
   bar.textContent="";bar.append(el("option",{value:"",textContent:"None"}));
   for(const d of rooms)bar.append(el("option",{value:d.name,textContent:d.name}));
   bar.value=now;
-  if(!$("voice").options.length){
-    for(const v of await api("voices"))$("voice").append(el("option",{value:v.id,textContent:v.name}));
-    $("voice").value=S.settings.voice||"en_GB-jenny_dioco-medium";
-  }
+  fillVoices();
 };
+// the voices of the language in use
+async function fillVoices(){
+  const r=await api("voices"), box=$("voice");box.textContent="";
+  for(const v of r.list)box.append(el("option",{value:v.id,textContent:v.name,translate:false}));
+  box.value=r.using;
+}
+// the language: the one chosen before, else the Windows one
+function showLanguage(){
+  const want=S.settings.language||String(navigator.language||"en").slice(0,2).toLowerCase();
+  const code=I18N.langs.some(l=>l.code===want)?want:"en";
+  if(code!==I18N.get()){showingLanguage=true;I18N.set(code,false);showingLanguage=false}
+  const box=$("language");
+  if(!box.options.length)for(const l of I18N.langs)box.append(el("option",{value:l.code,textContent:l.name}));
+  box.value=code;
+}
+let showingLanguage=false;
+$("language").onchange=e=>{e.target.blur();I18N.set(e.target.value)};
+addEventListener("languagechange-app",async e=>{
+  if($("language").options.length)$("language").value=e.detail;
+  drawHelp(e.detail);
+  if(showingLanguage||!S||S.settings.language===e.detail)return;
+  S.settings.language=e.detail;
+  await api("settings",{changes:{language:e.detail}});
+  if($("settings").open)fillVoices();
+});
 async function setDiscogs(text){
   $("dgsave").disabled=$("dgremove").disabled=true;
   if(text)$("dgstate").textContent="Checking the token with Discogs…";
@@ -1187,13 +1239,14 @@ $("dgpage").onclick=()=>api("discogs_page");
 $("voicetest").onclick=()=>say("Ready. Lower the needle when you like.",true);
 
 // ---- spoken prompts: one at a time, never over a recording being listened to
+const DECKS=$("tv_deck").innerHTML;
 let speech=Promise.resolve(), spoken=0, speaking=null;
 // the turntable for a TV can be picked beside the speaker button, in the Play window or in Settings
 function showDecks(){
   if(!S)return;
   for(const id of ["topdeck","pdeck"]){
     const s=$(id);
-    if(!s.options.length)s.innerHTML=$("tv_deck").innerHTML;
+    if(!s.options.length)s.innerHTML=DECKS;
     if(document.activeElement!==s)s.value=S.settings.tv_deck;
   }
   $("topdeck").hidden=!target.startsWith("cast:");
@@ -1235,14 +1288,13 @@ function say(text,urgent,still){             // still(): is a line that had to w
   waiting++;
   speech=speech.then(async()=>{
     if(mine!==spoken||!audio.paused||(still&&!still()))return;           // something more urgent came along
-    const data=await api("speak",{text});
+    const data=await api("speak",{text:I18N.t(text)});
     if(!data||mine!==spoken)return;
     await wake();
     if(mine!==spoken||!audio.paused)return;
     await new Promise(done=>{const a=speaking=new Audio(data);a.volume=S.settings.voice_volume/100;a.onended=a.onerror=done;setTimeout(done,15000);a.play().catch(done)});
   }).catch(()=>{}).then(()=>{waiting--;doze()});
 }
-const sideName=i=>S.album.sides[i]&&!S.album.flat?S.album.sides[i].name:String.fromCharCode(65+i);
 let heard={state:"idle",message:"",log:0,job:"",player:""};
 // what is being done to a track while its surround copy is made, worded as MiniDisc Manager says it
 const STEP_LINES={reading:"reading the track.",analysing:"analysing the music.",separating:"splitting it into vocals, drums, bass and the other instruments.",
@@ -1263,13 +1315,13 @@ async function announce(s){
   const was={...heard};
   heard.state=s.state;heard.message=s.message;
   if(s.state!==was.state){
-    if(s.state==="waiting"&&was.state==="idle")say("Ready. Lower the needle when you like.",true);
+    if(s.state==="waiting"&&was.state==="idle")say(s.next_side?"Ready. Put on side "+s.next_side+", then lower the needle.":"Ready. Lower the needle when you like.",true);
     else if(s.state==="recording"){heard.log=0;say(s.live?"Recording side "+s.live.side+".":"Recording.",true)}
     else if(was.state==="recording"){
-      const now=await api("state"), i=now.sides.length-1;
+      const now=await api("state"), newest=now.sides.map(x=>x.id).sort().pop(), i=now.sides.findIndex(x=>x.id===newest);
       if(i>=0){
         const n=now.sides[i].cuts.length+1;
-        say("Side "+sideName(i)+" saved. "+n+(n===1?" track.":" tracks.")+(s.state==="waiting"?" Flip the record, then lower the needle.":""),true);
+        say("Side "+sideName(i)+" saved. "+n+(n===1?" track.":" tracks.")+(s.state!=="waiting"?"":s.next_side?" Now put on side "+s.next_side+", then lower the needle.":" Flip the record, then lower the needle."),true);
       }
     }
   }else if(s.message!==was.message&&/stopped|less than/i.test(s.message)&&s.message!=="Stopped.")say(s.message,true);
@@ -1387,7 +1439,7 @@ function drawProgress(){
   let part=0;
   if(now){
     part=now.preparing!==undefined?now.preparing:now.length?now.at/now.length:0;
-    $("nowtitle").textContent=(now.paused?"Paused: ":"")+now.title;
+    $("nowtitle").textContent=now.paused?I18N.t("Paused: {t}",{t:""})+now.title:now.preparing!==undefined?I18N.t(now.title):now.title;
     $("nowtime").textContent=now.preparing!==undefined?Math.round(part*100)+"%":clock(now.at)+" / "+clock(now.length);
     $("nowtrack").firstChild.style.width=(part*100)+"%";
     const v=$("nvol"), value=preview?Math.round(audio.volume*100):playing_?playing_.volume:null;

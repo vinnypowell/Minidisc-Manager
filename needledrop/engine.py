@@ -169,7 +169,7 @@ class Side:
         start, end, cuts = analysis.find_tracks(self.meta["env"], durations, min_gap)
         total = self.seconds
         self.meta.update(start=min(start, total), end=min(end, total),
-                         cuts=[c for c in cuts if c < total])
+                         cuts=[c for c in cuts if c < total], off=[])
         self.save()
 
     def delete(self):
@@ -229,13 +229,19 @@ class Recorder:
             if self.state == "waiting":
                 self._begin()
 
-    def stop(self):
+    def stop(self, finish=False):
+        """While recording: this side is finished, and the next one is waited for if there is one.
+        While waiting: finished altogether."""
         with self.lock:
             if self.state == "waiting":
                 self.state = "idle"
                 self.message = "Stopped."
             elif self.state == "recording":
-                self._end(rearm=False)
+                self._end(rearm=not finish)
+            if finish:
+                self.state = "idle"
+            if self.state == "waiting":
+                return                     # still listening, for the next side
         self._close()
 
     def status(self):

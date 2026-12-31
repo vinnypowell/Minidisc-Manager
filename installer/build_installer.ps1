@@ -63,6 +63,8 @@ Write-Host '1/3  PyInstaller: building the program folder...'
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }
 # (copied in afterwards, not --add-data: PyInstaller must not rearrange another program's files)
 Copy-Item $needledrop "$work\dist\MiniDisc Manager\_internal\needledrop" -Recurse -Force
+# its voices are this program's own (voice.py looks for them beside it): no second copy
+Remove-Item "$work\dist\MiniDisc Manager\_internal\needledrop\_internal\tts\voices" -Recurse -Force
 
 Write-Host '2/3  Inno Setup: building Setup.exe...'
 & $iscc "/DSrcDist=$work\dist\MiniDisc Manager" "/DBuildDir=$here" "/DAppVersion=$Version" "/O$out" "$here\MiniDisc-Manager.iss"

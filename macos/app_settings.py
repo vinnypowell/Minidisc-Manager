@@ -18,6 +18,7 @@ DEFAULTS = {
     'autoAlign': False,                  # after lyrics are found, fine-tune their timing by listening to each track (slow; OFF unless switched on)
     'fillArtist': True,                  # a track whose lyrics were found and matched, and that has no artist, takes the artist the lyrics record names
     'spatialBinaural': True,             # a track with a spatial version on the disc plays that version here, rendered for headphones; off: the stereo track plays
+    'spatialSpeakers': False,            # TEST: the spatial version plays on this computer with all its channels (an amp on HDMI) instead of the headphone mix
     'spatialTvSurround': False,          # a spatial track played on a Google TV goes there as Dolby Digital Plus 5.1 SOUND (a soundbar then plays real surround, but that TV shows no picture); off: the stereo lyric video
     'spatialTvLyrics': True,             # with 5.1 surround on a Google TV, a track that has timed lyrics shows the lyric screen (the sound is the same 5.1); off: the still picture
     'spatialTvGapless': True,            # with 5.1 on a Google TV, the tracks that follow in the album are joined into one video so there is no pause between tracks (the first start waits while the whole album is read from the disc); off: each track is sent on its own

@@ -21,6 +21,7 @@ import cdrip
 import cover_search
 import discogs
 import lyrics
+import online_lookup
 from mdm_paths import USER_DIR
 
 LOOKUP_FILE = os.path.join(USER_DIR, 'disc-lookup.json')       # per disc: when it was looked up and what was found
@@ -226,6 +227,26 @@ def _discogs_find(tracks, queries, need, rels):
 
 
 def find_release(tracks, disc_title):
+    """(release, matched, {number: release track}) for the best release found, or None. Deezer and iTunes are asked first (they answer quickly);
+    MusicBrainz and Discogs only when neither has 8 tracks in 10."""
+    n = len(tracks)
+    need = max(2, math.ceil(0.6 * n))
+    rel, hit, found = online_lookup.fast_find(tracks, _queries(tracks, disc_title), _score)
+    if rel is not None and hit >= max(need, 0.8 * n):
+        return rel, hit, found
+    partly = (rel, hit, found) if rel is not None and hit >= need else None          # good enough, unless the slower services know better
+    try:
+        slow = _find_release_slow(tracks, disc_title)
+    except cdrip.CdError:
+        if partly:
+            return partly
+        raise
+    if partly and (slow is None or slow[1] <= partly[1]):
+        return partly
+    return slow
+
+
+def _find_release_slow(tracks, disc_title):
     """(release, matched, {number: release track}) for the best release found, or None: MusicBrainz first (by the disc name, then by the songs),
     then Discogs. Titles are compared loosely (brackets, "feat.", "The" ignored) and, as a last try, without the lengths.
     Raises cdrip.CdError when MusicBrainz cannot be reached."""
@@ -423,7 +444,7 @@ class DiscLookupMixin:
         except (TypeError, ValueError):
             return True
 
-    def _dl_run(self, force=False, progress=None, hint=None, chosen=None):
+    def _dl_run(self, force=False, progress=None, hint=None, chosen=None, job=None):
         """Looks the loaded standard disc up and keeps what is found on this PC. Returns {found, album, artist, matched, total, cover, key, changed}
         ({'skipped': True} when there is nothing to do, {'error'} when the services cannot be reached)."""
         if not self._loaded_netmd or not self._tracks:
@@ -438,7 +459,7 @@ class DiscLookupMixin:
             if progress:
                 progress()
             try:
-                hit = chosen or find_release(_with_hint(tracks, hint), getattr(self, '_netmd_disc_title', ''))
+                hit = chosen or online_lookup.step(job, find_release, _with_hint(tracks, hint), getattr(self, '_netmd_disc_title', ''))
             except cdrip.CdError as exc:
                 return {'error': str(exc), 'key': key}
             data = self._dl_read()
@@ -462,8 +483,8 @@ class DiscLookupMixin:
                 if progress:
                     progress('cover')
                 try:
-                    pic = _fetch_cover(None if rel.get('source') == 'discogs' else rel['id'], rel['artist'], rel['title'], rel.get('image'))
-                except Exception:
+                    pic = online_lookup.step(job, _fetch_cover, rel['id'] if rel.get('source') in (None, 'musicbrainz') else None, rel['artist'], rel['title'], rel.get('image'))
+                except (Exception, online_lookup.Stopped):
                     pic = None
                 if pic:
                     save_cover(key, pic)
@@ -482,7 +503,14 @@ class DiscLookupMixin:
             return {'error': r['error']}
         return r
 
-    def auto_identify(self, index, steps, disc_title='', hint=None, chosen=None):
+    def lookup_skip(self):
+        """The Skip button of the lookup after a write."""
+        job = getattr(self, '_lookup_job', None)
+        if job:
+            job.cancel.set()
+        return {'ok': True}
+
+    def auto_identify(self, index, steps, disc_title='', hint=None, chosen=None, limit=None):
         """The "missing details" window's automatic mode: finds the album online by the disc's track names and lengths and, with no questions asked,
         fills in what is missing. `steps`: 'names' (artist / album, and the title of an untitled track) and / or 'cover'.
         Standard disc: kept on this PC only, as the "Look up online" button does. Hi-MD disc: the artist / album are written to the disc's track
@@ -500,9 +528,19 @@ class DiscLookupMixin:
                 except Exception:
                     pass
         tell('search')
+        job = online_lookup.Job(limit, lambda service: tell('busy', service=service)) if limit else None
+        self._lookup_job = job
+        try:
+            return self._auto_identify(index, steps, disc_title, hint, chosen, job, tell)
+        except online_lookup.Stopped as stop:
+            return {'ok': True, 'found': False, 'stopped': stop.why}
+        finally:
+            self._lookup_job = None
+
+    def _auto_identify(self, index, steps, disc_title, hint, chosen, job, tell):
         hint = hint if isinstance(hint, dict) else {}
         if self._is_netmd(index):
-            r = self._dl_run(force=True, progress=lambda what=None: tell('cover' if what else 'search'), hint=hint, chosen=chosen)
+            r = self._dl_run(force=True, progress=lambda what=None: tell('cover' if what else 'search'), hint=hint, chosen=chosen, job=job)
             if r.get('error'):
                 return {'error': r['error']}
             return {'ok': True, 'found': bool(r.get('found')), 'artist': r.get('artist', ''), 'album': r.get('album', ''), 'matched': r.get('matched', 0),
@@ -512,7 +550,7 @@ class DiscLookupMixin:
             return {'error': 'Reload the disc first.'}
         chosen_by_hand = chosen is not None
         try:
-            hit = chosen or find_release(_with_hint(tracks, hint), disc_title or '')
+            hit = chosen or online_lookup.step(job, find_release, _with_hint(tracks, hint), disc_title or '')
         except cdrip.CdError as exc:
             return {'error': str(exc)}
         if hit is None:
@@ -551,8 +589,8 @@ class DiscLookupMixin:
         if 'cover' in steps:
             tell('cover')
             try:
-                pic = _fetch_cover(None if rel.get('source') == 'discogs' else rel['id'], rel['artist'], rel['title'], rel.get('image'))
-            except Exception:
+                pic = online_lookup.step(job, _fetch_cover, rel['id'] if rel.get('source') in (None, 'musicbrainz') else None, rel['artist'], rel['title'], rel.get('image'))
+            except (Exception, online_lookup.Stopped):
                 pic = None
             if not pic:
                 out['cover'] = 'none found'

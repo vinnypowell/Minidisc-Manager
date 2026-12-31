@@ -61,6 +61,7 @@ def cache_key(d):
     return '%d|%s' % (int(d['seconds']), d['title']) if title_facts(d['title'])[1] is not None else str(int(d['seconds']))
 
 
+FROM_DISC = ('SP', 'LP2')                           # the recording modes whose tracks can be given a spatial version afterwards (stereo only)
 NOT_THERE = 'There is no spatial version of this track on the disc.'
 DAMAGED = ('did not come back intact', 'does not hold spatial audio', 'came back empty')
 
@@ -137,6 +138,32 @@ def match(entry, tracks):
         return named[0]
     same = [t for t in tracks if near(t)]
     return same[0] if len(same) == 1 else None
+
+
+def match_originals(tracks, files):
+    """{track number: path}: which chosen file is which track. Lengths must agree within 3 s and the titles be alike; a file whose title says
+    nothing is taken only when it is the one file and the one track of that length (within 1 s)."""
+    import disc_lookup
+
+    def alike(a, b):
+        return disc_lookup._same(disc_lookup._clean_track(a), disc_lookup._clean_track(b))
+
+    pairs = []
+    for t in tracks:
+        for i, f in enumerate(files):
+            off = abs(f['seconds'] - t['seconds'])
+            if off > 3:
+                continue
+            score = alike(t['title'], f['title'])
+            only = off <= 1 and sum(abs(x['seconds'] - t['seconds']) <= 1 for x in tracks) == 1 and sum(abs(x['seconds'] - t['seconds']) <= 1 for x in files) == 1
+            if score >= 0.7 or only:
+                pairs.append((-score, off, t['number'], i))
+    out, used = {}, set()
+    for _score, _off, number, i in sorted(pairs):
+        if number not in out and i not in used:
+            out[number] = files[i]['path']
+            used.add(i)
+    return out
 
 
 def spatial_wanted(entry, tracks, gone):
@@ -219,7 +246,7 @@ class SpatialNetMdMixin:
         key = cache_key(d)
         ident = uuid.uuid5(uuid.NAMESPACE_URL, '%s|%s|%s|%s' % (key, t['title'], t['seconds'], e.get('sha256', ''))).hex[:16]
         t['spatial'] = {'file': 'MD' + ident, 'netmd': True, 'data': key, 'codec': e.get('codec') or 'opus', 'channels': e.get('channels', 0), 'layout': e.get('layout', ''),
-                        'quality': e.get('quality', ''), 'bytes': int(e.get('bytes') or 0),
+                        'quality': e.get('quality', ''), 'bytes': int(e.get('bytes') or 0), 'sha': e.get('sha256', ''),
                         # seconds of LP2 its data takes on the disc, for the disc picture: its own track, or its share of an older track holding several songs
                         'room': d['seconds'] if title_facts(d['title'])[1] is not None else int(e.get('bytes') or 0) / BYTES_PER_SECOND}
 
@@ -229,6 +256,26 @@ class SpatialNetMdMixin:
             return super()._sp_pull_path(track)
         ident = uuid.uuid5(uuid.NAMESPACE_URL, '%s|%s|%s' % (sp.get('data'), track['title'], track['seconds'])).hex[:16]
         return os.path.join(self._cast_dir(), 'spatial-md-%s.hms' % ident)
+
+    def _spn_adopt_copy(self, track):
+        """A copy of this spatial file is named after the song's title, so a rename would hide it and the disc would be read again. A copy with
+        exactly the same content is given the new name instead."""
+        sp, path = track['spatial'], self._sp_pull_path(track)
+        if not sp.get('sha') or not sp.get('bytes') or os.path.exists(path):
+            return
+        try:
+            folder = os.path.dirname(path)
+            for name in os.listdir(folder):
+                old = os.path.join(folder, name)
+                if not (name.startswith('spatial-md-') and name.endswith('.hms')) or os.path.getsize(old) != sp['bytes']:
+                    continue
+                with open(old, 'rb') as f:
+                    same = hashlib.sha256(f.read()).hexdigest() == sp['sha']
+                if same:
+                    os.replace(old, path)
+                    return
+        except OSError:
+            pass                                                    # the disc is read instead
 
     def _spn_read(self, index, exploit, on_event=None):
         """Reads a data track off the disc. Returns ([(entry, bytes)], '') or (None, why not). Reads only."""
@@ -487,12 +534,14 @@ class SpatialNetMdMixin:
             sp = track['spatial']
             p = self._sp_pull_path(track)
             return p if os.path.exists(p) and os.path.getsize(p) > 24 and (not sp['bytes'] or os.path.getsize(p) == sp['bytes']) else ''
+        self._spn_adopt_copy(track)
         if have():
             return have(), ''
         if raw or not self._spn or not self._spn['ok']:
             return '', 'busy' if raw else 'This recorder cannot read the spatial audio back.'
         for d in self._spn_candidates(track):
-            if sys.platform == 'win32':                                # the Mac's background service does not run the streaming read
+            # The read-as-it-arrives goes through the download patch. A recorder that sends tracks back by itself (MZ-RH1) takes the whole read below.
+            if sys.platform == 'win32' and self._spn['exploit']:       # the Mac's background service does not run the streaming read
                 got = self._spn_pull_streamed(track, have, d)
                 if got is not None:
                     if got[0]:
@@ -504,8 +553,12 @@ class SpatialNetMdMixin:
                 if have():
                     return have(), ''
                 self._sp_say(phase='read', name=track['title'], done=0, total=0)
-                files, err = self._spn_read(d['index'], self._spn['exploit'],
-                                            lambda m: self._sp_say(phase='read', name=track['title'], done=m.get('done'), total=m.get('total')) if m.get('event') == 'progress' else None)
+                for attempt in (1, 2):                          # a read can come back with small gaps that a second one does not have
+                    files, err = self._spn_read(d['index'], self._spn['exploit'],
+                                                lambda m: self._sp_say(phase='read', name=track['title'], done=m.get('done'), total=m.get('total')) if m.get('event') == 'progress' else None)
+                    if not (err and 'did not come back intact' in err):
+                        break
+                    self.log('spatial: read %d from the disc was damaged (%s)' % (attempt, err))
                 if err:
                     return '', err
                 self._spn_cache_write(cache_key(d), [e for e, _ in files])
@@ -531,13 +584,38 @@ class SpatialNetMdMixin:
             return {'error': 'The disc is write-protected.'}
         tracks = [t for t in res['disc']['tracks'] if not is_data_track(t)]
         fit = [{'number': t['number'], 'key': '', 'title': t['title'], 'seconds': t['seconds'], 'codec': t['codec'], 'kbps': t.get('kbps')}
-               for t in tracks if not t['spatial'] and t['codec'] == 'SP']
+               for t in tracks if not t['spatial'] and t['codec'] in FROM_DISC]
+        self._spn_originals = {}                             # track number -> the original file chosen for it
         self._spn_free = res['disc']['free'] / UNITS_PER_SECOND
         room = max(0, int((self._spn_free - 15) * 2 * BYTES_PER_SECOND * 0.98))          # each song gets a track of its own: what is there stays where it is
         self._spn_room = room
         os.makedirs(SPATIAL_DIR, exist_ok=True)
-        return {'tracks': fit, 'have': sum(1 for t in tracks if t['spatial']), 'low': sum(1 for t in tracks if not t['spatial'] and t['codec'] != 'SP'),
+        return {'tracks': fit, 'have': sum(1 for t in tracks if t['spatial']), 'low': sum(1 for t in tracks if not t['spatial'] and t['codec'] not in FROM_DISC),
                 'free': room, 'pcFree': shutil.disk_usage(SPATIAL_DIR).free, 'rates': self.spatial_rates()['rates'], 'netmd': True, 'hasData': False}
+
+    def spn_originals_pick(self):
+        """Read-only: asks for the original files of tracks on the standard disc and matches them to the tracks by title and length, so the spatial
+        versions are made from them instead of from the disc's sound. Returns {files: {track number: file name}, unused} or {cancelled}."""
+        import webview
+        kind = getattr(getattr(webview, 'FileDialog', None), 'OPEN', None) or webview.OPEN_DIALOG
+        paths = self._window.create_file_dialog(kind, allow_multiple=True, file_types=('Audio files (*.wav;*.flac;*.mp3;*.m4a;*.ogg;*.opus;*.aac;*.wma)', 'All files (*.*)'))
+        if not paths:
+            return {'cancelled': True}
+        with self._lock:
+            plan = self._run_helper('plan', {'files': list(paths)}, helper=NETMD_HELPER)
+        if 'error' in plan:
+            return {'error': plan['error']}
+        files = []
+        for f in plan['result']['files']:
+            if f.get('error'):
+                continue
+            info = spatial.probe(f['path'])
+            if 'error' in info or info.get('channels') != 2:
+                continue
+            files.append({'path': f['path'], 'title': f.get('title') or os.path.splitext(os.path.basename(f['path']))[0], 'seconds': float(f.get('seconds') or 0)})
+        tracks = [t for t in (self._tracks or []) if not t.get('spatial') and t['codec'] in FROM_DISC]
+        self._spn_originals = match_originals(tracks, files)
+        return {'files': {n: os.path.basename(p) for n, p in self._spn_originals.items()}, 'unused': len(paths) - len(self._spn_originals)}
 
     def disc_spatial_make(self, index, number, key, mode, codec, quality, method, k=0, count=1):
         if not self._is_netmd(index):
@@ -551,7 +629,7 @@ class SpatialNetMdMixin:
         codec = codec if codec in ('opus', 'lossless') else 'opus'
         quality = quality if quality in ('low', 'medium', 'high') else 'medium'
         track = next((t for t in (self._tracks or []) if t['number'] == int(number)), None)
-        if not track or track.get('spatial') or track['codec'] != 'SP':
+        if not track or track.get('spatial') or track['codec'] not in FROM_DISC:
             return {'error': 'The disc has changed since the list was shown. Nothing was written.'}
         folder = os.path.join(job['folder'], 'work-%02d' % k)
         os.makedirs(folder, exist_ok=True)
@@ -570,15 +648,19 @@ class SpatialNetMdMixin:
         try:
             if gate.is_set():
                 return {'cancelled': True}
-            src = os.path.join(folder, 'source.wav')
-            self._sp_say(phase='read', file=k, count=count, name=name, done=0, total=0)
-            exploit = self._spn_exploit(index)
-            with self._lock:
-                res = self._run_helper('fetch', {'index': int(number) - 1, 'out': src, 'exploit': exploit}, reading, helper=NETMD_HELPER)
-            if gate.is_set():
-                return {'cancelled': True}
-            if 'error' in res:
-                return {'error': 'The track could not be read from the disc: %s' % res['error']}
+            src = self._spn_originals.get(int(number))
+            if src and not os.path.isfile(src):
+                return {'error': 'The original file chosen for this track is no longer there: %s' % src}
+            if not src:                                   # no original file chosen: the track is read back from the disc
+                src = os.path.join(folder, 'source.wav')
+                self._sp_say(phase='read', file=k, count=count, name=name, done=0, total=0)
+                exploit = self._spn_exploit(index)
+                with self._lock:
+                    res = self._run_helper('fetch', {'index': int(number) - 1, 'out': src, 'exploit': exploit}, reading, helper=NETMD_HELPER)
+                if gate.is_set():
+                    return {'cancelled': True}
+                if 'error' in res:
+                    return {'error': 'The track could not be read from the disc: %s' % res['error']}
             info = spatial.probe(src)
             if 'error' in info or info.get('channels') != 2:
                 return {'error': info.get('error') or 'This is not a stereo track, so no surround version can be made.'}

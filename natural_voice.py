@@ -100,6 +100,8 @@ class NaturalVoiceMixin:
 
     def _nv_make(self, text, voice):
         """The WAV file of `text` in `voice`, made now or taken from the cache. Returns (path, '') or ('', why not)."""
+        word = {'en': 'Number', 'fr': 'numéro', 'de': 'Nummer', 'nl': 'nummer', 'es': 'número'}[CATALOG[voice][0]]
+        text = re.sub(r'\b[Nn][Oo]\.\s*(?=\d|[IVX]{2,}\b)', word + ' ', text)        # "Mambo No. 5"
         key = hashlib.sha1((voice + '|' + text).encode('utf-8')).hexdigest()
         path = os.path.join(CACHE, key + '.wav')
         if not os.path.exists(path):

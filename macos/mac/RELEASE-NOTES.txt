@@ -1,3 +1,13 @@
+MiniDisc Manager for Mac - version 0.80.0
+====================================================================
+
+* Re-encode a single track in another format: click its format in the track list. Its spatial audio stays with it. New: the old track is deleted once the new one is checked, so keep a copy of anything you cannot replace.
+* Standard discs: LP2 tracks can be given spatial audio too, from your original files or from the disc.
+* The album look-up is much quicker, and after a write it has a Skip button and gives up by itself.
+* Fixed: a renamed track no longer makes its spatial audio be read from the disc again.
+* PC Link (experimental, without recording) and surround speakers on this computer (experimental).
+* Rip LP and using two recorders at once are on Windows only.
+
 0.78.0
 - Adding spatial audio to a standard disc no longer needs the disc taken out and put back first; the read-back check is skipped then, and you are told.
 - Lyrics and video look-ups can be skipped, and give up by themselves instead of holding up the job.
