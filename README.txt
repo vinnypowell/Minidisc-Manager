@@ -879,6 +879,8 @@ Playing to a Sonos speaker
 - 0.72.0: two recorders side by side (drag tracks between them, Hi-MD and standard discs, spatial versions included, with every Hi-MD recording mode); a Hi-MD disc can be turned back into a standard disc (MZ-NH700); Install driver button on Windows (no Zadig needed); shorter spoken messages; Spanish wording no longer shows for French users.
 - 0.73.0: Rip LP (Windows): record a vinyl record with Needledrop and send it to the disc. The Sony PS-HX500 is supported; other USB turntables and line inputs are experimental (report problems with the make and model and %LOCALAPPDATA%\Needledrop\app.log).
 - 0.74.0: Rip LP (Windows): when the look-up finds no track times you are told, and can type them in before recording; a Recordings button in Needledrop moves raw recordings you no longer need to the Recycle Bin; a time scale and Go to box under each recorded side.
+- 0.80.1: adding SP tracks to a standard disc was very slow on some computers, and is now much faster. On the Mac, the album look-up now names a
+  standard disc too.
 - 0.80.0: re-encode a single track in another format (click its format in the track list; its spatial audio stays with it). This is new: it deletes the old
   track once the new one is checked, so keep a copy of anything you cannot replace. Standard discs: LP2 tracks can be given spatial audio too, from your original
   files or from the disc. The album look-up is much quicker (Deezer and iTunes are asked first), and after a write it has a Skip button and gives up by itself.

@@ -404,11 +404,24 @@ let lastDownloadEnd = 0;
 async function timedDownload(iface, track, name, seconds, onProgress) {
     const t0 = Date.now();
     let first = 0, last = 0, total = 0;
-    const r = await netmd.download(iface, track, p => { const now = Date.now(); if (!first) first = now; last = now; total = p.totalBytes; onProgress(p); });
+    // The library reports progress after every 1 KB packet. Each report goes to the app and its window, and a slow PC cannot keep up, which
+    // holds up the sending itself. So pass on only a few a second (and the last one).
+    let told = 0, usbMs = 0;
+    const dev = iface.netMd, write = dev.writeBulk.bind(dev);
+    dev.writeBulk = async data => { const s = performance.now(); try { return await write(data); } finally { usbMs += performance.now() - s; } };
+    let r;
+    try {
+        r = await netmd.download(iface, track, p => {
+            const now = Date.now(); if (!first) first = now; last = now; total = p.totalBytes;
+            if (now - told >= 250 || p.writtenBytes >= p.totalBytes) { told = now; onProgress(p); }
+        });
+    } finally {
+        dev.writeBulk = write;
+    }
     const t1 = Date.now();
     try {
         await say({ event: 'timing', name, seconds: Math.round(seconds || 0), kb: Math.round((total || 0) / 1024), gapMs: lastDownloadEnd ? t0 - lastDownloadEnd : 0,
-                    prepareMs: (first || t1) - t0, sendMs: last && first ? last - first : 0, finishMs: t1 - (last || t0), totalMs: t1 - t0 });
+                    prepareMs: (first || t1) - t0, sendMs: last && first ? last - first : 0, finishMs: t1 - (last || t0), totalMs: t1 - t0, usbMs: Math.round(usbMs) });
     } catch (e) { /* the log line is optional */ }
     lastDownloadEnd = t1;
     return r;

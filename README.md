@@ -2,7 +2,13 @@
 
 A software utility for Windows and for Macs with Apple silicon, to manage Hi-MD and standard MiniDisc recorders over USB: see what is on a disc, add, move, split, combine, rename and delete tracks, group them, copy a disc, save tracks to the PC or to a Walkman, and play a disc on the PC, a Sonos speaker or a Google TV while the disc is read.
 
-Version 0.80.0 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+Version 0.80.1 (Windows and macOS) · Copyright (c) 2026 Vinny Powell · see `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`
+
+## 0.80.1: much faster writing to standard discs
+
+- Adding tracks to a standard MiniDisc was very slow on some computers: a user's 32 minutes of music took over two hours. The progress display was holding up the
+  transfer. In their test the same tracks now write about three and a half times faster.
+- **Mac:** the album look-up now names a standard disc *Artist - Album*, as on Windows.
 
 ## New in 0.80.0: re-encode a track, and a much quicker album look-up
 

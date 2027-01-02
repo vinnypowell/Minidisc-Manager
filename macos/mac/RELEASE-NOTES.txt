@@ -1,3 +1,9 @@
+MiniDisc Manager for Mac - version 0.80.1
+====================================================================
+
+* Adding tracks to a standard disc was very slow on some computers, and is now much faster.
+* The album look-up now names a standard disc "Artist - Album".
+
 MiniDisc Manager for Mac - version 0.80.0
 ====================================================================
 
